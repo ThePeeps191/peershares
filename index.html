@@ -516,7 +516,7 @@ function viewMarket(){
   const wk = idx.filter(i=>i.t<=Date.now()-7*864e5); const idxBase = wk.length ? wk[wk.length-1].v : 100; const idxChg=(idxNow/idxBase-1)*100;
   const movers=[...ps].sort((a,b)=>b.c-a.c);
   const top=movers[0];
-  const title = !top || Math.abs(top.c)<0.01 ? (ps.length<2 ? 'Your league is open. Invite your friends.' : 'A quiet floor. The first good grade moves the market.')
+  const title = ps.length<2 ? 'Your league is open. Invite your friends.' : !top || Math.abs(top.c)<0.01 ? 'A quiet floor. The first good grade moves the market.'
     : top.c>0 ? `${esc(top.p.display_name)} leads the floor this week, ${pct(top.c)}` : `Every stock is down this week. Time to buy low?`;
   const rows = [...ps].sort((a,b)=>b.p.price-a.p.price).map(({p,c})=>{ const h=holding(S.me.id,p.id);
     return `<tr class="click ${p.id===S.me.id?'me':''}" data-go="#stock-${esc(p.ticker)}" tabindex="0">
