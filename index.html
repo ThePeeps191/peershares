@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PeerShares</title>
+<link rel="icon" type="image/jpeg" href="PeerShares.jpg">
+<link rel="apple-touch-icon" href="PeerShares.jpg">
 <meta name="description" content="A stock market where the stocks are your grades. Play with friends.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Caveat:wght@600&display=swap" rel="stylesheet">
@@ -127,60 +129,38 @@ input:focus{border-color:var(--blue);outline:none}
    <div id="aConfirmWrap" hidden><label for="aPass2">Password again</label><input type="password" id="aPass2" autocomplete="new-password" maxlength="72"></div>
    <p class="err" id="aErr" role="alert"></p>
    <button class="btn primary" id="aSubmit" style="width:100%;margin-top:6px">Log in</button>
-   <p class="hint" id="aForgot">Forgot your password? There's no email reset, so ask whoever runs your league to help you make a new account.</p>
+   <p class="hint" id="aForgot">Forgot your password? There's no email reset, so make a new account and rejoin your leagues with their invite codes.</p>
   </form>
  </div>
 </section>
 
-<!-- ===== ONBOARDING ===== -->
+<!-- ===== PICKERS (colour + icon) ===== -->
 <style>
-.onb{max-width:640px;padding:48px max(3vw,14px) 64px}
 .swatches{display:flex;flex-wrap:wrap;gap:10px}
-.swatches label{margin:0}
-.swatches input{position:absolute;opacity:0;pointer-events:none}
+.swatches label,.icons label{margin:0}
+.swatches input,.icons input{position:absolute;opacity:0;pointer-events:none}
 .swatches span{display:block;width:40px;height:40px;border-radius:50%;background:hsl(var(--h) 70% 55%);border:3px solid var(--paper);box-shadow:0 0 0 2px var(--line);cursor:pointer}
 .swatches input:checked+span{box-shadow:0 0 0 3px var(--ink)}
-.swatches input:focus-visible+span{outline:3px solid var(--blue);outline-offset:3px}
-.choice{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:8px}
-.choice label{margin:0;border:2px solid var(--line);border-radius:12px;padding:14px;background:var(--paper);cursor:pointer;font-weight:700}
-.choice label:has(input:checked){border-color:var(--blue);background:var(--tint)}
-.choice small{display:block;font-weight:400;color:var(--mute);font-size:14px}
-.choice input{margin-right:6px}
-.preview-tk{font-size:28px;margin-top:10px}
+.swatches input:focus-visible+span,.icons input:focus-visible+span{outline:3px solid var(--blue);outline-offset:3px}
+.icons{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.icons span{display:grid;place-items:center;height:46px;border:2px solid var(--line);border-radius:10px;background:var(--paper);cursor:pointer;color:var(--mute)}
+.icons span .ic{width:24px;height:24px;margin:0}
+.icons input:checked+span{border-color:var(--blue);background:var(--tint);color:var(--ink)}
+.ic{width:1em;height:1em;vertical-align:-.14em;margin-right:.3em;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.preview-tk{font-size:26px;margin-top:12px}
+.toggle{display:flex;align-items:center;gap:10px;font-weight:600;margin:14px 0 0;cursor:pointer}
+.toggle input{width:22px;height:22px}
 </style>
-<section id="onboard" class="onb" hidden>
- <h1>Set up your stock</h1>
- <p>You'll list at <b class="num">P$100.00</b> a share with <b class="num">P$10,000</b> cash, plus 20 founder shares of yourself.</p>
- <form id="onbForm" novalidate>
-  <label for="oName">Display name</label>
-  <input type="text" id="oName" maxlength="24" required>
-  <p class="hint">What friends see. A nickname is fine.</p>
-  <label for="oTicker">Ticker symbol</label>
-  <input type="text" id="oTicker" maxlength="5" autocapitalize="characters" spellcheck="false" required>
-  <p class="hint">3 to 5 letters, unique in your league.</p>
-  <label>Colour</label>
-  <div class="swatches" id="oHues"></div>
-  <div class="preview-tk"><span class="tk" id="oPreview" style="--h:215">YOU</span></div>
-  <label>League</label>
-  <div class="choice">
-   <label><input type="radio" name="lmode" value="join" checked>Join a league<small>Use an invite code from a friend.</small></label>
-   <label><input type="radio" name="lmode" value="new">Start a new league<small>You'll get a code to share.</small></label>
-  </div>
-  <div id="oJoin"><label for="oCode">Invite code</label><input type="text" id="oCode" maxlength="6" autocapitalize="characters" spellcheck="false" placeholder="ABC234"></div>
-  <div id="oNew" hidden><label for="oLeague">League name</label><input type="text" id="oLeague" maxlength="40" placeholder="Grade 8 Bulls"></div>
-  <p class="err" id="oErr" role="alert"></p>
-  <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn primary" id="oSubmit">List my stock</button><button type="button" class="btn ghost" data-logout>Log out</button></div>
- </form>
-</section>
 
 <!-- ===== APP SHELL ===== -->
 <style>
-.top{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:2px solid var(--ink)}
+.top{position:sticky;top:0;z-index:20;background:var(--bg);border-top:6px solid hsl(var(--lh,215) 70% 52%);border-bottom:2px solid var(--ink)}
 .bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px max(3vw,14px);max-width:1180px}
-.brand{font-size:26px;font-weight:800;font-variation-settings:"wdth" 62;margin-right:auto;text-decoration:none;color:inherit}
-.brand small{font-size:14px;font-weight:600;color:var(--mute);font-variation-settings:"wdth" 100;margin-left:8px}
+.brand{font-size:26px;font-weight:800;font-variation-settings:"wdth" 62;text-decoration:none;color:inherit}
+.lsel{margin-right:auto;min-height:40px;max-width:220px;font-size:15px;font-weight:700;padding:4px 30px 4px 10px;border:2px solid var(--line);border-radius:10px;background:var(--paper)}
 .wallet{display:flex;gap:18px;font-size:14px;line-height:1.2}
 .wallet b{display:block;font-size:17px}
+.studying{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border-radius:999px;background:var(--hl);color:var(--ink);font-weight:700;text-decoration:none;font-variant-numeric:tabular-nums}
 .nav{display:flex;gap:4px;overflow-x:auto;padding:0 max(3vw,14px);max-width:1180px;scrollbar-width:none}
 .nav a{flex:none;display:flex;align-items:center;min-height:44px;padding:0 14px;text-decoration:none;color:var(--mute);font-weight:700;border-bottom:4px solid transparent}
 .nav a[aria-current=page]{color:var(--ink);border-color:var(--blue)}
@@ -189,20 +169,26 @@ input:focus{border-color:var(--blue);outline:none}
 .tape span b{color:#fff;margin-right:6px}.tape .up{color:#6fdba3}.tape .down{color:#ff9384}.tape .flat{color:#9aa5a0}
 @keyframes tape{to{transform:translateX(-50%)}}
 .tape:hover div{animation-play-state:paused}
-@media(max-width:600px){.wallet .nw{display:none}.brand small{display:none}.bar [data-logout]{display:none}.brand{font-size:22px}.bar{gap:10px;flex-wrap:nowrap}}
+.lobby .nav,.lobby .tape,.lobby .wallet,.lobby .lsel,.lobby #hProfile,.lobby .studying{display:none}
+.lobby .brand{margin-right:auto}
+@media(max-width:600px){.wallet .nw{display:none}.bar [data-logout]{display:none}.brand{font-size:22px}.bar{gap:8px;flex-wrap:nowrap}.lsel{flex:1 1 0;width:0;max-width:none;font-size:14px}.wallet,#hProfile{flex:none}.lobby .bar [data-logout]{display:inline-flex}}
+@media(max-width:480px){#app:not(.lobby) .brand{display:none}.wallet{font-size:12px}.wallet b{font-size:15px}}
+.tk{white-space:nowrap}
 </style>
 <div id="app" hidden>
  <header class="top">
   <div class="bar">
-   <a class="brand" href="#market">PeerShares<small id="hLeague"></small></a>
+   <a class="brand" href="#market">PeerShares</a>
+   <select class="lsel" id="lsel" aria-label="Switch league"></select>
+   <a class="studying" id="hStudy" href="#study" hidden></a>
    <div class="wallet"><div>Cash<b class="num" id="hCash">–</b></div><div class="nw">Net worth<b class="num" id="hNw">–</b></div></div>
-   <button class="btn small ghost" id="hProfile" aria-label="Edit profile"><span class="tk" id="hTk">YOU</span></button>
+   <button class="btn small ghost" id="hProfile" aria-label="Edit your profile in this league"><span class="tk" id="hTk">YOU</span></button>
    <button class="btn small ghost" data-logout>Log out</button>
   </div>
   <nav class="nav" aria-label="Sections">
-   <a href="#market">Market</a><a href="#portfolio">Portfolio</a><a href="#file">File a grade</a><a href="#league">League</a><a href="#rules">How it works</a>
+   <a href="#market">Market</a><a href="#portfolio">Portfolio</a><a href="#file">File a grade</a><a href="#study">Study</a><a href="#league">League</a><a href="#leagues">All leagues</a><a href="#rules">How it works</a>
   </nav>
-  <div class="tape" aria-label="Live prices"><div id="tape"></div></div>
+  <div class="tape" aria-label="Live prices, 7-day change"><div id="tape"></div></div>
  </header>
  <main class="wrap" id="view" tabindex="-1"></main>
 </div>
@@ -237,16 +223,21 @@ tr.me.click:hover td{background:var(--hl)}
 .list{list-style:none;margin:0;padding:0}
 .list li{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-height:48px;padding:8px 0;border-bottom:1px solid var(--line)}
 .list li .when{margin-left:auto;font-size:13px;color:var(--mute);white-space:nowrap}
+.list li .grow{flex:1 1 150px}.list li .grow~.when{margin-left:0}
 .pill{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 .empty{padding:22px;border:2px dashed var(--line);border-radius:12px;color:var(--mute);background:var(--paper)}
 .scroll{overflow-x:auto}
-.list li .grow{flex:1 1 150px}
 .kinds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .kinds button{min-height:52px;border:2px solid var(--line);border-radius:10px;background:var(--paper);font-weight:700;cursor:pointer;color:var(--mute)}
 .kinds button[aria-checked=true]{border-color:var(--blue);color:var(--ink);background:var(--tint)}
 .kinds button:not([aria-checked=true]):hover{border-color:var(--mute)}
+.kinds button:disabled{opacity:.45;cursor:not-allowed}
 .kinds small{display:block;font-weight:400;font-size:13px}
-@media(max-width:480px){.kinds{grid-template-columns:repeat(2,minmax(0,1fr))}}.list li .grow~.when{margin-left:0}
+.lg{display:inline-flex;align-items:center;gap:8px;font-weight:700}
+.lg i{width:14px;height:14px;border-radius:50%;background:hsl(var(--h) 70% 52%);flex:none}
+.tag{font-size:13px;font-weight:600;color:var(--mute);border:1.5px solid var(--line);border-radius:999px;padding:1px 9px;white-space:nowrap}
+.motto{font-family:Caveat,cursive;font-size:26px;line-height:1.1;color:var(--blue);margin:6px 0 0}
+@media(max-width:480px){.kinds{grid-template-columns:repeat(2,minmax(0,1fr))}.icons{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:600px){table{font-size:14px}td{padding:0 6px}th{padding:6px}.hide-s{display:none}.spark{width:64px}
  .stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}
  .stack td{display:flow-root;height:auto;border:0;padding:3px 6px 3px 8.5em;text-align:start}
@@ -254,12 +245,19 @@ tr.me.click:hover td{background:var(--hl)}
  .stack td:empty{display:none}.stack td.hide-s{display:none}}
 </style>
 
+<!-- ===== STUDY ===== -->
+<style>
+.timer{font-size:clamp(72px,14vw,148px);font-weight:800;font-variation-settings:"wdth" 62;line-height:.9;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.trail{display:block;width:100%;height:70px;margin:10px 0 4px}
+.paused{display:inline-block;margin-top:10px;font-weight:700;color:var(--red)}
+</style>
+
 <!-- ===== DIALOG + TOASTS ===== -->
 <style>
-dialog{border:2px solid var(--ink);border-radius:14px;padding:22px;max-width:min(440px,92vw);background:var(--paper);color:var(--ink);box-shadow:var(--lift)}
+dialog{border:2px solid var(--ink);border-radius:14px;padding:22px;width:min(480px,94vw);max-height:92vh;background:var(--paper);color:var(--ink);box-shadow:var(--lift)}
 dialog::backdrop{background:#0006}
 dialog h2{margin-bottom:8px}
-.dlg-actions{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:18px}
+.dlg-actions{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:18px;position:sticky;bottom:-22px;background:var(--paper);padding:12px 0 22px;margin-bottom:-22px;border-top:1px solid var(--line)}
 .toasts{position:fixed;right:14px;bottom:14px;z-index:50;display:flex;flex-direction:column;gap:8px;max-width:min(360px,calc(100vw - 28px))}
 .toast{background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:10px;font-weight:600;box-shadow:0 12px 28px -10px #0008;animation:pop .3s cubic-bezier(.16,1,.3,1)}
 .toast.bad{background:var(--red);color:light-dark(#fff,#2b0b07)}
@@ -278,10 +276,25 @@ dialog h2{margin-bottom:8px}
 const SB_URL = 'https://wyvzumzirhbltwpaelcm.supabase.co';
 const SB_KEY = 'sb_publishable_CKLBZqGs1n05gPZ4wv_dDA_RzYXxqw7';
 const EMAIL_DOMAIN = 'players.peershares.local';
-const START_NW = 12000;
 const WEIGHTS = {quiz:.5, assignment:.75, test:1.25, exam:2};
 const KIND = {quiz:'Quiz', assignment:'Assignment', test:'Test', exam:'Exam'};
 const HUES = [0,24,45,95,150,180,205,230,265,300,330];
+const STUDY_RATE = 4, STUDY_CAP = 120;
+const ICONS = {
+  star:'<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+  bolt:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+  leaf:'<path d="M5 20c0-9 6-15 15-15 0 9-6 15-14 15"/><path d="M5 20l8-8"/>',
+  rocket:'<path d="M9 15c1-6 5-10 11-11-1 6-5 10-11 11z"/><path d="M9 15l-4-1 3-4h3M9 15l1 4 4-3v-3"/><path d="M4 20l3-3"/>',
+  book:'<path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z"/><path d="M5 18a2 2 0 0 1 2-2h12M9 8h6"/>',
+  atom:'<circle cx="12" cy="12" r="1.5"/><ellipse cx="12" cy="12" rx="9.5" ry="3.8"/><ellipse cx="12" cy="12" rx="9.5" ry="3.8" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="9.5" ry="3.8" transform="rotate(120 12 12)"/>',
+  note:'<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+  crown:'<path d="M4 17 3 7l5 4 4-7 4 7 5-4-1 10z"/><path d="M4 20h16"/>',
+  flame:'<path d="M12 22c4 0 7-3 7-7 0-5-5-7-5-12-3 2-4 5-4 8-1-1-2-2-2-4-2 2-3 5-3 8 0 4 3 7 7 7z"/>',
+  paw:'<circle cx="6.5" cy="10" r="1.8"/><circle cx="10" cy="5.8" r="1.8"/><circle cx="14" cy="5.8" r="1.8"/><circle cx="17.5" cy="10" r="1.8"/><path d="M12 11c-3 0-6 4-6 6.5 0 1.6 1.6 2.6 3.2 2l2.8-1 2.8 1c1.6.6 3.2-.4 3.2-2C18 15 15 11 12 11z"/>',
+  planet:'<circle cx="12" cy="12" r="5.5"/><path d="M5.2 14.5C2.7 16.4 1.8 18 2.4 18.9c1.1 1.6 7-.2 13-4.1s9.8-8.4 8.7-10c-.6-.9-2.4-.7-5.1.4"/>',
+  pencil:'<path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/>'
+};
+const icon = (k, c='ic') => `<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]||ICONS.star}</svg>`;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money = n => 'P$' + Number(n||0).toLocaleString('en-CA',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -293,28 +306,37 @@ const r2 = n => Math.round(n*100)/100;
 const initcap = s => String(s||'').trim().replace(/\s+/g,' ').toLowerCase().replace(/(^|[^a-z0-9])([a-z])/g,(m,a,b)=>a+b.toUpperCase());
 const ago = d => { const s=(Date.now()-new Date(d))/1000; if(s<60) return 'just now'; if(s<3600) return Math.floor(s/60)+'m ago'; if(s<86400) return Math.floor(s/3600)+'h ago'; if(s<604800) return Math.floor(s/86400)+'d ago'; return new Date(d).toLocaleDateString('en-CA',{month:'short',day:'numeric'}); };
 const dstr = d => new Date(d).toLocaleDateString('en-CA',{month:'short',day:'numeric'});
+const ord = n => n + (['th','st','nd','rd'][(n%100-20)%10] || ['th','st','nd','rd'][n%100] || 'th');
+const store = { get(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch{ return null; } }, set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch{} }, del(k){ try{ localStorage.removeItem(k); }catch{} } };
 
 let sb = null;
 try { sb = window.supabase.createClient(SB_URL, SB_KEY); }
 catch(e){ $('#boot').textContent = 'Could not load PeerShares. Check your internet connection and refresh.'; }
 
-const S = { session:null, me:null, league:null, players:[], byId:{}, byTk:{}, standings:{}, holdings:[], events:[], trades:[], payouts:[], grades:[], baselines:[],
-  ui:{ side:'buy', qty:1, file:{subject:'',kind:'test',got:'',out:'100',title:''} }, chan:null, observers:[] };
+const S = { session:null, uid:null, mine:[], leagues:{}, myStand:{}, active:null, me:null, league:null,
+  players:[], byId:{}, byTk:{}, standings:{}, holdings:[], events:[], trades:[], payouts:[], grades:[], baselines:[], sessions:[], publicLeagues:[],
+  ui:{ side:'buy', qty:1, file:{subject:'',kind:'test',got:'',out:'100',title:''}, studyMin:25 }, chan:null, observers:[] };
 
 /* ---------- small UI helpers ---------- */
 async function busy(btn, label, fn){ const t=btn.textContent; btn.disabled=true; btn.textContent=label; try{ return await fn(); } finally{ if(btn.isConnected){ btn.textContent=t; btn.disabled=false; } } }
-function toast(msg, bad){ const t=document.createElement('div'); t.className='toast'+(bad?' bad':''); t.textContent=msg; $('#toasts').append(t); setTimeout(()=>t.remove(), 4200); }
-function show(id){ for(const s of ['auth','onboard','app']) $('#'+s).hidden = s!==id; $('#boot').hidden = true; }
-const tk = p => p ? `<span class="tk" style="--h:${Number(p.hue)||0}">${esc(p.ticker)}</span>` : '';
-function dialog({title, body='', ok='OK', okClass='primary', cancel='Cancel', onOk}){
-  const d=$('#dlg'); $('#dlgTitle').textContent=title; $('#dlgBody').innerHTML=body; $('#dlgErr').textContent='';
-  const okb=$('#dlgOk'); okb.textContent=ok; okb.className='btn '+okClass; okb.disabled=false;
+function toast(msg, bad){ const t=document.createElement('div'); t.className='toast'+(bad?' bad':''); t.textContent=msg; $('#toasts').append(t); setTimeout(()=>t.remove(), 4800); }
+function show(id){ for(const s of ['auth','app']) $('#'+s).hidden = s!==id; $('#boot').hidden = true; }
+const tk = p => p ? `<span class="tk" style="--h:${Number(p.hue)||0}">${icon(p.icon)}${esc(p.ticker)}</span>` : '';
+const lg = l => l ? `<span class="lg" style="--h:${Number(l.hue)||0}"><i></i>${esc(l.name)}</span>` : '';
+const startNW = l => Number(l?.start_cash ?? 10000) + 2000;
+const isCommish = () => S.league && S.league.created_by === S.uid;
+function dialog({title, body='', ok='OK', okClass='primary', cancel='Cancel', onOk, onOpen}){
+  const d=$('#dlg'); $('#dlgTitle').textContent=title; $('#dlgBody').innerHTML=body; $('#dlgBody').oninput=null; $('#dlgBody').onchange=null; $('#dlgErr').textContent='';
+  const okb=$('#dlgOk'); okb.textContent=ok; okb.className='btn '+okClass; okb.disabled=false; okb.hidden=!onOk;
   $('#dlgCancel').textContent=cancel; $('#dlgCancel').hidden=!cancel;
   okb.onclick = async e => { if(!onOk) return; e.preventDefault();
     try { const r = await busy(okb, 'Working…', onOk); if(r !== false) d.close(); } catch(err){ $('#dlgErr').textContent = msgOf(err); } };
-  d.showModal(); const f=d.querySelector('input'); if(f) f.focus();
+  d.showModal(); if(onOpen) onOpen(); const f=d.querySelector('input[type=text]'); if(f) f.focus();
 }
 const msgOf = e => (e && (e.message || e.error_description || e.msg)) || 'Something went wrong. Try again.';
+const swatchHTML = (name, cur) => `<div class="swatches">${HUES.map(h=>`<label aria-label="Colour ${h}"><input type="radio" name="${name}" value="${h}" ${h===cur?'checked':''}><span style="--h:${h}"></span></label>`).join('')}</div>`;
+const iconHTML = (name, cur) => `<div class="icons">${Object.keys(ICONS).map(k=>`<label aria-label="${k}"><input type="radio" name="${name}" value="${k}" ${k===cur?'checked':''}><span>${icon(k)}</span></label>`).join('')}</div>`;
+const radio = n => document.querySelector(`input[name=${n}]:checked`)?.value;
 
 /* ---------- auth ---------- */
 let mode = 'login';
@@ -344,89 +366,86 @@ $('#authForm').addEventListener('submit', async e => {
   }catch(ex){ err.textContent = msgOf(ex); }
   finally{ btn.disabled=false; btn.textContent = mode==='login' ? 'Log in' : 'Create account'; }
 });
-document.addEventListener('click', e => { if(e.target.closest('[data-logout]')){ if($('#dlg').open) $('#dlg').close(); sb.auth.signOut(); } });
-
-/* ---------- onboarding ---------- */
-function setupOnboarding(){
-  const uname = (S.session.user.user_metadata?.username || S.session.user.email.split('@')[0]);
-  let t = uname.toUpperCase().replace(/[^A-Z]/g,'').slice(0,4); while(t.length<3) t+='X';
-  $('#oTicker').value=t; $('#oName').value = uname.slice(0,24);
-  const start = HUES[Math.floor(Math.random()*HUES.length)];
-  $('#oHues').innerHTML = HUES.map(h=>`<label aria-label="Colour ${h}"><input type="radio" name="hue" value="${h}" ${h===start?'checked':''}><span style="--h:${h}"></span></label>`).join('');
-  syncPreview();
-}
-function syncPreview(){ const h=document.querySelector('input[name=hue]:checked')?.value||215; const el=$('#oPreview'); el.style.setProperty('--h',h); el.textContent=($('#oTicker').value.toUpperCase().replace(/[^A-Z]/g,'')||'YOU'); }
-$('#oTicker').addEventListener('input', e=>{ e.target.value=e.target.value.toUpperCase().replace(/[^A-Z]/g,''); syncPreview(); });
-$('#oCode').addEventListener('input', e=>{ e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,''); });
-$('#onbForm').addEventListener('change', e=>{ if(e.target.name==='hue') syncPreview(); if(e.target.name==='lmode'){ const n=e.target.value==='new'; $('#oNew').hidden=!n; $('#oJoin').hidden=n; } });
-$('#onbForm').addEventListener('submit', async e=>{
-  e.preventDefault(); const err=$('#oErr'); err.textContent='';
-  const isNew = document.querySelector('input[name=lmode]:checked').value==='new';
-  const args = { p_display_name:$('#oName').value.trim(), p_ticker:$('#oTicker').value.trim(), p_hue:Number(document.querySelector('input[name=hue]:checked')?.value||215),
-    p_league_code: isNew ? null : $('#oCode').value.trim(), p_new_league_name: isNew ? $('#oLeague').value.trim() : null };
-  if(!args.p_display_name) return err.textContent='Add a display name.';
-  if(!/^[A-Z]{3,5}$/.test(args.p_ticker)) return err.textContent='Tickers are 3 to 5 letters.';
-  if(!isNew && !/^[A-Z0-9]{6}$/.test(args.p_league_code||'')) return err.textContent='Invite codes are 6 characters.';
-  if(isNew && (args.p_new_league_name||'').length<2) return err.textContent='Give your league a name.';
-  const { error } = await busy($('#oSubmit'), 'Listing…', ()=>sb.rpc('setup_player', args));
-  if(error) return err.textContent = msgOf(error);
-  toast(`${args.p_ticker} is listed at P$100.00`); await enterApp();
-});
+document.addEventListener('click', e => { if(e.target.closest('[data-logout]')){ if($('#dlg').open) $('#dlg').close(); study.halt(); sb.auth.signOut(); } });
 
 /* ---------- data ---------- */
-async function loadAll(){
+async function loadMine(){
   const q = await Promise.all([
-    sb.from('players').select('*'),
-    sb.from('leagues').select('*').maybeSingle(),
+    sb.from('players').select('*').eq('user_id', S.uid),
+    sb.from('leagues').select('*'),
     sb.from('league_standings').select('*'),
-    sb.from('holdings').select('*'),
-    sb.from('price_events').select('*').order('created_at',{ascending:false}).limit(3000),
-    sb.from('trades').select('*').order('created_at',{ascending:false}).limit(300),
-    sb.from('payouts').select('*').order('created_at',{ascending:false}).limit(150),
-    sb.from('grade_entries').select('*').order('created_at',{ascending:false}).limit(300),
-    sb.from('subject_baselines').select('*').order('subject'),
   ]);
   const bad = q.find(r=>r.error); if(bad) throw bad.error;
-  const uid = S.session.user.id;
+  S.mine = (q[0].data||[]).map(p=>({...p, price:Number(p.price), cash:Number(p.cash)})).sort((a,b)=>a.created_at.localeCompare(b.created_at));
+  S.leagues = {}; for(const l of q[1].data||[]) S.leagues[l.id]=l;
+  const byL = {}; for(const s of q[2].data||[]) (byL[s.league_id] ||= []).push({id:s.id, nw:Number(s.net_worth)});
+  S.myStand = {};
+  for(const p of S.mine){ const rows=(byL[p.league_id]||[]).sort((a,b)=>b.nw-a.nw); const i=rows.findIndex(r=>r.id===p.id); S.myStand[p.league_id] = {nw: rows[i]?.nw ?? p.cash, rank:i+1, of:rows.length}; }
+  const saved = store.get('ps-active');
+  if(!S.mine.some(p=>p.league_id===S.active)) S.active = S.mine.some(p=>p.league_id===saved) ? saved : (S.mine[0]?.league_id ?? null);
+}
+async function loadLeague(){
+  const L = S.active; S.league = S.leagues[L]; S.me = S.mine.find(p=>p.league_id===L);
+  const q = await Promise.all([
+    sb.from('players').select('*').eq('league_id', L),
+    sb.from('league_standings').select('*').eq('league_id', L),
+    sb.from('holdings').select('*'),
+    sb.from('price_events').select('*').eq('league_id', L).order('created_at',{ascending:false}).limit(3000),
+    sb.from('trades').select('*').eq('league_id', L).order('created_at',{ascending:false}).limit(300),
+    sb.from('payouts').select('*').eq('player_id', S.me.id).order('created_at',{ascending:false}).limit(150),
+  ]);
+  const bad = q.find(r=>r.error); if(bad) throw bad.error;
   S.players = q[0].data||[]; S.byId={}; S.byTk={};
   for(const p of S.players){ p.price=Number(p.price); p.cash=Number(p.cash); S.byId[p.id]=p; S.byTk[p.ticker]=p; }
-  S.me = S.byId[uid]; S.league = q[1].data;
-  S.standings = {}; for(const s of q[2].data||[]) S.standings[s.id] = {cash:Number(s.cash), stock:Number(s.stock_value), nw:Number(s.net_worth)};
-  S.holdings = (q[3].data||[]).map(h=>({...h, cost:Number(h.cost)}));
-  S.events = (q[4].data||[]).reverse().map(e=>({...e, old_price:Number(e.old_price), new_price:Number(e.new_price), move_pct:Number(e.move_pct), t:new Date(e.created_at).getTime()}));
-  S.trades = (q[5].data||[]).map(t=>({...t, price:Number(t.price), total:Number(t.total)}));
-  S.payouts = (q[6].data||[]).map(p=>({...p, amount:Number(p.amount)}));
-  S.grades = (q[7].data||[]).map(g=>({...g, score:Number(g.score), move_pct:Number(g.move_pct)}));
-  S.baselines = (q[8].data||[]).map(b=>({...b, ema:Number(b.ema)}));
+  S.me = S.byId[S.me.id] || S.me;
+  S.standings = {}; for(const s of q[1].data||[]) S.standings[s.id] = {cash:Number(s.cash), stock:Number(s.stock_value), nw:Number(s.net_worth)};
+  S.holdings = (q[2].data||[]).filter(h=>S.byId[h.owner_id]).map(h=>({...h, cost:Number(h.cost)}));
+  S.events = (q[3].data||[]).reverse().map(e=>({...e, old_price:Number(e.old_price), new_price:Number(e.new_price), move_pct:Number(e.move_pct), t:new Date(e.created_at).getTime()}));
+  S.trades = (q[4].data||[]).map(t=>({...t, price:Number(t.price), total:Number(t.total)}));
+  S.payouts = (q[5].data||[]).map(p=>({...p, amount:Number(p.amount)}));
 }
-const seriesOf = pid => S.events.filter(e=>e.player_id===pid);
+async function loadPersonal(){
+  const q = await Promise.all([
+    sb.from('grade_entries').select('*').order('created_at',{ascending:false}).limit(300),
+    sb.from('subject_baselines').select('*').order('subject'),
+    sb.from('study_sessions').select('*').order('started_at',{ascending:false}).limit(40),
+  ]);
+  const bad = q.find(r=>r.error); if(bad) throw bad.error;
+  S.grades = (q[0].data||[]).map(g=>({...g, score:Number(g.score), move_pct:Number(g.move_pct)}));
+  S.baselines = (q[1].data||[]).map(b=>({...b, ema:Number(b.ema)}));
+  S.sessions = (q[2].data||[]).map(s=>({...s, reward:s.reward==null?null:Number(s.reward)}));
+}
+async function loadAll(){ await loadMine(); await loadPersonal(); if(S.active){ store.set('ps-active', S.active); await loadLeague(); } else { S.me=null; S.league=null; } }
+const evs = () => S.events.filter(e=>e.event!=='study');
+const seriesOf = pid => evs().filter(e=>e.player_id===pid);
 function priceAt(pid, t){ let p=null; for(const e of S.events){ if(e.t>t) break; if(e.player_id===pid) p=e.new_price; } return p; }
 function change7(p){ const base = priceAt(p.id, Date.now()-7*864e5) ?? 100; return (p.price/base-1)*100; }
 const holding = (owner, stock) => S.holdings.find(h=>h.owner_id===owner && h.stock_id===stock);
 
 /* ---------- boot ---------- */
 async function boot(session){
-  S.session = session;
-  if(!session){ if(S.chan){ sb.removeChannel(S.chan); S.chan=null; } S.me=null; setMode('login'); show('auth'); return; }
-  const { data, error } = await sb.from('players').select('*').eq('id', session.user.id).maybeSingle();
-  if(error){ $('#boot').hidden=false; $('#boot').textContent='Could not reach the market: '+msgOf(error); return; }
-  if(!data){ setupOnboarding(); show('onboard'); return; }
+  S.session = session; S.uid = session?.user.id ?? null;
+  if(!session){ if(S.chan){ sb.removeChannel(S.chan); S.chan=null; } S.me=null; S.active=null; setMode('login'); show('auth'); return; }
   await enterApp();
 }
 async function enterApp(){
   try{ await loadAll(); }catch(e){ show('app'); $('#view').innerHTML=`<div class="head"><h1>The market is closed for a moment</h1><p>${esc(msgOf(e))}</p></div>`; return; }
-  show('app'); subscribe(); render();
+  show('app'); subscribe(); study.restore(); render();
 }
+async function switchLeague(id){ S.active=id; store.set('ps-active', id); S.ui.qty=1; await loadAll(); subscribe(); if(/^(stock-|leagues)/.test(route())) location.hash='#market'; render(); window.scrollTo(0,0); }
 let reloadTimer=null, pendingView=false;
 function queueReload(){ clearTimeout(reloadTimer); reloadTimer=setTimeout(async()=>{ try{ await loadAll(); renderChrome();
   const a=document.activeElement; if(a && $('#view').contains(a) && /INPUT|SELECT|TEXTAREA/.test(a.tagName)) pendingView=true; else renderView(); }catch(e){} }, 400); }
 $('#view').addEventListener('focusout', ()=>{ setTimeout(()=>{ if(pendingView && !$('#view').contains(document.activeElement)){ pendingView=false; renderView(); } }, 50); });
 function subscribe(){
-  if(S.chan) sb.removeChannel(S.chan);
-  const f = 'league_id=eq.'+S.me.league_id;
-  S.chan = sb.channel('league-'+S.me.league_id)
+  if(S.chan){ sb.removeChannel(S.chan); S.chan=null; }
+  if(!S.active) return;
+  const f = 'league_id=eq.'+S.active;
+  S.chan = sb.channel('league-'+S.active)
     .on('postgres_changes',{event:'INSERT',schema:'public',table:'price_events',filter:f}, ({new:e})=>{
-      const p=S.byId[e.player_id]; if(p && e.player_id!==S.me.id && e.event==='filing') toast(`${p.ticker} ${pctT(Number(e.move_pct))} on a ${e.subject} ${String(e.kind||'').toLowerCase()}`);
+      const p=S.byId[e.player_id];
+      if(p && p.user_id!==S.uid && e.event==='filing') toast(`${p.ticker} ${pctT(Number(e.move_pct))} on a ${e.subject} ${String(e.kind||'').toLowerCase()}`);
+      if(p && p.user_id!==S.uid && e.event==='study') toast(`${p.ticker} just studied for ${e.minutes} minutes`);
       if(!p && e.event==='ipo') toast('A new stock just listed in your league');
       queueReload(); })
     .on('postgres_changes',{event:'INSERT',schema:'public',table:'trades',filter:f}, ()=>queueReload())
@@ -435,35 +454,62 @@ function subscribe(){
 
 /* ---------- chrome ---------- */
 function renderChrome(){
+  $('#app').classList.toggle('lobby', !S.me);
+  document.documentElement.style.setProperty('--lh', S.league?.hue ?? 215);
+  $('#lsel').innerHTML = S.mine.map(p=>`<option value="${esc(p.league_id)}" ${p.league_id===S.active?'selected':''}>${esc(S.leagues[p.league_id]?.name||'League')}</option>`).join('') + `<option value="__hub">Join or start a league…</option>`;
+  study.renderBadge();
+  if(!S.me) return;
   const me=S.me, st=S.standings[me.id]||{nw:me.cash};
-  $('#hLeague').textContent = S.league?.name || '';
   $('#hCash').textContent = money(me.cash); $('#hNw').textContent = money(st.nw);
-  $('#hTk').textContent = me.ticker; $('#hTk').style.setProperty('--h', me.hue);
+  $('#hTk').innerHTML = icon(me.icon)+esc(me.ticker); $('#hTk').style.setProperty('--h', me.hue);
   const items = [...S.players].sort((a,b)=>a.ticker.localeCompare(b.ticker)).map(p=>{ const m=change7(p); return `<span><b>${esc(p.ticker)}</b>${money(p.price)} <span class="${cls(m)}">${pct(m)}</span></span>`; }).join('');
   const reps = Math.max(2, Math.ceil(12 / Math.max(1,S.players.length)));
   $('#tape').innerHTML = items.repeat(reps*2);
 }
+$('#lsel').addEventListener('change', e=>{ const v=e.target.value; if(v==='__hub'){ e.target.value=S.active; location.hash='#leagues'; } else switchLeague(v); });
+
+function profileFields(cur={}){
+  return `<label for="pName">Display name</label><input type="text" id="pName" maxlength="24" value="${esc(cur.display_name||'')}">
+   ${cur.id?'':`<label for="pTicker">Ticker symbol</label><input type="text" id="pTicker" maxlength="5" autocapitalize="characters" spellcheck="false" value="${esc(cur.ticker||'')}"><p class="hint">3 to 5 letters, unique in the league. It can't change later.</p>`}
+   <label>Colour</label>${swatchHTML('phue', cur.hue ?? 215)}
+   <label>Icon</label>${iconHTML('picon', cur.icon || 'star')}
+   <label for="pMotto">Motto (optional)</label><input type="text" id="pMotto" maxlength="60" value="${esc(cur.motto||'')}" placeholder="Slow and steady wins the semester">
+   <div class="preview-tk" id="pPrev"></div>`;
+}
+function bindProfilePreview(){
+  const upd=()=>{ const t=$('#pTicker'); if(t) t.value=t.value.toUpperCase().replace(/[^A-Z]/g,'');
+    $('#pPrev').innerHTML = tk({hue:radio('phue'), icon:radio('picon'), ticker:(t?t.value:S.me?.ticker)||'YOU'}); };
+  $('#dlgBody').oninput = upd; $('#dlgBody').onchange = upd; upd();
+}
+const profileArgs = () => ({ p_display_name:$('#pName').value.trim(), p_ticker:($('#pTicker')?.value||'').trim(), p_player_hue:Number(radio('phue')||215), p_icon:radio('picon')||'star', p_motto:$('#pMotto').value.trim()||null });
+function profileCheck(a){ if(!a.p_display_name) throw new Error('Add a display name.'); if(!/^[A-Z]{3,5}$/.test(a.p_ticker)) throw new Error('Tickers are 3 to 5 letters.'); }
+function defaultProfile(){
+  const last = S.mine[S.mine.length-1]; const uname = S.session.user.user_metadata?.username || S.session.user.email.split('@')[0];
+  let t = (last?.ticker) || uname.toUpperCase().replace(/[^A-Z]/g,'').slice(0,4); while(t.length<3) t+='X';
+  return { display_name: last?.display_name || uname.slice(0,24), ticker:t, hue: last?.hue ?? HUES[Math.floor(Math.random()*HUES.length)], icon: last?.icon || 'star', motto: last?.motto || '' };
+}
 $('#hProfile').onclick = () => {
   const me=S.me;
-  dialog({ title:'Your profile', ok:'Save changes',
-    body:`<label for="pName">Display name</label><input type="text" id="pName" maxlength="24" value="${esc(me.display_name)}">
-      <label>Colour</label><div class="swatches">${HUES.map(h=>`<label aria-label="Colour ${h}"><input type="radio" name="phue" value="${h}" ${h===me.hue?'checked':''}><span style="--h:${h}"></span></label>`).join('')}</div>
-      <p class="hint">Logged in as ${esc(me.username)}. Your ticker ${esc(me.ticker)} can't change.</p><button type="button" class="btn ghost small" data-logout style="margin-top:12px">Log out</button>`,
-    onOk: async()=>{ const { error } = await sb.rpc('update_profile',{ p_display_name:$('#pName').value, p_hue:Number(document.querySelector('input[name=phue]:checked')?.value ?? me.hue) });
+  dialog({ title:`Your profile in ${S.league?.name||'this league'}`, ok:'Save changes', body: profileFields(me) +
+      `<p class="hint">Each league has its own profile. Your ticker ${esc(me.ticker)} can't change.</p><button type="button" class="btn ghost small" data-logout style="margin-top:12px">Log out</button>`,
+    onOpen: bindProfilePreview,
+    onOk: async()=>{ const a=profileArgs(); if(!a.p_display_name) throw new Error('Add a display name.');
+      const { error } = await sb.rpc('update_profile',{ p_player:me.id, p_display_name:a.p_display_name, p_hue:a.p_player_hue, p_icon:a.p_icon, p_motto:a.p_motto });
       if(error) throw error; toast('Profile saved'); await loadAll(); render(); } });
 };
 
 /* ---------- routing ---------- */
-function route(){ const h=(location.hash||'#market').slice(1); return h || 'market'; }
-window.addEventListener('hashchange', ()=>{ if(S.me && !$('#app').hidden){ renderView(); window.scrollTo(0,0); } });
+function route(){ const h=(location.hash||'').slice(1); return h || 'market'; }
+window.addEventListener('hashchange', ()=>{ if(S.uid && !$('#app').hidden){ renderView(); window.scrollTo(0,0); } });
 function render(){ renderChrome(); renderView(); }
 function renderView(){
   for(const o of S.observers) o.disconnect(); S.observers=[];
-  const r=route(); const base=r.startsWith('stock-')?'market':r;
+  let r=route(); if(!S.me && r!=='rules') r='leagues';
+  const base=r.startsWith('stock-')?'market':r;
   for(const a of document.querySelectorAll('.nav a')){ if(a.getAttribute('href')==='#'+base) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); }
   const v=$('#view');
   if(r.startsWith('stock-')) v.innerHTML = viewStock(r.slice(6));
-  else v.innerHTML = ({market:viewMarket, portfolio:viewPortfolio, file:viewFile, league:viewLeague, rules:viewRules}[r]||viewMarket)();
+  else v.innerHTML = ({market:viewMarket, portfolio:viewPortfolio, file:viewFile, study:viewStudy, league:viewLeague, leagues:viewHub, rules:viewRules}[r]||viewMarket)();
   for(const t of v.querySelectorAll('table.stack')){ const hs=[...t.querySelectorAll('thead th')].map(th=>th.textContent); for(const tr of t.querySelectorAll('tbody tr')) [...tr.cells].forEach((c,i)=>c.dataset.l=hs[i]||''); }
   mountCharts(); bindView(r);
 }
@@ -504,14 +550,13 @@ function chartFig(pts, h=320, label='Price chart'){ return `<div class="fig" sty
 function spark(pid, c){ const s=seriesOf(pid).map(e=>e.new_price); if(s.length<2) s.unshift(100); const lo=Math.min(...s), hi=Math.max(...s), n=s.length;
   const pts=s.map((v,i)=>`${(i/(n-1)*94+1).toFixed(1)},${(26-(hi===lo?.5:(v-lo)/(hi-lo))*24).toFixed(1)}`).join(' ');
   return `<svg class="spark" viewBox="0 0 96 28" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="var(--${c})" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`; }
-function eventLabel(e){ if(e.event==='ipo') return 'Listed'; if(e.event==='baseline') return `${e.subject} baseline set`; return `${e.subject} ${String(KIND[e.kind]||e.kind).toLowerCase()} ${pctT(e.move_pct)}`; }
+function eventLabel(e){ if(e.event==='ipo') return 'Listed'; if(e.event==='baseline') return `${e.subject} baseline set`; if(e.event==='study') return `Studied ${e.minutes} min`; return `${e.subject} ${String(KIND[e.kind]||e.kind).toLowerCase()} ${pctT(e.move_pct)}`; }
 
 /* ---------- MARKET ---------- */
 function viewMarket(){
   const ps=[...S.players].map(p=>({p, c:change7(p)}));
-  // league index: average listed price over time
   const cur={}; const idx=[];
-  for(const e of S.events){ cur[e.player_id]=e.new_price; const vals=Object.values(cur); idx.push({t:e.t, v:r2(vals.reduce((a,b)=>a+b,0)/vals.length), label:'League index'}); }
+  for(const e of evs()){ cur[e.player_id]=e.new_price; const vals=Object.values(cur); idx.push({t:e.t, v:r2(vals.reduce((a,b)=>a+b,0)/vals.length), label:'League index'}); }
   const idxNow = ps.length ? r2(ps.reduce((a,x)=>a+x.p.price,0)/ps.length) : 100;
   const wk = idx.filter(i=>i.t<=Date.now()-7*864e5); const idxBase = wk.length ? wk[wk.length-1].v : 100; const idxChg=(idxNow/idxBase-1)*100;
   const movers=[...ps].sort((a,b)=>b.c-a.c);
@@ -530,7 +575,7 @@ function viewMarket(){
   <div class="grid2">
     <div><div class="stat"><div>League index<b>${money(idxNow)}</b></div><div>7 days<b class="${cls(idxChg)}">${pct(idxChg)}</b></div><div>Stocks<b>${ps.length}</b></div></div>
       ${idx.length>1 ? chartFig(idx, 300, 'League index over time') : `<div class="empty">The league index charts the average price of every stock. It starts moving once someone files a grade.</div>`}</div>
-    ${ps.length<2 ? `<div class="panel"><h2>Bring in your friends</h2><p>A market needs traders. Friends create an account, choose <b>Join a league</b> and enter this code.</p>
+    ${ps.length<2 ? `<div class="panel"><h2>Bring in your friends</h2><p>A market needs traders. Friends create an account, open <b>All leagues</b> and enter this code.</p>
       <div class="big" style="letter-spacing:.08em">${esc(S.league?.code)}</div><button class="btn primary" data-copy style="margin-top:14px">Copy invite code</button>
       <p class="hint">Meanwhile, <a href="#file">file your first mark</a> to set a baseline.</p></div>`
      : `<div><h3 style="margin:10px 0 4px">Rising this week</h3>${mv(gainers)}<h3 style="margin:22px 0 4px">Falling this week</h3>${mv(losers)}</div>`}
@@ -543,15 +588,16 @@ function viewMarket(){
 
 /* ---------- STOCK ---------- */
 function viewStock(ticker){
-  const p=S.byTk[ticker]; if(!p) return `<div class="head"><h1>No stock called ${esc(ticker)}</h1><p><a href="#market">Back to the market</a></p></div>`;
-  const mine=p.id===S.me.id, ev=seriesOf(p.id), c=change7(p), all=(p.price/100-1)*100;
-  const pts=ev.map(e=>({t:e.t, v:e.new_price, label:eventLabel(e), m:e.event==='filing'?e.move_pct:undefined}));
+  const p=S.byTk[ticker]; if(!p) return `<div class="head"><h1>No stock called ${esc(ticker)} in this league</h1><p><a href="#market">Back to the market</a></p></div>`;
+  const mine=p.id===S.me.id, ev=S.events.filter(e=>e.player_id===p.id), c=change7(p), all=(p.price/100-1)*100;
+  const pts=ev.filter(e=>e.event!=='study').map(e=>({t:e.t, v:e.new_price, label:eventLabel(e), m:e.event==='filing'?e.move_pct:undefined}));
   const holders=S.holdings.filter(h=>h.stock_id===p.id && h.shares>0).sort((a,b)=>b.shares-a.shares);
   const totalSh=holders.reduce((a,h)=>a+h.shares,0);
   const h=holding(S.me.id,p.id), own=h?h.shares:0;
-  const filings=[...ev].reverse().slice(0,25);
+  const reports=[...ev].reverse().slice(0,25);
   return `<div class="head"><p style="margin:0"><a href="#market">Market</a> / ${esc(p.ticker)}</p>
-    <h1 style="margin-top:8px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">${tk(p)} ${esc(p.display_name)} ${mine?'<span class="note">that\'s you. Invest in yourself.</span>':''}</h1></div>
+    <h1 style="margin-top:8px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">${tk(p)} ${esc(p.display_name)} ${mine?'<span class="note">that\'s you. Invest in yourself.</span>':''}</h1>
+    ${p.motto?`<p class="motto">“${esc(p.motto)}”</p>`:''}</div>
   <div class="grid2">
     <div><div class="stat"><div>Price<b>${money(p.price)}</b></div><div>7 days<b class="${cls(c)}">${pct(c)}</b></div><div>Since listing<b class="${cls(all)}">${pct(all)}</b></div><div>Shares held<b>${totalSh}</b></div></div>
       ${chartFig(pts, 320, p.ticker+' price history')}
@@ -567,7 +613,7 @@ function viewStock(ticker){
     </div>
   </div>
   <div class="grid2" style="margin-top:10px">
-    <section class="block"><h2>Earnings reports</h2>${filings.length?`<ul class="list">${filings.map(e=>`<li><span>${e.event==='filing'?`<b>${esc(e.subject)}</b> ${esc(String(KIND[e.kind]||'').toLowerCase())}`:e.event==='baseline'?`<b>${esc(e.subject)}</b> baseline set`:'Listed at P$100.00'}</span>${e.event==='filing'?`<span class="pill ${cls(e.move_pct)}">${pct(e.move_pct)}</span><span class="num muted">${money(e.new_price)}</span>`:''}<span class="when">${ago(e.created_at)}</span></li>`).join('')}</ul>`:'<p class="muted">No reports yet.</p>'}</section>
+    <section class="block"><h2>Earnings reports</h2>${reports.length?`<ul class="list">${reports.map(e=>`<li><span>${e.event==='filing'?`<b>${esc(e.subject)}</b> ${esc(String(KIND[e.kind]||'').toLowerCase())}`:e.event==='baseline'?`<b>${esc(e.subject)}</b> baseline set`:e.event==='study'?`Studied for ${Number(e.minutes)} minutes`:'Listed at P$100.00'}</span>${e.event==='filing'?`<span class="pill ${cls(e.move_pct)}">${pct(e.move_pct)}</span><span class="num muted">${money(e.new_price)}</span>`:''}<span class="when">${ago(e.created_at)}</span></li>`).join('')}</ul>`:'<p class="muted">No reports yet.</p>'}</section>
     <section class="block"><h2>Shareholders</h2>${holders.length?`<ul class="list">${holders.map(x=>{const o=S.byId[x.owner_id]; return `<li>${tk(o)}<span>${esc(o?.display_name)}</span><span class="num" style="margin-left:auto">${x.shares} sh</span></li>`;}).join('')}</ul>`:'<p class="muted">Nobody owns this yet. Be the first.</p>'}</section>
   </div>`;
 }
@@ -594,21 +640,22 @@ function bindStock(ticker){
 }
 
 /* ---------- PORTFOLIO ---------- */
+const PAYOUT = { dividend:x=>`Dividend from ${tk(S.byId[x.stock_id])}`, honesty:()=>'Honesty bonus', study:()=>'Study bonus', buyout:()=>'Buyout: a player left and paid out their shareholders' };
 function viewPortfolio(){
-  const me=S.me, st=S.standings[me.id]||{cash:me.cash,stock:0,nw:me.cash}, ret=(st.nw/START_NW-1)*100;
-  const hs=S.holdings.filter(h=>h.owner_id===me.id && h.shares>0).map(h=>{ const p=S.byId[h.stock_id]; const val=h.shares*p.price; return {h,p,val,pl:val-h.cost}; }).sort((a,b)=>b.val-a.val);
-  const divs=S.payouts.filter(x=>x.reason==='dividend').reduce((a,x)=>a+x.amount,0), hon=S.payouts.filter(x=>x.reason==='honesty').reduce((a,x)=>a+x.amount,0);
+  const me=S.me, st=S.standings[me.id]||{cash:me.cash,stock:0,nw:me.cash}, ret=(st.nw/startNW(S.league)-1)*100;
+  const hs=S.holdings.filter(h=>h.owner_id===me.id && h.shares>0 && S.byId[h.stock_id]).map(h=>{ const p=S.byId[h.stock_id]; const val=h.shares*p.price; return {h,p,val,pl:val-h.cost}; }).sort((a,b)=>b.val-a.val);
+  const sum = r => S.payouts.filter(x=>x.reason===r).reduce((a,x)=>a+x.amount,0);
   const cashPct = st.nw ? st.cash/st.nw*100 : 100;
   const myTrades=S.trades.filter(t=>t.player_id===me.id).slice(0,15);
-  return `<div class="head"><h1>Your portfolio is ${ret>=0?'up':'down'} ${Math.abs(ret).toFixed(2)}% since you listed</h1></div>
+  return `<div class="head"><h1>Your ${esc(S.league?.name||'')} portfolio is ${ret>=0?'up':'down'} ${Math.abs(ret).toFixed(2)}% since you listed</h1></div>
   <div class="big">${money(st.nw)}</div>
   <div style="display:flex;height:16px;border:2px solid var(--ink);border-radius:8px;overflow:hidden;margin:16px 0 6px;max-width:720px" aria-hidden="true"><div style="width:${cashPct}%;background:var(--rule)"></div><div style="flex:1;background:var(--blue)"></div></div>
-  <div class="stat"><div>Cash<b>${money(st.cash)}</b></div><div>In stocks<b>${money(st.stock)}</b></div><div>Dividends earned<b class="up">${money(divs)}</b></div><div>Honesty bonuses<b>${money(hon)}</b></div></div>
+  <div class="stat"><div>Cash<b>${money(st.cash)}</b></div><div>In stocks<b>${money(st.stock)}</b></div><div>Dividends<b class="up">${money(sum('dividend'))}</b></div><div>Honesty bonuses<b>${money(sum('honesty'))}</b></div><div>Study bonuses<b>${money(sum('study'))}</b></div></div>
   <section class="block"><h2>Holdings</h2>${hs.length?`<div class="scroll"><table class="stack"><thead><tr><th>Stock</th><th class="n">Shares</th><th class="n">Avg cost</th><th class="n">Price</th><th class="n">Value</th><th class="n">Gain</th></tr></thead><tbody>
     ${hs.map(({h,p,val,pl})=>`<tr class="click ${p.id===me.id?'me':''}" data-go="#stock-${esc(p.ticker)}" tabindex="0"><td><div class="who">${tk(p)}<span class="nm">${esc(p.display_name)}</span></div></td><td class="n">${h.shares}</td><td class="n">${money(h.cost/h.shares)}</td><td class="n">${money(p.price)}</td><td class="n">${money(val)}</td><td class="n ${cls(pl)}">${pl>=0?'+':'−'}${money(Math.abs(pl))}</td></tr>`).join('')}
     </tbody></table></div>`:'<div class="empty">You don\'t own any stocks. Head to the <a href="#market">market</a> and back a friend.</div>'}</section>
   <div class="grid2">
-   <section class="block"><h2>Payouts</h2>${S.payouts.length?`<ul class="list">${S.payouts.slice(0,20).map(x=>{const p=S.byId[x.stock_id]; return `<li><span class="grow">${x.reason==='dividend'?`Dividend from ${tk(p)}`:'Honesty bonus'}</span><span class="pill up">+${money(x.amount)}</span><span class="when">${ago(x.created_at)}</span></li>`;}).join('')}</ul>`:'<p class="muted">When a stock you own rises, it pays you a dividend. File your own grades to earn honesty bonuses.</p>'}</section>
+   <section class="block"><h2>Payouts</h2>${S.payouts.length?`<ul class="list">${S.payouts.slice(0,20).map(x=>`<li><span class="grow">${(PAYOUT[x.reason]||(()=>x.reason))(x)}</span><span class="pill up">+${money(x.amount)}</span><span class="when">${ago(x.created_at)}</span></li>`).join('')}</ul>`:'<p class="muted">When a stock you own rises, it pays you a dividend. Filing grades and finishing study sessions pay bonuses too.</p>'}</section>
    <section class="block"><h2>Your trades</h2>${myTrades.length?`<ul class="list">${myTrades.map(t=>`<li>${t.side==='buy'?'Bought':'Sold'} ${t.shares} ${tk(S.byId[t.stock_id])} <span class="num muted">at ${money(t.price)}</span><span class="when">${ago(t.created_at)}</span></li>`).join('')}</ul>`:'<p class="muted">No trades yet.</p>'}</section>
   </div>`;
 }
@@ -624,9 +671,9 @@ function previewFiling(){
   const np=Math.max(5,r2(price*(1+mv/100))); return {subj,score,base:b.ema,move:(np/price-1)*100,newPrice:np};
 }
 function viewFile(){
-  const f=S.ui.file, today=S.grades.filter(g=>Date.now()-new Date(g.created_at)<864e5).length;
+  const f=S.ui.file, today=S.grades.filter(g=>Date.now()-new Date(g.created_at)<864e5).length, n=S.mine.length;
   const subjects=[...new Set([...S.baselines.map(b=>b.subject),'Math','Science','English','Social Studies','French','Phys Ed','Art','Music','Health','Computer Science'])];
-  return `<div class="head"><h1>File an earnings report</h1><p>Got a mark back? Enter it here. Your price moves based on how it compares to your usual score in that subject, so improvement is what counts.</p></div>
+  return `<div class="head"><h1>File an earnings report</h1><p>Got a mark back? Enter it here. Your price moves based on how it compares to your usual score in that subject, so improvement is what counts.${n>1?` Filing once moves your stock in all ${n} of your leagues.`:''}</p></div>
   <div class="grid2">
    <form class="panel" id="fileForm" novalidate>
     <label for="fSubj">Subject</label><input type="text" id="fSubj" list="subjList" maxlength="30" value="${esc(f.subject)}" placeholder="Math"><datalist id="subjList">${subjects.map(s=>`<option value="${esc(s)}">`).join('')}</datalist>
@@ -638,7 +685,7 @@ function viewFile(){
     <label for="fTitle">Name it (optional, only you see this)</label><input type="text" id="fTitle" maxlength="60" value="${esc(f.title)}" placeholder="Unit 3 fractions">
     <p class="err" id="fErr" role="alert"></p>
     <button class="btn primary" id="fGo" style="width:100%">Review and file</button>
-    <p class="hint">${today}/8 filings used in the last 24 hours. Each filing earns a P$20 honesty bonus, good grade or not.</p>
+    <p class="hint">${today}/8 filings used in the last 24 hours. Each filing earns a P$20 honesty bonus${n>1?' in every league':''}, good grade or not.</p>
    </form>
    <div id="fPreview"></div>
   </div>
@@ -649,7 +696,7 @@ function viewFile(){
   </section>
   <section class="block"><h2>Your baselines</h2>
    ${S.baselines.length?`<ul class="list">${S.baselines.map(b=>`<li><b>${esc(b.subject)}</b><span class="muted">${b.entries} filing${b.entries===1?'':'s'}</span><span class="num" style="margin-left:auto">${b.ema.toFixed(1)}%</span></li>`).join('')}</ul>`:'<p class="muted">None yet.</p>'}
-   <p class="hint">Starting a new term or semester? Reset clears every baseline so new courses start fresh. Your price stays the same. You can do this once every 30 days.</p>
+   <p class="hint">Starting a new term or semester? Reset clears every baseline so new courses start fresh. Your prices stay the same. You can do this once every 30 days.</p>
    <button class="btn ghost" id="fReset" ${S.baselines.length?'':'disabled'}>Reset baselines for a new term</button>
   </section>`;
 }
@@ -661,7 +708,7 @@ function renderPreview(){
    ? `<div class="stat"><div>${esc(pv.subj)} score<b>${pv.score.toFixed(1)}%</b></div></div><p class="note" style="font-size:28px">First ${esc(pv.subj)} mark!</p><p>This sets your ${esc(pv.subj)} baseline. Your price doesn't move yet, so the next mark is the one that counts.</p>`
    : `<div class="stat"><div>Score<b>${pv.score.toFixed(1)}%</b></div><div>Your usual<b>${pv.base.toFixed(1)}%</b></div></div>
       <div class="big ${cls(pv.move)}">${pct(pv.move)}</div>
-      <p class="num" style="font-size:18px;margin:8px 0 0">${money(S.me.price)} → <b>${money(pv.newPrice)}</b></p>
+      <p class="num" style="font-size:18px;margin:8px 0 0">${money(S.me.price)} → <b>${money(pv.newPrice)}</b> in ${esc(S.league?.name||'')}</p>
       <p class="note" style="margin-top:12px">${pv.move>3?'Big improvement!':pv.move>0?'Above your usual. Nice.':pv.move===0?'Right on your usual.':pv.move>-3?'A little below your usual. It happens.':'Rough one. Your shareholders know a comeback when they see one.'}</p>
       <p class="hint">Estimate. The exact move is calculated when you file.</p>`;
 }
@@ -674,36 +721,190 @@ function bindFile(){
   $('#fileForm').addEventListener('submit', e=>{ e.preventDefault(); sync(); const pv=previewFiling(), err=$('#fErr'); err.textContent='';
     if(!initcap(f.subject) || initcap(f.subject).length<2) return err.textContent='Add a subject.';
     if(!pv) return err.textContent='Add your score.'; if(pv.bad) return err.textContent=pv.bad;
+    const n=S.mine.length;
     dialog({ title:`File ${pv.subj} ${KIND[f.kind].toLowerCase()} at ${pv.score.toFixed(1)}%?`, ok:'File report',
-      body:`<p>Filings are final, like a real earnings report. Please enter the real mark: your friends are trusting these numbers with their money.</p>`,
+      body:`<p>Filings are final, like a real earnings report.${n>1?` This mark counts in all ${n} of your leagues.`:''} Please enter the real mark: your friends are trusting these numbers with their money.</p>`,
       onOk: async()=>{ const { data, error } = await sb.rpc('log_grade',{ p_subject:f.subject, p_kind:f.kind, p_score:pv.score, p_title:f.title||null });
         if(error) throw error;
         S.ui.file={subject:'',kind:f.kind,got:'',out:'100',title:''};
-        toast(data.event==='baseline' ? `${data.subject} baseline set. +P$20 honesty bonus.` : `${S.me.ticker} ${pctT(Number(data.move_pct))}. +P$20 honesty bonus${Number(data.dividends_paid)>0?`, ${money(data.dividends_paid)} paid in dividends`:''}.`);
+        const here=(data.leagues||[]).find(x=>x.league_id===S.active)||{};
+        toast(data.event==='baseline' ? `${data.subject} baseline set. +P$20 honesty bonus.` : `${S.me.ticker} ${pctT(Number(here.move_pct ?? data.move_pct))}. +P$20 honesty bonus${Number(here.dividends_paid)>0?`, ${money(here.dividends_paid)} paid in dividends`:''}.`);
         await loadAll(); render(); } });
   });
   $('#fReset').onclick=()=>dialog({ title:'Reset all baselines?', ok:'Reset baselines', okClass:'sell',
-    body:`<p>Your next mark in each subject will set a new baseline instead of moving your price. Your price and cash stay the same. You can only do this once every 30 days.</p>`,
+    body:`<p>Your next mark in each subject will set a new baseline instead of moving your price. Your prices and cash stay the same. You can only do this once every 30 days.</p>`,
     onOk: async()=>{ const { error } = await sb.rpc('reset_baselines'); if(error) throw error; toast('Baselines reset. Fresh start.'); await loadAll(); render(); } });
+}
+
+/* ---------- STUDY TIMER ---------- */
+const study = {
+  s:null, // {id, minutes, elapsed(ms), last}
+  away:false, iv:null, finishing:false,
+  key:'ps-study',
+  todayMin(){ return S.sessions.filter(x=>x.status==='done' && x.reward>0 && Date.now()-new Date(x.finished_at)<864e5).reduce((a,x)=>a+x.minutes,0); },
+  restore(){ const act=S.sessions.find(x=>x.status==='active'); if(!act){ this.stopLocal(); return; }
+    if(this.s && this.s.id===act.id) return;
+    const saved=store.get(this.key); this.s={id:act.id, minutes:act.minutes, elapsed: saved?.id===act.id ? saved.elapsed : 0, last:Date.now()}; this.loop(); },
+  async start(min){
+    const { data, error } = await sb.rpc('start_study',{ p_minutes:min }); if(error) throw error;
+    this.s={id:data.id, minutes:data.minutes, elapsed:0, last:Date.now()}; this.save(); this.loop(); await loadPersonal(); },
+  async cancel(){ if(!this.s) return; const id=this.s.id; this.stopLocal(); await sb.rpc('cancel_study',{ p_session:id }); await loadPersonal(); },
+  stopLocal(){ this.halt(); store.del(this.key); },
+  halt(){ clearInterval(this.iv); this.iv=null; this.s=null; this.renderBadge(); },
+  save(){ if(this.s) store.set(this.key, {id:this.s.id, elapsed:this.s.elapsed}); },
+  paused(){ return document.hidden || this.away; },
+  remaining(){ return this.s ? Math.max(0, this.s.minutes*60000 - this.s.elapsed) : 0; },
+  loop(){ clearInterval(this.iv); this.iv=setInterval(()=>this.tick(), 250); this.tick(); },
+  tick(){ if(!this.s) return; const now=Date.now(); if(!this.paused()) this.s.elapsed += Math.min(now-this.s.last, 2000); this.s.last=now;
+    this.save();
+    this.paint(); if(this.remaining()<=0) this.finish(); },
+  async finish(){ if(this.finishing || !this.s) return; this.finishing=true;
+    const { data, error } = await sb.rpc('finish_study',{ p_session:this.s.id });
+    this.finishing=false;
+    if(error){ if(/isn't finished/.test(error.message)){ this.s.elapsed -= 15000; return; } toast(msgOf(error), true); this.stopLocal(); await loadAll(); render(); return; }
+    this.stopLocal();
+    toast(data.reward>0 ? `Session done! +${money(data.reward)} in ${data.leagues===1?'your league':`each of your ${data.leagues} leagues`}.` : `Session done! You've hit today's ${STUDY_CAP}-minute bonus limit, but the studying still counts.`);
+    await loadAll(); render(); },
+  fmt(ms){ const s=Math.ceil(ms/1000); return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`; },
+  paint(){ this.renderBadge(); const t=$('#stTime'); if(!t || !this.s) return;
+    t.textContent=this.fmt(this.remaining());
+    const f=Math.min(1, this.s.elapsed/(this.s.minutes*60000)); const line=$('#stLine'), tip=$('#stTip');
+    if(line){ const W=$('#stTrail').clientWidth||600; const x=12+f*(W-60); line.setAttribute('x2', x); tip.setAttribute('transform', `translate(${x} 0)`); }
+    $('#stPaused').hidden = !this.paused(); },
+  renderBadge(){ const b=$('#hStudy'); if(!b) return; const on=!!this.s && route()!=='study'; b.hidden=!on; if(on) b.textContent = `${this.paused()?'Paused':'Studying'} ${this.fmt(this.remaining())}`; }
+};
+document.addEventListener('visibilitychange', ()=>{ if(study.s) study.s.last=Date.now(); study.save(); study.paint(); });
+window.addEventListener('blur', ()=>{ study.away=true; study.paint(); });
+window.addEventListener('focus', ()=>{ study.away=false; if(study.s) study.s.last=Date.now(); study.paint(); });
+window.addEventListener('pagehide', ()=>study.save());
+
+function viewStudy(){
+  const today=study.todayMin(), left=Math.max(0, STUDY_CAP-today), n=S.mine.length, on=!!study.s;
+  const recent=S.sessions.filter(x=>x.status!=='active').slice(0,10);
+  return `<div class="head"><h1>${on?'Head down. The clock only runs while you\'re here.':'Study session'}</h1>
+    <p>Pick a length and start the timer. It pauses whenever you switch tabs or leave this window. Finish it to earn P$${STUDY_RATE} a minute${n>1?` in each of your ${n} leagues`:''}, up to ${STUDY_CAP} minutes of bonuses a day.</p></div>
+  <div class="grid2">
+   <div class="panel">
+    ${on ? `<div class="timer" id="stTime" aria-live="off">--:--</div>
+      <svg class="trail" id="stTrail" aria-hidden="true"><line x1="12" x2="99%" y1="44" y2="44" stroke="var(--rule)" stroke-width="2"/><line id="stLine" x1="12" x2="12" y1="44" y2="44" stroke="var(--blue)" stroke-width="4" stroke-linecap="round"/>
+       <g id="stTip"><g transform="translate(-2 6) rotate(-35 0 38)" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"><path d="M0 38 6 26h30v12H6z" fill="var(--hl)"/><path d="M0 38l6-12M6 26v12" /><path d="M36 26h8v12h-8" fill="var(--red)"/></g></g></svg>
+      <p class="muted" style="margin:0">${study.s.minutes}-minute session · earns ${money(study.s.minutes*STUDY_RATE)}${n>1?' per league':''}</p>
+      <p class="paused" id="stPaused" hidden>Paused. Come back to this tab to keep going.</p>
+      <div style="display:flex;gap:10px;margin-top:18px;flex-wrap:wrap"><button class="btn ghost" id="stCancel">Give up session</button></div>`
+    : `<label>Session length</label><div class="kinds" role="radiogroup" aria-label="Session length" style="grid-template-columns:repeat(3,minmax(0,1fr))">${[15,25,45].map(m=>`<button type="button" role="radio" data-min="${m}" aria-checked="${S.ui.studyMin===m}" ${m>left?'disabled':''}>${m} min<small>+${money(m*STUDY_RATE)}</small></button>`).join('')}</div>
+      <p class="err" id="stErr" role="alert"></p>
+      <button class="btn primary" id="stGo" style="width:100%" ${left<15?'disabled':''}>Start ${S.ui.studyMin}-minute session</button>
+      <p class="hint">${left<15?`You've used today's ${STUDY_CAP} bonus minutes. Come back tomorrow, or study anyway for the love of it.`:`${left} bonus minutes left today.`}</p>`}
+   </div>
+   <div><div class="stat"><div>Studied today<b>${today} min</b></div><div>Bonus minutes left<b>${left}</b></div><div>Sessions finished<b>${S.sessions.filter(x=>x.status==='done').length}</b></div></div>
+    <p class="hint">Your league sees when you finish a session, so a study streak shows up on the trading floor.</p></div>
+  </div>
+  <section class="block"><h2>Recent sessions</h2>${recent.length?`<ul class="list">${recent.map(x=>`<li><span class="grow">${x.minutes}-minute session</span>${x.status==='done'?(x.reward>0?`<span class="pill up">+${money(x.reward)}</span>`:'<span class="tag">over daily limit</span>'):'<span class="tag">gave up</span>'}<span class="when">${ago(x.finished_at||x.started_at)}</span></li>`).join('')}</ul>`:'<p class="muted">No sessions yet. Twenty-five focused minutes is a great start.</p>'}</section>`;
+}
+function bindStudy(){
+  for(const b of document.querySelectorAll('[data-min]')) b.onclick=()=>{ S.ui.studyMin=Number(b.dataset.min); renderView(); };
+  const go=$('#stGo'); if(go) go.onclick=async()=>{ try{ await busy(go,'Starting…',()=>study.start(S.ui.studyMin)); renderView(); }catch(e){ $('#stErr').textContent=msgOf(e); } };
+  const c=$('#stCancel'); if(c) c.onclick=()=>dialog({ title:'Give up this session?', ok:'Give up', okClass:'sell', cancel:'Keep studying',
+    body:'<p>You won\'t earn the bonus for this session. You can start a new one anytime.</p>', onOk: async()=>{ await study.cancel(); renderView(); } });
+  study.paint();
 }
 
 /* ---------- LEAGUE ---------- */
 function viewLeague(){
-  const rows=[...S.players].map(p=>({p, nw:S.standings[p.id]?.nw ?? p.cash})).sort((a,b)=>b.nw-a.nw);
-  const feed=[...S.events.slice(-60).map(e=>({t:e.t, e})), ...S.trades.slice(0,60).map(t=>({t:new Date(t.created_at).getTime(), tr:t}))].sort((a,b)=>b.t-a.t).slice(0,50);
-  const myRank=rows.findIndex(r=>r.p.id===S.me.id)+1;
-  return `<div class="head"><h1>${esc(S.league?.name||'Your league')}</h1><p>You're ranked ${myRank} of ${rows.length} by net worth. Everyone started at ${money(START_NW)}.</p></div>
+  const L=S.league, rows=[...S.players].map(p=>({p, nw:S.standings[p.id]?.nw ?? p.cash})).sort((a,b)=>b.nw-a.nw);
+  const feed=[...S.events.slice(-80).map(e=>({t:e.t, e})), ...S.trades.slice(0,60).map(t=>({t:new Date(t.created_at).getTime(), tr:t}))].sort((a,b)=>b.t-a.t).slice(0,50);
+  const myRank=rows.findIndex(r=>r.p.id===S.me.id)+1, boss=isCommish(), commish=S.players.find(p=>p.user_id===L.created_by);
+  return `<div class="head"><h1 style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span class="lg" style="--h:${Number(L.hue)||0};font-size:inherit"><i style="width:.5em;height:.5em"></i>${esc(L.name)}</span></h1>
+    ${L.description?`<p class="motto" style="color:var(--ink)">${esc(L.description)}</p>`:''}
+    <p>You're ${ord(myRank)} of ${rows.length} by net worth. Everyone started at ${money(startNW(L))}. <span class="tag">${L.is_public?'Public':'Private'}</span> ${commish?`<span class="tag">Run by ${esc(commish.display_name)}</span>`:''}</p></div>
   <div class="grid2">
-   <section><div class="scroll"><table><thead><tr><th class="n">Rank</th><th>Player</th><th class="n">Net worth</th><th class="n">Return</th></tr></thead><tbody>
-    ${rows.map((r,i)=>{const ret=(r.nw/START_NW-1)*100; return `<tr class="click ${r.p.id===S.me.id?'me':''}" data-go="#stock-${esc(r.p.ticker)}" tabindex="0"><td class="n"><b>${i+1}</b></td><td><div class="who">${tk(r.p)}<span class="nm">${esc(r.p.display_name)}</span></div></td><td class="n">${money(r.nw)}</td><td class="n ${cls(ret)}">${pct(ret)}</td></tr>`;}).join('')}
+   <section><div class="scroll"><table><thead><tr><th class="n">Rank</th><th>Player</th><th class="n">Net worth</th><th class="n">Return</th>${boss?'<th class="hide-s"></th>':''}</tr></thead><tbody>
+    ${rows.map((r,i)=>{const ret=(r.nw/startNW(L)-1)*100; return `<tr class="click ${r.p.id===S.me.id?'me':''}" data-go="#stock-${esc(r.p.ticker)}" tabindex="0"><td class="n"><b>${i+1}</b></td><td><div class="who">${tk(r.p)}<span class="nm">${esc(r.p.display_name)}</span></div></td><td class="n">${money(r.nw)}</td><td class="n ${cls(ret)}">${pct(ret)}</td>${boss?`<td class="n hide-s">${r.p.user_id!==S.uid?`<button class="btn small ghost" data-kick="${esc(r.p.id)}">Remove</button>`:''}</td>`:''}</tr>`;}).join('')}
    </tbody></table></div></section>
-   <div class="panel"><h2>Invite friends</h2><p>Share this code. Friends create an account, choose <b>Join a league</b>, and enter it.</p>
-    <div class="big" style="letter-spacing:.08em" id="code">${esc(S.league?.code)}</div>
+   <div class="panel"><h2>Invite friends</h2><p>${L.is_public?'Anyone can find this league under <b>All leagues</b>, or you can share the code.':'Share this code. Friends create an account, open <b>All leagues</b>, and enter it.'}</p>
+    <div class="big" style="letter-spacing:.08em">${esc(L.code)}</div>
     <button class="btn primary" data-copy style="margin-top:14px">Copy invite code</button>
-    <p class="hint">Leagues hold up to 40 players. Only your league can see your stock.</p></div>
+    <p class="hint">Leagues hold up to 40 players. Only members can see the stocks in this league.</p>
+    ${boss?`<button class="btn ghost" id="lSettings" style="width:100%;margin-top:14px">League settings</button>`:''}</div>
   </div>
-  <section class="block"><h2>Trading floor</h2>${feed.length?`<ul class="list">${feed.map(x=>{ if(x.e){ const e=x.e,p=S.byId[e.player_id]; return `<li>${tk(p)}<span>${e.event==='ipo'?`listed at P$100.00`:e.event==='baseline'?`set a ${esc(e.subject)} baseline`:`filed a ${esc(e.subject)} ${esc(String(KIND[e.kind]||'').toLowerCase())}`}</span>${e.event==='filing'?`<span class="pill ${cls(e.move_pct)}">${pct(e.move_pct)}</span>`:''}<span class="when">${ago(e.created_at)}</span></li>`; }
-     const t=x.tr, a=S.byId[t.player_id], s=S.byId[t.stock_id]; return `<li><span>${esc(a?.display_name)} ${t.side==='buy'?'bought':'sold'} ${t.shares}</span>${tk(s)}<span class="num muted">at ${money(t.price)}</span><span class="when">${ago(t.created_at)}</span></li>`; }).join('')}</ul>`:'<p class="muted">Nothing has happened yet.</p>'}</section>`;
+  <section class="block"><h2>Trading floor</h2>${feed.length?`<ul class="list">${feed.map(x=>{ if(x.e){ const e=x.e,p=S.byId[e.player_id]; if(!p) return ''; return `<li>${tk(p)}<span>${e.event==='ipo'?`listed at P$100.00`:e.event==='baseline'?`set a ${esc(e.subject)} baseline`:e.event==='study'?`finished a ${Number(e.minutes)}-minute study session`:`filed a ${esc(e.subject)} ${esc(String(KIND[e.kind]||'').toLowerCase())}`}</span>${e.event==='filing'?`<span class="pill ${cls(e.move_pct)}">${pct(e.move_pct)}</span>`:''}<span class="when">${ago(e.created_at)}</span></li>`; }
+     const t=x.tr, a=S.byId[t.player_id], s=S.byId[t.stock_id]; if(!a||!s) return ''; return `<li><span>${esc(a.display_name)} ${t.side==='buy'?'bought':'sold'} ${t.shares}</span>${tk(s)}<span class="num muted">at ${money(t.price)}</span><span class="when">${ago(t.created_at)}</span></li>`; }).join('')}</ul>`:'<p class="muted">Nothing has happened yet.</p>'}</section>
+  <section class="block"><h2>Leave ${esc(L.name)}</h2><p class="hint" style="margin-top:-4px">Your stock is delisted and everyone holding it is paid the current price for their shares. Your cash and holdings here are gone. Your grades and other leagues aren't affected.</p>
+   <button class="btn ghost" id="lLeave">Leave league</button></section>`;
+}
+function bindLeague(){
+  for(const b of document.querySelectorAll('[data-kick]')) b.onclick=e=>{ e.stopPropagation(); const p=S.byId[b.dataset.kick];
+    const held=S.holdings.filter(h=>h.stock_id===p.id && h.owner_id!==p.id).reduce((a,h)=>a+h.shares,0);
+    dialog({ title:`Remove ${p.display_name}?`, ok:'Remove player', okClass:'sell',
+      body:`<p>${tk(p)} will be delisted. Its ${held} outside shares are paid out at ${money(p.price)} each, so nobody loses their investment. ${esc(p.display_name)} can rejoin only with the invite code${S.league.is_public?' or from the public list':''}.</p>`,
+      onOk: async()=>{ const { error } = await sb.rpc('kick_player',{ p_player:p.id }); if(error) throw error; toast(`${p.ticker} removed`); await loadAll(); render(); } }); };
+  const st=$('#lSettings'); if(st) st.onclick=()=>{ const L=S.league;
+    dialog({ title:'League settings', ok:'Save settings',
+      body:`<label for="lName">League name</label><input type="text" id="lName" maxlength="40" value="${esc(L.name)}">
+        <label for="lDesc">Description (optional)</label><input type="text" id="lDesc" maxlength="140" value="${esc(L.description||'')}" placeholder="Grade 8 homeroom. Study hard, trade harder.">
+        <label>League colour</label>${swatchHTML('lhue', L.hue)}
+        <label class="toggle"><input type="checkbox" id="lPub" ${L.is_public?'checked':''}> Public: anyone can find and join</label>
+        <p class="hint">Starting cash (${money(L.start_cash)}) is set when a league starts and can't change.</p>`,
+      onOk: async()=>{ const { error } = await sb.rpc('update_league',{ p_league:L.id, p_name:$('#lName').value, p_description:$('#lDesc').value, p_hue:Number(radio('lhue')??L.hue), p_is_public:$('#lPub').checked });
+        if(error) throw error; toast('League settings saved'); await loadAll(); render(); } }); };
+  $('#lLeave').onclick=()=>{ const L=S.league, held=S.holdings.filter(h=>h.stock_id===S.me.id && h.owner_id!==S.me.id).reduce((a,h)=>a+h.shares,0);
+    dialog({ title:`Leave ${L.name}?`, ok:'Leave league', okClass:'sell',
+      body:`<p>Your ${esc(S.me.ticker)} stock is delisted and its ${held} outside shares are paid out at ${money(S.me.price)} each. You lose your ${money(S.standings[S.me.id]?.nw)} net worth in this league. This can't be undone, but you can rejoin later as a brand-new stock.</p>${isCommish()&&S.players.length>1?'<p>You run this league, so the longest-standing member takes over.</p>':''}`,
+      onOk: async()=>{ const { error } = await sb.rpc('leave_league',{ p_league:L.id }); if(error) throw error; toast(`You left ${L.name}`); S.active=null; store.del('ps-active'); await loadAll(); subscribe(); location.hash = S.me ? '#market' : '#leagues'; render(); } }); };
+}
+
+/* ---------- LEAGUES HUB ---------- */
+function viewHub(){
+  const lobby=!S.mine.length;
+  const pub=S.publicLeagues.filter(l=>!l.joined);
+  return `<div class="head"><h1>${lobby?'Pick a league to play in':'All your leagues'}</h1>
+    <p>${lobby?'Join a friend\'s league with their invite code, hop into a public league, or start your own.':'Each league has its own cash, prices and shareholders, so money never moves between leagues. Your grades count in all of them.'}</p></div>
+  ${lobby?'':`<div class="scroll"><table class="stack"><thead><tr><th>League</th><th>You</th><th class="n">Net worth</th><th class="n">Rank</th><th></th></tr></thead><tbody>
+    ${S.mine.map(p=>{ const L=S.leagues[p.league_id], st=S.myStand[p.league_id]||{}; return `<tr class="click ${p.league_id===S.active?'me':''}" data-switch="${esc(p.league_id)}" tabindex="0"><td>${lg(L)} <span class="tag">${L?.is_public?'Public':'Private'}</span></td><td>${tk(p)}</td><td class="n">${money(st.nw)}</td><td class="n">${st.rank?`${ord(st.rank)} of ${st.of}`:'–'}</td><td class="n">${p.league_id===S.active?'<span class="note">you\'re here</span>':'<span class="muted">Open</span>'}</td></tr>`; }).join('')}
+  </tbody></table></div><p class="hint">${S.mine.length}/5 leagues.</p>`}
+  <div class="grid2">
+   <section class="block" style="margin-top:20px"><h2>Public leagues</h2>
+    ${pub.length?`<ul class="list">${pub.map(l=>`<li><span class="grow">${lg(l)}<br><span class="muted" style="font-size:14px">${esc(l.description||'No description')}</span></span><span class="tag">${l.members} player${l.members===1?'':'s'}</span><span class="tag">${money(l.start_cash)} start</span><button class="btn small primary" data-joinpub="${esc(l.id)}">Join</button></li>`).join('')}</ul>`
+      :'<p class="muted">No public leagues to join right now. Start one and make it public.</p>'}</section>
+   <div style="margin-top:20px;display:grid;gap:20px">
+    <form class="panel" id="joinForm" novalidate><h2>Join with a code</h2>
+     <label for="jCode">Invite code</label><input type="text" id="jCode" maxlength="6" autocapitalize="characters" spellcheck="false" placeholder="ABC234">
+     <p class="err" id="jErr" role="alert"></p><button class="btn primary" style="width:100%">Find league</button></form>
+    <form class="panel" id="newForm" novalidate><h2>Start a league</h2>
+     <label for="nName">League name</label><input type="text" id="nName" maxlength="40" placeholder="Grade 8 Bulls">
+     <label for="nDesc">Description (optional)</label><input type="text" id="nDesc" maxlength="140" placeholder="Our homeroom's market">
+     <label>League colour</label>${swatchHTML('nhue', 215)}
+     <label for="nCash">Starting cash</label><select id="nCash"><option value="5000">P$5,000: tight budget, every trade counts</option><option value="10000" selected>P$10,000: the classic</option><option value="25000">P$25,000: big spenders</option></select>
+     <label class="toggle"><input type="checkbox" id="nPub"> Public: anyone can find and join</label>
+     <p class="err" id="nErr" role="alert"></p><button class="btn primary" style="width:100%">Next: set up your stock</button></form>
+   </div>
+  </div>`;
+}
+function joinDialog(title, intro, call){
+  dialog({ title, ok:'List my stock', body:`<p>${intro}</p>`+profileFields(defaultProfile()), onOpen:bindProfilePreview,
+    onOk: async()=>{ const a=profileArgs(); profileCheck(a); const { data, error } = await call(a); if(error) throw error;
+      toast(`${a.p_ticker} is listed at P$100.00`); await switchLeague(data.league_id); location.hash='#market'; } });
+}
+async function bindHub(){
+  for(const tr of document.querySelectorAll('[data-switch]')){ const go=()=>{ const id=tr.dataset.switch; if(id===S.active) location.hash='#market'; else { location.hash='#market'; switchLeague(id); } }; tr.onclick=go; tr.onkeydown=e=>{ if(e.key==='Enter') go(); }; }
+  $('#jCode').addEventListener('input', e=>{ e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,''); });
+  $('#joinForm').addEventListener('submit', e=>{ e.preventDefault(); const code=$('#jCode').value.trim();
+    if(!/^[A-Z0-9]{6}$/.test(code)) return $('#jErr').textContent='Invite codes are 6 letters and numbers.';
+    joinDialog('Join with code '+code, 'Set up your stock for this league. You can use a different name, colour and icon in every league.',
+      a=>sb.rpc('join_league',{ p_code:code, p_league_id:null, p_display_name:a.p_display_name, p_ticker:a.p_ticker, p_player_hue:a.p_player_hue, p_icon:a.p_icon, p_motto:a.p_motto })); });
+  for(const b of document.querySelectorAll('[data-joinpub]')) b.onclick=()=>{ const l=S.publicLeagues.find(x=>x.id===b.dataset.joinpub);
+    joinDialog('Join '+l.name, `You'll start with ${money(l.start_cash)} cash and 20 founder shares.`,
+      a=>sb.rpc('join_league',{ p_code:null, p_league_id:l.id, p_display_name:a.p_display_name, p_ticker:a.p_ticker, p_player_hue:a.p_player_hue, p_icon:a.p_icon, p_motto:a.p_motto })); };
+  $('#newForm').addEventListener('submit', e=>{ e.preventDefault(); const name=$('#nName').value.trim();
+    if(name.length<2) return $('#nErr').textContent='Give your league a name.';
+    const L={ p_name:name, p_description:$('#nDesc').value.trim()||null, p_hue:Number(radio('nhue')||215), p_is_public:$('#nPub').checked, p_start_cash:Number($('#nCash').value) };
+    joinDialog('Your stock in '+name, `You'll run ${esc(name)} as its commissioner and start with ${money(L.p_start_cash)} cash.`,
+      a=>sb.rpc('create_league',{ ...L, p_display_name:a.p_display_name, p_ticker:a.p_ticker, p_player_hue:a.p_player_hue, p_icon:a.p_icon, p_motto:a.p_motto })); });
+  // public list loads after first paint
+  const { data } = await sb.rpc('list_public_leagues');
+  const fresh = JSON.stringify(data||[]) !== JSON.stringify(S.publicLeagues);
+  S.publicLeagues = (data||[]).map(l=>({...l, start_cash:Number(l.start_cash)}));
+  if(fresh && route()==='leagues' || fresh && !S.me) renderView();
 }
 
 /* ---------- RULES ---------- */
@@ -717,15 +918,19 @@ function viewRules(){
    <table style="max-width:420px"><thead><tr><th>Type</th><th class="n">Weight</th><th class="n">10 points above usual</th></tr></thead><tbody>
     ${Object.keys(KIND).map(k=>`<tr><td>${KIND[k]}</td><td class="n">×${WEIGHTS[k]}</td><td class="n up">${pct(Math.min(15,.6*WEIGHTS[k]*10))}</td></tr>`).join('')}
    </tbody></table>
+   <h2 style="margin-top:26px">Leagues</h2>
+   <p>You can be in up to 5 leagues at once: private ones with an invite code, and public ones anyone can join. Each league is its own economy with its own cash, prices and shareholders, so money never moves between leagues. Your grades belong to you, so one filing moves your stock in every league you're in. You can have a different name, colour, icon and motto in each.</p>
+   <p>Whoever starts a league runs it as commissioner. They pick the starting cash (P$5,000, P$10,000 or P$25,000), can rename it, change its colour and description, make it public or private, and remove players. When a stock leaves a league, every outside shareholder is paid the current price, so nobody loses an investment.</p>
    <h2 style="margin-top:26px">Investing</h2>
-   <p>You start with P$10,000 cash and 20 founder shares of yourself. Buy shares of anyone in your league, including yourself, up to 500 shares of any one player. You can sell what you own whenever you like.</p>
+   <p>You start with your league's starting cash and 20 founder shares of yourself. Buy shares of anyone in the league, including yourself, up to 500 shares of any one player. You can sell what you own whenever you like.</p>
    <p><b>There is no short selling.</b> Nobody can profit when a friend does badly. Everyone holding your stock is rooting for you.</p>
    <h2 style="margin-top:26px">Getting paid</h2>
    <p><b>Dividends:</b> when a stock rises, every shareholder is paid 5% of the gain per share, in cash. Helping a friend study pays you too.</p>
    <p><b>Honesty bonus:</b> every filing earns P$20, even a bad mark. Hiding bad grades doesn't pay.</p>
+   <p><b>Study bonus:</b> finish a 15, 25 or 45-minute study session to earn P$${STUDY_RATE} a minute in each of your leagues, up to ${STUDY_CAP} minutes a day. The timer only runs while the PeerShares tab is open and in front.</p>
    <h2 style="margin-top:26px">Privacy and fair play</h2>
-   <p>Your actual scores are visible only to you. Friends see the subject, the type and how much your price moved. You can file up to 8 marks in 24 hours. Filings are final, so enter real marks. It's an honour system, and the whole league is trusting your numbers.</p>
-   <p>Your account is a username and password only, with no email or school info. PeerShares money is pretend and can't be bought or cashed out.</p>
+   <p>Your actual scores are visible only to you. League-mates see the subject, the type and how much your price moved. You can file up to 8 marks in 24 hours. Filings are final, so enter real marks. It's an honour system, and the whole league is trusting your numbers.</p>
+   <p>Your account is a username and password only, with no email or school info. Names, mottos and league names are checked for rude words. PeerShares money is pretend and can't be bought or cashed out.</p>
   </div>
   <div class="panel"><p class="note" style="font-size:30px">Example</p><p>Your usual Science mark is <b>64%</b>. You get <b>76%</b> on a test, 12 points better.</p><p>×1.25 test weight → <b class="up">${pct(9)}</b></p><p>If you were at P$100.00, you're now <b>P$109.00</b>. A friend holding 30 of your shares is paid <b>P$13.50</b> in dividends, plus their shares are worth P$270 more.</p></div></div>`;
 }
@@ -735,7 +940,11 @@ function bindView(r){
   for(const tr of document.querySelectorAll('[data-go]')){ tr.onclick=()=>location.hash=tr.dataset.go; tr.onkeydown=e=>{ if(e.key==='Enter') location.hash=tr.dataset.go; }; }
   if(r.startsWith('stock-')) bindStock(r.slice(6));
   if(r==='file') bindFile();
+  if(r==='study') bindStudy();
+  if(r==='league') bindLeague();
+  if(r==='leagues') bindHub();
   for(const b of document.querySelectorAll('[data-copy]')) b.onclick=async()=>{ try{ await navigator.clipboard.writeText(S.league.code); toast('Invite code copied'); }catch{ toast('Copy failed. The code is '+S.league.code, true); } };
+  study.renderBadge();
 }
 
 /* ---------- start ---------- */
