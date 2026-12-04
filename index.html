@@ -92,6 +92,7 @@ input:focus,select:focus{outline:2.5px solid var(--accent);outline-offset:0}
 .pump:hover{transform:translateY(-2px)}.pump.go{animation:pump .5s var(--ease)}
 @keyframes pump{40%{transform:translateY(-10px) scale(1.04)}}
 .fine{font-size:13px;color:var(--mute);margin:18px 0 0;text-align:center}
+.hp{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
 .authcard{background:var(--card);border-radius:28px;padding:26px clamp(18px,3vw,30px) 28px;box-shadow:var(--lift)}
 @media(max-width:820px){.auth-l{display:contents}.auth .wordmark{order:1}.auth .tagline{order:2;margin:-14px 0 0}.authcard{order:3}.auth .lede{order:4;margin:6px 0 0}.auth .wall{order:5;margin-top:0}.auth .slips{order:6}
  .auth{grid-template-columns:minmax(0,1fr);min-height:0;padding-top:28px;gap:20px}.wall{margin-top:20px}.wall </style>
@@ -122,6 +123,8 @@ input:focus,select:focus{outline:2.5px solid var(--accent);outline-offset:0}
    <label for="aPass">Password</label>
    <input type="password" id="aPass" autocomplete="current-password" maxlength="72" required>
    <div id="aConfirmWrap" hidden><label for="aPass2">Password again</label><input type="password" id="aPass2" autocomplete="new-password" maxlength="72"></div>
+   <div id="aInviteWrap" hidden><label for="aInvite">Invite code</label><input type="text" id="aInvite" maxlength="6" autocapitalize="characters" spellcheck="false" placeholder="ABC234"><p class="hint">New sign-ups need a league's invite code for now. Ask the friend who sent you here.</p></div>
+   <div class="hp" aria-hidden="true"><label for="aSite">Leave this empty</label><input type="text" id="aSite" name="website" tabindex="-1" autocomplete="off"></div>
    <p class="err" id="aErr" role="alert"></p>
    <button class="btn primary" id="aSubmit" style="width:100%;margin-top:4px">Log in</button>
    <p class="hint" id="aForgot">Forgot your password? There's no email reset, so make a new account and rejoin your leagues with their invite codes.</p>
@@ -410,7 +413,7 @@ try { sb = window.supabase.createClient(SB_URL, SB_KEY); }
 catch(e){ $('#boot').textContent = 'Could not load PeerShares. Check your internet connection and refresh.'; }
 
 const S = { session:null, uid:null, mine:[], leagues:{}, myStand:{}, active:null, me:null, league:null,
-  players:[], byId:{}, byTk:{}, standings:{}, holdings:[], events:[], trades:[], payouts:[], grades:[], baselines:[], sessions:[], assignments:[], petitions:[], myVotes:{}, publicLeagues:[],
+  players:[], requests:[], bans:[], myRequests:[], isAdmin:false, admin:null, byId:{}, byTk:{}, standings:{}, holdings:[], events:[], trades:[], payouts:[], grades:[], baselines:[], sessions:[], assignments:[], petitions:[], myVotes:{}, publicLeagues:[],
   ui:{ side:'buy', qty:1, board:{q:'',subject:'',kind:'',sort:'closing',closed:false,sel:null,mode:'view',got:'',out:null,newName:'',newSubject:'',newKind:'test',newOut:'100',newLeague:null}, studyMin:25 }, chan:null, observers:[] };
 
 /* ---------- small UI helpers ---------- */
@@ -456,10 +459,12 @@ const TAGLINES = ['Your report card, but make it stonks.','Mom said work on my g
 let mode = 'login';
 function setMode(m){
   mode=m; $('#tabLogin').setAttribute('aria-selected', m==='login'); $('#tabSignup').setAttribute('aria-selected', m==='signup');
-  $('#aConfirmWrap').hidden = m==='login'; $('#aUserHint').hidden = m==='login'; $('#aForgot').hidden = m!=='login';
+  $('#aConfirmWrap').hidden = m==='login'; $('#aUserHint').hidden = m==='login'; $('#aForgot').hidden = m!=='login'; $('#aInviteWrap').hidden = m==='login' || !needInvite;
   $('#aSubmit').textContent = m==='login' ? 'Log in' : 'Create account';
   $('#aPass').autocomplete = m==='login' ? 'current-password' : 'new-password'; $('#aErr').textContent='';
 }
+let needInvite=false;
+$('#aInvite').addEventListener('input', e=>{ e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,''); });
 $('#tabLogin').onclick = () => setMode('login');
 $('#tabSignup').onclick = () => setMode('signup');
 $('#authForm').addEventListener('submit', async e => {
@@ -471,9 +476,12 @@ $('#authForm').addEventListener('submit', async e => {
   try{
     if(mode==='signup'){
       if(p!==$('#aPass2').value) throw new Error("The two passwords don't match.");
-      const res = await fetch(SB_URL+'/functions/v1/signup',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY},body:JSON.stringify({username:u,password:p})});
+      const invite=$('#aInvite').value.trim();
+      const res = await fetch(SB_URL+'/functions/v1/signup',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY},body:JSON.stringify({username:u,password:p,invite:invite||undefined,website:$('#aSite').value})});
       const j = await res.json().catch(()=>({}));
+      if(j.code==='invite_required'){ needInvite=true; $('#aInviteWrap').hidden=false; $('#aInvite').focus(); }
       if(!res.ok) throw new Error(j.error || 'Could not create the account. Try again.');
+      if(invite) store.set('ps-invite', invite);
     }
     const { error } = await sb.auth.signInWithPassword({ email:`${u}@${EMAIL_DOMAIN}`, password:p });
     if(error) throw new Error(/invalid/i.test(error.message) ? 'Wrong username or password. Happens to the best traders.' : error.message);
@@ -488,8 +496,11 @@ async function loadMine(){
     sb.from('players').select('*').eq('user_id', S.uid),
     sb.from('leagues').select('*'),
     sb.from('league_standings').select('*'),
+    sb.from('join_requests').select('*').eq('user_id', S.uid),
+    sb.rpc('am_i_admin'),
   ]);
-  const bad = q.find(r=>r.error); if(bad) throw bad.error;
+  const bad = q.slice(0,3).find(r=>r.error); if(bad) throw bad.error;
+  S.myRequests = q[3].data||[]; S.isAdmin = q[4].data===true;
   S.mine = (q[0].data||[]).map(p=>({...p, price:Number(p.price), cash:Number(p.cash)})).sort((a,b)=>a.created_at.localeCompare(b.created_at));
   S.leagues = {}; for(const l of q[1].data||[]) S.leagues[l.id]=l;
   const byL = {}; for(const s of q[2].data||[]) (byL[s.league_id] ||= []).push({id:s.id, nw:Number(s.net_worth)});
@@ -507,6 +518,8 @@ async function loadLeague(){
     sb.from('price_events').select('*').eq('league_id', L).order('created_at',{ascending:false}).limit(3000),
     sb.from('trades').select('*').eq('league_id', L).order('created_at',{ascending:false}).limit(300),
     sb.from('payouts').select('*').eq('player_id', S.me.id).order('created_at',{ascending:false}).limit(150),
+    S.league?.created_by===S.uid ? sb.from('join_requests').select('*').eq('league_id', L).order('created_at') : Promise.resolve({data:[]}),
+    S.league?.created_by===S.uid ? sb.from('league_bans').select('*').eq('league_id', L).order('created_at',{ascending:false}) : Promise.resolve({data:[]}),
   ]);
   const bad = q.find(r=>r.error); if(bad) throw bad.error;
   S.players = q[0].data||[]; S.byId={}; S.byTk={};
@@ -517,6 +530,7 @@ async function loadLeague(){
   S.events = (q[3].data||[]).reverse().map(e=>({...e, old_price:Number(e.old_price), new_price:Number(e.new_price), move_pct:Number(e.move_pct), t:new Date(e.created_at).getTime()}));
   S.trades = (q[4].data||[]).map(t=>({...t, price:Number(t.price), total:Number(t.total)}));
   S.payouts = (q[5].data||[]).map(p=>({...p, amount:Number(p.amount)}));
+  S.requests = q[6].data||[]; S.bans = q[7].data||[];
 }
 async function loadPersonal(){
   const q = await Promise.all([
@@ -569,6 +583,7 @@ function subscribe(){
       if(!p && e.event==='ipo') toast('A new stock just listed in your league', false, {title:'Fresh IPO', scrawl:'get in early!'});
       queueReload(); })
     .on('postgres_changes',{event:'INSERT',schema:'public',table:'trades',filter:f}, ()=>queueReload())
+    .on('postgres_changes',{event:'INSERT',schema:'public',table:'join_requests',filter:f}, ({new:r})=>{ if(isCommish()) toast(`${r.display_name} (${r.ticker}) wants to join`, false, {title:'At the door', scrawl:'let them in?'}); queueReload(); })
     .on('postgres_changes',{event:'*',schema:'public',table:'assignments',filter:f}, ()=>queueReload())
     .on('postgres_changes',{event:'*',schema:'public',table:'assignment_petitions',filter:f}, ({eventType, new:v})=>{
       if(eventType==='INSERT' && v.proposed_by!==S.uid) toast(`${v.action==='delete'?'Delete':'Change'} "${v.assignment_name}"? Your vote counts.`, false, {title:'Motion on the floor', scrawl:'democracy!'});
@@ -640,7 +655,7 @@ function defaultProfile(){
 }
 $('#hProfile').onclick = () => {
   const me=S.me;
-  dialog({ title:`Your profile in ${S.league?.name||'this league'}`, ok:'Save changes', body: `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 6px"><a class="btn small" href="#leagues" data-close>All leagues</a><a class="btn small" href="#rules" data-close>How it works</a><button type="button" class="btn ghost small" data-logout>Log out</button></div>` + profileFields(me) +
+  dialog({ title:`Your profile in ${S.league?.name||'this league'}`, ok:'Save changes', body: `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 6px"><a class="btn small" href="#leagues" data-close>All leagues</a><a class="btn small" href="#rules" data-close>How it works</a>${S.isAdmin?'<a class="btn small" href="#admin" data-close>Front office</a>':''}<button type="button" class="btn ghost small" data-logout>Log out</button></div>` + profileFields(me) +
       `<p class="hint">Each league has its own profile. Your ticker ${esc(me.ticker)} can't change.</p>`,
     onOpen: bindProfilePreview,
     onOk: async()=>{ const a=profileArgs(); if(!a.p_display_name) throw new Error('Add a display name.');
@@ -654,12 +669,12 @@ window.addEventListener('hashchange', ()=>{ if(S.uid && !$('#app').hidden){ rend
 function render(){ renderChrome(); renderView(); }
 function renderView(){
   for(const o of S.observers) o.disconnect(); S.observers=[];
-  let r=route(); if(!S.me && r!=='rules') r='leagues';
+  let r=route(); if(!S.me && r!=='rules' && r!=='admin') r='leagues';
   const base=r.startsWith('stock-')?'market':r;
   for(const a of document.querySelectorAll('.nav a')){ if(a.getAttribute('href')==='#'+base) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); }
   const v=$('#view');
   if(r.startsWith('stock-')) v.innerHTML = viewStock(r.slice(6));
-  else v.innerHTML = ({market:viewMarket, portfolio:viewPortfolio, file:viewFile, study:viewStudy, league:viewLeague, leagues:viewHub, rules:viewRules}[r]||viewMarket)();
+  else v.innerHTML = ({market:viewMarket, portfolio:viewPortfolio, file:viewFile, study:viewStudy, league:viewLeague, leagues:viewHub, rules:viewRules, admin:viewAdmin}[r]||viewMarket)();
   for(const t of v.querySelectorAll('table.stack')){ const hs=[...t.querySelectorAll('thead th')].map(th=>th.textContent); for(const tr of t.querySelectorAll('tbody tr')) [...tr.cells].forEach((c,i)=>c.dataset.l=hs[i]||''); }
   mountCharts(); bindView(r);
 }
@@ -776,12 +791,14 @@ function bindStock(ticker){
   const p=S.byTk[ticker]; if(!p) return;
   const q=$('#qty'), go=$('#tGo');
   const own=()=>holding(S.me.id,p.id)?.shares||0;
+  const fresh=()=>S.trades.filter(t=>t.player_id===S.me.id && t.stock_id===p.id && t.side==='buy' && Date.now()-new Date(t.created_at)<12*3600e3).reduce((a,t)=>a+t.shares,0);
+  const sellable=()=>Math.max(0, own()-fresh());
   const maxBuy=()=>Math.max(0,Math.min(1000, Math.floor(S.me.cash/p.price), 500-own()));
   const upd=()=>{ let n=Math.floor(Number(q.value)); const side=S.ui.side; S.ui.qty=n||1;
     const total=r2((n||0)*p.price); $('#tTotal').textContent=money(total);
     let msg='', ok=n>=1 && n<=1000;
     if(side==='buy'){ if(total>S.me.cash){ ok=false; msg=`You have ${money(S.me.cash)} cash.`; } else if(own()+n>500){ ok=false; msg='Limit: 500 shares of any one player.'; } else msg=`Cash after: ${money(S.me.cash-total)}`; }
-    else { if(n>own()){ ok=false; msg= own() ? `You own ${own()} shares.` : `You don't own any ${p.ticker}. PeerShares has no short selling.`; } else msg=`Cash after: ${money(S.me.cash+total)}`; }
+    else { if(n>own()){ ok=false; msg= own() ? `You own ${own()} shares.` : `You don't own any ${p.ticker}. PeerShares has no short selling.`; } else if(n>sellable()){ ok=false; msg=`Shares can be sold 12 hours after you buy them. You can sell ${sellable()} now.`; } else msg=`Cash after: ${money(S.me.cash+total)}`; }
     $('#tHint').textContent=msg; go.disabled=!ok; go.textContent=`${side==='buy'?'Buy':'Sell'} ${n||0} ${p.ticker}`; };
   q.addEventListener('input', upd);
   for(const b of document.querySelectorAll('[data-q]')) b.onclick=()=>{ const v=b.dataset.q; q.value = v==='max' ? (S.ui.side==='buy'?maxBuy():own()) || 1 : Math.max(1,(Math.floor(Number(q.value))||0)+Number(v)); upd(); };
@@ -838,7 +855,8 @@ function previewFiling(subject, kind, got, out){
   const b=S.baselines.find(x=>x.subject===subj); const price=S.me.price;
   if(!b) return {subj,score,first:true,newPrice:price,move:0};
   const diff=score-b.ema; let mv=.6*w*diff; if(Math.abs(diff)<=3 && score>=80) mv+=.5*w; mv=Math.max(-15,Math.min(15,mv));
-  const np=Math.max(5,r2(price*(1+mv/100))); return {subj,score,base:b.ema,move:(np/price-1)*100,newPrice:np};
+  const up=S.grades.filter(g=>Date.now()-new Date(g.created_at)<864e5).reduce((a,g)=>a+Math.max(0,Number(g.move_pct)),0); const capped=mv>0 && mv>15-up; if(mv>0) mv=Math.min(mv, Math.max(0,15-up));
+  const np=Math.max(5,r2(price*(1+mv/100))); return {subj,score,base:b.ema,move:(np/price-1)*100,newPrice:np,capped};
 }
 const openPet = a => S.petitions.find(v=>v.assignment_id===a.id && v.status==='open' && new Date(v.closes_at)>Date.now());
 const waitingVotes = () => S.petitions.filter(v=>v.status==='open' && new Date(v.closes_at)>Date.now() && !(v.id in S.myVotes));
@@ -990,7 +1008,7 @@ function renderPreview(){
   box.innerHTML = pv.first
    ? `<div class="stat" style="margin:0"><div>Score<b>${pv.score.toFixed(1)}%</b></div></div><p class="note">First ${esc(pv.subj)} mark!</p><p class="hint">This sets your ${esc(pv.subj)} baseline. Your price doesn't move yet, so the next mark is the one that counts.</p>`
    : `<div class="stat" style="margin:0"><div>Score<b>${pv.score.toFixed(1)}%</b></div><div>Your usual<b>${pv.base.toFixed(1)}%</b></div><div>Move<b class="${cls(pv.move)}">${pct(pv.move)}</b></div></div>
-      <p class="num" style="margin:6px 0 0">${money(S.me.price)} → <b>${money(pv.newPrice)}</b> in ${esc(S.league?.name||'')}</p>
+      <p class="num" style="margin:6px 0 0">${money(S.me.price)} → <b>${money(pv.newPrice)}</b> in ${esc(S.league?.name||'')}</p>${pv.capped?'<p class="hint">Grades can lift a stock at most 15% in 24 hours, so this one is capped. Nice streak, though.</p>':''}
       <p class="note" style="margin-top:8px">${pv.move>3?'Big improvement!':pv.move>0?'Above your usual. Nice.':pv.move===0?'Right on your usual.':pv.move>-3?'A little below your usual. It happens.':'Rough one. Your shareholders know a comeback when they see one.'}</p>`;
 }
 function selectAsg(id){ const ui=S.ui.board; ui.sel=id; ui.mode='view'; ui.got=''; ui.out=null;
@@ -1151,9 +1169,11 @@ function viewLeague(){
    <div class="panel"><h2>Invite friends</h2><p>${L.is_public?'Anyone can find this league under <b>All leagues</b>, or you can share the code.':'Share this code. Friends create an account, open <b>All leagues</b>, and enter it.'}</p>
     <div class="big" style="letter-spacing:.08em">${esc(L.code)}</div>
     <button class="btn primary" data-copy style="margin-top:14px">Copy invite code</button>
-    <p class="hint">Leagues hold up to 40 players. Only members can see the stocks in this league.</p>
-    ${boss?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn" id="lSettings">League settings</button><button class="btn ghost" id="lManage" aria-pressed="${!!manage}">${manage?'Done managing':'Manage players'}</button></div>`:''}</div>
+    <p class="hint">Leagues hold up to 40 players. Only members can see the stocks in this league.${L.require_approval?' You approve everyone who joins.':''}</p>
+    ${boss?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn" id="lSettings">League settings</button><button class="btn ghost" id="lCode">New invite code</button><button class="btn ghost" id="lManage" aria-pressed="${!!manage}">${manage?'Done managing':'Manage players'}</button></div>`:''}</div>
   </div>
+  ${boss&&(S.requests.length||L.require_approval)?`<section class="block"><h2>Waiting to join</h2>${S.requests.length?`<ul class="list">${S.requests.map(r=>`<li><span class="tk" style="--h:${Number(r.hue)||0}">${esc(r.ticker)}</span><span class="grow"><b>${esc(r.display_name)}</b>${r.motto?` <span class="muted">“${esc(r.motto)}”</span>`:''}<br><span class="muted" style="font-size:13px">asked ${ago(r.created_at)}</span></span><button class="btn small buy" data-req="${esc(r.user_id)}" data-ok="1">Let in</button><button class="btn small ghost" data-req="${esc(r.user_id)}" data-ok="0">Turn away</button></li>`).join('')}</ul>`:'<p class="muted">Nobody waiting. New join requests show up here.</p>'}</section>`:''}
+  ${boss&&S.bans.length?`<section class="block"><h2>Removed players</h2><p class="hint" style="margin-top:-4px">They can't rejoin, even with the invite code, unless you let them back.</p><ul class="list">${S.bans.map(b=>`<li><span class="grow"><b>${esc(b.display_name||'Player')}</b> <span class="muted">${esc(b.ticker||'')} · removed ${ago(b.created_at)}</span></span><button class="btn small ghost" data-unban="${esc(b.user_id)}">Allow back</button></li>`).join('')}</ul></section>`:''}
   <section class="block"><h2>Trading floor</h2>${feed.length?`<ul class="list feed">${feed.map(x=>{ let p, title, body;
       if(x.e){ const e=x.e; p=S.byId[e.player_id]; if(!p) return '';
         title = e.event==='ipo'?`${esc(p.display_name)} listed`:e.event==='baseline'?`${esc(p.display_name)} set a ${esc(e.subject)} baseline`:e.event==='study'?`${esc(p.display_name)} finished a study session`:e.event==='correction'?`${esc(p.display_name)}'s ${esc(e.assignment||e.subject)} was corrected`:`${esc(p.display_name)} filed ${esc(e.assignment||e.subject+' '+String(KIND[e.kind]||'').toLowerCase())}`;
@@ -1171,7 +1191,7 @@ function bindLeague(){
   for(const b of document.querySelectorAll('[data-kick]')) b.onclick=e=>{ e.stopPropagation(); const p=S.byId[b.dataset.kick];
     const held=S.holdings.filter(h=>h.stock_id===p.id && h.owner_id!==p.id).reduce((a,h)=>a+h.shares,0);
     dialog({ title:`Remove ${p.display_name}?`, ok:'Remove player', okClass:'sell',
-      body:`<p>${tk(p)} will be delisted. Its ${held} outside shares are paid out at ${money(p.price)} each, so nobody loses their investment. ${esc(p.display_name)} can rejoin only with the invite code${S.league.is_public?' or from the public list':''}.</p>`,
+      body:`<p>${tk(p)} will be delisted. Its ${held} outside shares are paid out at ${money(p.price)} each, so nobody loses their investment. ${esc(p.display_name)} can't rejoin unless you allow them back from the Removed players list.</p>`,
       onOk: async()=>{ const { error } = await sb.rpc('kick_player',{ p_player:p.id }); if(error) throw error; toast(`${p.ticker} removed`); await loadAll(); render(); } }); };
   const st=$('#lSettings'); if(st) st.onclick=()=>{ const L=S.league;
     dialog({ title:'League settings', ok:'Save settings',
@@ -1179,9 +1199,17 @@ function bindLeague(){
         <label for="lDesc">Description (optional)</label><input type="text" id="lDesc" maxlength="140" value="${esc(L.description||'')}" placeholder="Grade 8 homeroom. Study hard, trade harder.">
         <label>League colour</label>${swatchHTML('lhue', L.hue)}
         <label class="toggle"><input type="checkbox" id="lPub" ${L.is_public?'checked':''}> Public: anyone can find and join</label>
+        <label class="toggle"><input type="checkbox" id="lAppr" ${L.require_approval?'checked':''}> Approve new members: people ask to join and you let them in</label>
         <p class="hint">Starting cash (${money(L.start_cash)}) is set when a league starts and can't change.</p>`,
-      onOk: async()=>{ const { error } = await sb.rpc('update_league',{ p_league:L.id, p_name:$('#lName').value, p_description:$('#lDesc').value, p_hue:Number(radio('lhue')??L.hue), p_is_public:$('#lPub').checked });
+      onOk: async()=>{ const { error } = await sb.rpc('update_league',{ p_league:L.id, p_name:$('#lName').value, p_description:$('#lDesc').value, p_hue:Number(radio('lhue')??L.hue), p_is_public:$('#lPub').checked, p_require_approval:$('#lAppr').checked });
         if(error) throw error; toast('League settings saved'); await loadAll(); render(); } }); };
+  $('#lCode')?.addEventListener('click', ()=>dialog({ title:'Make a new invite code?', ok:'New code', body:`<p>The old code (${esc(S.league.code)}) stops working right away. Anyone already in stays in. Share the new code with people you still want to invite.</p>`,
+    onOk: async()=>{ const { data, error } = await sb.rpc('new_invite_code',{ p_league:S.league.id }); if(error) throw error; toast(`New code: ${data}`, false, {title:'Locks changed', scrawl:'fresh keys.'}); await loadAll(); render(); } }));
+  for(const b of document.querySelectorAll('[data-req]')) b.onclick=async()=>{ const r=S.requests.find(x=>x.user_id===b.dataset.req), ok=b.dataset.ok==='1';
+    const { error } = await busy(b, ok?'Letting in…':'Turning away…', ()=>sb.rpc('answer_request',{ p_league:S.league.id, p_user:r.user_id, p_approve:ok }));
+    if(error) return toast(msgOf(error), true); toast(ok?`${r.ticker} is listed`:`Turned away ${r.display_name}`); await loadAll(); render(); };
+  for(const b of document.querySelectorAll('[data-unban]')) b.onclick=async()=>{ const { error } = await busy(b,'Working…',()=>sb.rpc('unban_player',{ p_league:S.league.id, p_user:b.dataset.unban }));
+    if(error) return toast(msgOf(error), true); toast('They can rejoin now'); await loadAll(); render(); };
   $('#lLeave').onclick=()=>{ const L=S.league, held=S.holdings.filter(h=>h.stock_id===S.me.id && h.owner_id!==S.me.id).reduce((a,h)=>a+h.shares,0);
     dialog({ title:`Leave ${L.name}?`, ok:'Leave league', okClass:'sell',
       body:`<p>Your ${esc(S.me.ticker)} stock is delisted and its ${held} outside shares are paid out at ${money(S.me.price)} each. You lose your ${money(S.standings[S.me.id]?.nw)} net worth in this league. This can't be undone, but you can rejoin later as a brand-new stock.</p>${isCommish()&&S.players.length>1?'<p>You run this league, so the longest-standing member takes over.</p>':''}`,
@@ -1193,10 +1221,11 @@ function viewHub(){
   const lobby=!S.mine.length;
   const pub=S.publicLeagues.filter(l=>!l.joined);
   return `<div class="head"><h1>${lobby?'Pick a league to play in':'All your leagues'}</h1>
-    <p>${lobby?'Join a friend\'s league with their invite code, hop into a public league, or start your own.':'Each league has its own cash, prices and shareholders, so money never moves between leagues. Your grades count in all of them.'}</p></div>
+    ${S.isAdmin?'<p><a class="btn small" href="#admin">Front office</a></p>':''}<p>${lobby?'Join a friend\'s league with their invite code, hop into a public league, or start your own.':'Each league has its own cash, prices and shareholders, so money never moves between leagues. Your grades count in all of them.'}</p></div>
   ${lobby?'':`<div class="scroll"><table class="stack"><thead><tr><th>League</th><th>You</th><th class="n">Net worth</th><th class="n">Rank</th><th></th></tr></thead><tbody>
     ${S.mine.map(p=>{ const L=S.leagues[p.league_id], st=S.myStand[p.league_id]||{}; return `<tr class="click ${p.league_id===S.active?'me':''}" data-switch="${esc(p.league_id)}" tabindex="0"><td>${lg(L)} <span class="tag">${L?.is_public?'Public':'Private'}</span></td><td>${tk(p)}</td><td class="n">${money(st.nw)}</td><td class="n">${st.rank?`${ord(st.rank)} of ${st.of}`:'–'}</td><td class="n">${p.league_id===S.active?'<span class="tag">You\'re here</span>':'<span class="muted">Open</span>'}</td></tr>`; }).join('')}
   </tbody></table></div><p class="hint">${S.mine.length}/5 leagues.</p>`}
+  ${S.myRequests.length?`<section class="block"><h2>Waiting for approval</h2><ul class="list">${S.myRequests.map(r=>`<li><span class="grow">${lg(S.leagues[r.league_id]||{name:'A league',hue:0})}<br><span class="muted" style="font-size:13px">as ${esc(r.ticker)} · asked ${ago(r.created_at)}</span></span><button class="btn small ghost" data-cancelreq="${esc(r.league_id)}">Cancel request</button></li>`).join('')}</ul><p class="hint">The commissioner lets people in. You'll see the league in your list once they do.</p></section>`:''}
   <div class="grid2">
    <section class="block" style="margin-top:20px"><h2>Public leagues</h2>
     ${pub.length?`<ul class="list">${pub.map(l=>`<li><span class="grow">${lg(l)}<br><span class="muted" style="font-size:14px">${esc(l.description||'No description')}</span></span><span class="tag">${l.members} player${l.members===1?'':'s'}</span><span class="tag">${money(l.start_cash)} start</span><button class="btn small primary" data-joinpub="${esc(l.id)}">Join</button></li>`).join('')}</ul>`
@@ -1218,11 +1247,14 @@ function viewHub(){
 function joinDialog(title, intro, call){
   dialog({ title, ok:'List my stock', body:`<p>${intro}</p>`+profileFields(defaultProfile()), onOpen:bindProfilePreview,
     onOk: async()=>{ const a=profileArgs(); profileCheck(a); const { data, error } = await call(a); if(error) throw error;
-      toast(`${a.p_ticker} is listed at P$100.00`); await switchLeague(data.league_id); location.hash='#market'; } });
+      if(data.pending){ toast(`Asked to join ${data.name}. The commissioner will let you in.`, false, {title:'Request sent', scrawl:'fingers crossed.'}); store.del('ps-invite'); await loadAll(); return render(); }
+      store.del('ps-invite'); toast(`${a.p_ticker} is listed at P$100.00`); await switchLeague(data.league_id); location.hash='#market'; } });
 }
 async function bindHub(){
   for(const tr of document.querySelectorAll('[data-switch]')){ const go=()=>{ const id=tr.dataset.switch; if(id===S.active) location.hash='#market'; else { location.hash='#market'; switchLeague(id); } }; tr.onclick=go; tr.onkeydown=e=>{ if(e.key==='Enter') go(); }; }
   $('#jCode').addEventListener('input', e=>{ e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,''); });
+  if(!$('#jCode').value && store.get('ps-invite')) $('#jCode').value=store.get('ps-invite');
+  for(const b of document.querySelectorAll('[data-cancelreq]')) b.onclick=async()=>{ const { error } = await busy(b,'Cancelling…',()=>sb.rpc('cancel_request',{ p_league:b.dataset.cancelreq })); if(error) return toast(msgOf(error), true); toast('Request cancelled'); await loadAll(); render(); };
   $('#joinForm').addEventListener('submit', e=>{ e.preventDefault(); const code=$('#jCode').value.trim();
     if(!/^[A-Z0-9]{6}$/.test(code)) return $('#jErr').textContent='Invite codes are 6 letters and numbers.';
     joinDialog('Join with code '+code, 'Set up your stock for this league. You can use a different name, colour and icon in every league.',
@@ -1250,7 +1282,7 @@ function viewRules(){
    <p>Everyone lists at P$100.00. When you file a mark, it's compared to your usual score in that subject, a running average of your recent marks. Beat your usual and your price rises. Fall short and it drops. A student going from 55% to 68% climbs fast. A student who always gets 95% holds steady and drifts up slowly as a reliable blue chip.</p>
    <p>Marks are filed under assignments that everyone in the league shares. Find your assignment in the list, or create it if nobody has yet. Each assignment stays open for 5 days, and you can file on it once. League-mates can see how many people filed it, but never anyone's score.</p>
    <p><b>Mistakes happen.</b> Typed your mark wrong? You get one fix within an hour of filing. Wrong “out of”, a typo in the name, or a joke assignment? Anyone in the league can propose a fix. It's open for 48 hours and passes with 3 yes votes (or a majority in leagues under 6 people), as long as yes beats no. When it passes, every filing on that assignment is re-scored and the stocks get a correction on the tape. Deleting an assignment reverses the price moves its filings caused.</p>
-   <p>Your first mark in a subject sets the baseline and doesn't move your price. A single filing can move your price by at most 15%, and no price falls below P$5.</p>
+   <p>Your first mark in a subject sets the baseline and doesn't move your price. A single filing can move your price by at most 15%, grades can lift it at most 15% in any 24 hours, and no price falls below P$5. A starting mark below 50% counts as 50%, so a bad first mark can't be used to set up an easy jump.</p>
    <h2 style="margin-top:26px">Bigger tests move more</h2>
    <table style="max-width:420px"><thead><tr><th>Type</th><th class="n">Weight</th><th class="n">10 points above usual</th></tr></thead><tbody>
     ${Object.keys(KIND).map(k=>`<tr><td>${KIND[k]}</td><td class="n">×${WEIGHTS[k]}</td><td class="n up">${pct(Math.min(15,.6*WEIGHTS[k]*10))}</td></tr>`).join('')}
@@ -1259,7 +1291,7 @@ function viewRules(){
    <p>You can be in up to 5 leagues at once: private ones with an invite code, and public ones anyone can join. Each league is its own economy with its own cash, prices and shareholders, so money never moves between leagues. Your grades belong to you, so one filing moves your stock in every league you're in. You can have a different name, colour, icon and motto in each.</p>
    <p>Whoever starts a league runs it as commissioner. They pick the starting cash (P$5,000, P$10,000 or P$25,000), can rename it, change its colour and description, make it public or private, and remove players. When a stock leaves a league, every outside shareholder is paid the current price, so nobody loses an investment.</p>
    <h2 style="margin-top:26px">Investing</h2>
-   <p>You start with your league's starting cash and 20 founder shares of yourself. Buy shares of anyone in the league, including yourself, up to 500 shares of any one player. You can sell what you own whenever you like.</p>
+   <p>You start with your league's starting cash and 20 founder shares of yourself. Buy shares of anyone in the league, including yourself, up to 500 shares of any one player. You can sell shares 12 hours after you buy them, so the market rewards backing people, not flipping on news.</p>
    <p><b>There is no short selling.</b> Nobody can profit when a friend does badly. Everyone holding your stock is rooting for you.</p>
    <h2 style="margin-top:26px">Getting paid</h2>
    <p><b>Dividends:</b> when a stock rises, every shareholder is paid 5% of the gain per share, in cash. Helping a friend study pays you too.</p>
@@ -1272,6 +1304,61 @@ function viewRules(){
   <div class="panel"><h2>Example</h2><p>Your usual Science mark is <b>64%</b>. You get <b>76%</b> on a test, 12 points better.</p><p>×1.25 test weight → <b class="up">${pct(9)}</b></p><p>If you were at P$100.00, you're now <b>P$109.00</b>. A friend holding 30 of your shares is paid <b>P$13.50</b> in dividends, plus their shares are worth P$270 more.</p></div></div>`;
 }
 
+/* ---------- ADMIN (front office) ---------- */
+function adminMatches(){ const q=(S.ui.adQ||'').trim().toLowerCase(); return (S.admin?.accounts||[]).filter(a=>!q || String(a.username||'').includes(q)); }
+function adminRows(){ const rows=adminMatches();
+  if(!rows.length) return '<tr><td colspan="8" class="muted">No accounts match.</td></tr>';
+  return rows.map(a=>`<tr><td><b>${esc(a.username||'(no name)')}</b>${a.is_admin?' <span class="tag">Admin</span>':''}</td><td>${ago(a.created_at)}</td><td class="n">${a.leagues}</td><td class="n">${a.created}</td><td class="n">${a.filings}</td><td class="n">${a.trades}</td><td class="n">${money(a.top_cash)}</td>
+    <td class="n">${a.is_admin?'':`<button class="btn small ghost" data-delacct="${esc(a.user_id)}">Delete</button>`}</td></tr>`).join(''); }
+function viewAdmin(){
+  if(!S.isAdmin) return `<div class="head"><h1>Staff only</h1><p>The front office is for the site admin. <a href="#market">Back to the market</a>.</p></div>`;
+  const A=S.admin;
+  if(!A) return `<div class="head"><h1>Front office</h1><p class="muted">Opening the books…</p></div>`;
+  const st=A.settings, m=adminMatches().filter(a=>!a.is_admin), q=(S.ui.adQ||'').trim();
+  return `<div class="head"><h1>Front office</h1><p>Site-wide controls for spam and abuse. Everything here is for the whole site, not one league.</p></div>
+  <div class="grid2">
+   <div class="panel"><h2>Sign-ups</h2>
+    <p><b>${A.signups_hour}</b> new account${A.signups_hour===1?'':'s'} in the last hour. The limits are ${st.signup_per_network_hour} per network and ${st.signup_global_hour} site-wide each hour.</p>
+    <label class="toggle"><input type="checkbox" id="adLock" ${st.lockdown?'checked':''}> Lockdown: new accounts need a league's invite code</label>
+    <p class="hint">Turn this on during a spam wave. Friends with a code can still sign up, and everyone already playing is unaffected.${st.lockdown?' <b>Lockdown is on.</b>':''}</p></div>
+   <div class="panel"><h2>Spot the bots</h2><p class="hint" style="margin-top:0">Look for runs of near-identical usernames made minutes apart, giant cash piles, and lots of filings in a day.</p>
+    <label for="adQ">Filter usernames</label><input type="search" id="adQ" value="${esc(q)}" placeholder="justin67_">
+    ${q && m.length>1?`<button class="btn sell" id="adBulk" style="margin-top:12px;width:100%">Delete all ${m.length} matching accounts</button>`:''}</div>
+  </div>
+  <section class="block"><h2>Accounts</h2><p class="hint" style="margin-top:-4px">Newest first. Deleting an account removes the leagues it started and delists its stocks everywhere, paying shareholders out at the current price.</p>
+   <div class="scroll"><table><thead><tr><th>Username</th><th>Joined</th><th class="n">Leagues</th><th class="n">Started</th><th class="n">Filings</th><th class="n">Trades</th><th class="n">Top cash</th><th></th></tr></thead><tbody id="adAcc">${adminRows()}</tbody></table></div></section>
+  <section class="block"><h2>Leagues</h2><div class="scroll"><table><thead><tr><th>League</th><th>Commissioner</th><th class="n">Players</th><th>Type</th><th>Made</th><th></th></tr></thead><tbody>
+   ${A.leagues.map(l=>`<tr><td><b>${esc(l.name)}</b> <span class="muted">${esc(l.code)}</span></td><td>${esc(l.owner||'(gone)')}</td><td class="n">${l.members}</td><td>${l.is_public?'Public':'Private'}${l.require_approval?', approval':''}</td><td>${ago(l.created_at)}</td><td class="n"><button class="btn small ghost" data-delleague="${esc(l.id)}">Delete</button></td></tr>`).join('')}
+   </tbody></table></div></section>`;
+}
+async function loadAdmin(){ const { data, error } = await sb.rpc('admin_overview'); if(error){ toast(msgOf(error), true); return; } S.admin=data; }
+async function bindAdmin(){
+  if(!S.isAdmin) return;
+  if(!S.admin){ await loadAdmin(); if(route()==='admin' && S.admin) renderView(); return; }
+  $('#adQ').addEventListener('input', e=>{ S.ui.adQ=e.target.value; $('#adAcc').innerHTML=adminRows(); bindAdminRows();
+    const q=e.target.value.trim(), m=adminMatches().filter(a=>!a.is_admin), b=$('#adBulk');
+    if((q && m.length>1) !== !!b){ const pos=e.target.selectionStart; renderView(); const i=$('#adQ'); i.focus(); i.setSelectionRange(pos,pos); }
+    else if(b) b.textContent=`Delete all ${m.length} matching accounts`; });
+  $('#adLock').onchange=async e=>{ const on=e.target.checked; const { error } = await sb.rpc('admin_set_lockdown',{ p_on:on });
+    if(error){ e.target.checked=!on; return toast(msgOf(error), true); }
+    toast(on?'Lockdown on. New sign-ups need an invite code.':'Lockdown off. Sign-ups are open.', false, {title:on?'Doors locked':'Doors open', scrawl:on?'nobody in.':'welcome back.'}); await loadAdmin(); renderView(); };
+  $('#adBulk')?.addEventListener('click', ()=>{ const m=adminMatches().filter(a=>!a.is_admin);
+    dialog({ title:`Delete ${m.length} accounts?`, ok:`Delete ${m.length} accounts`, okClass:'sell',
+      body:`<p>${m.slice(0,8).map(a=>`<b>${esc(a.username)}</b>`).join(', ')}${m.length>8?` and ${m.length-8} more`:''}.</p><p>Each one's leagues are deleted and its stocks are delisted everywhere, with shareholders paid out. This can't be undone.</p>`,
+      onOk: async()=>{ let n=0; for(const a of m){ const { error } = await sb.rpc('admin_delete_account',{ p_user:a.user_id }); if(error) throw new Error(`Stopped after ${n}: ${msgOf(error)}`); n++; }
+        toast(`Deleted ${n} accounts`, false, {title:'Cleared out', scrawl:'good riddance.'}); S.ui.adQ=''; await loadAll(); await loadAdmin(); render(); } }); });
+  for(const b of document.querySelectorAll('[data-delleague]')) b.onclick=()=>{ const l=S.admin.leagues.find(x=>x.id===b.dataset.delleague);
+    dialog({ title:`Delete ${l.name}?`, ok:'Delete league', okClass:'sell', body:`<p>All ${l.members} players lose their stocks, cash and history in this league. Their grades and other leagues aren't affected. This can't be undone.</p>`,
+      onOk: async()=>{ const { error } = await sb.rpc('admin_delete_league',{ p_league:l.id }); if(error) throw error; toast(`${l.name} deleted`); await loadAll(); await loadAdmin(); render(); } }); };
+  bindAdminRows();
+}
+function bindAdminRows(){
+  for(const b of document.querySelectorAll('[data-delacct]')) b.onclick=()=>{ const a=S.admin.accounts.find(x=>x.user_id===b.dataset.delacct);
+    dialog({ title:`Delete ${a.username}?`, ok:'Delete account', okClass:'sell',
+      body:`<p>The account, the ${a.created} league${a.created===1?'':'s'} it started, and its stock in ${a.leagues} league${a.leagues===1?'':'s'} are removed. Shareholders are paid out at the current price. This can't be undone.</p>`,
+      onOk: async()=>{ const { error } = await sb.rpc('admin_delete_account',{ p_user:a.user_id }); if(error) throw error; toast(`${a.username} deleted`); await loadAll(); await loadAdmin(); render(); } }); };
+}
+
 /* ---------- per-view binding ---------- */
 function bindView(r){
   for(const tr of document.querySelectorAll('[data-go]')){ tr.onclick=()=>location.hash=tr.dataset.go; tr.onkeydown=e=>{ if(e.key==='Enter') location.hash=tr.dataset.go; }; }
@@ -1280,6 +1367,7 @@ function bindView(r){
   if(r==='study') bindStudy();
   if(r==='league') bindLeague();
   if(r==='leagues') bindHub();
+  if(r==='admin') bindAdmin();
   for(const b of document.querySelectorAll('[data-copy]')) b.onclick=async()=>{ try{ await navigator.clipboard.writeText(S.league.code); toast('Invite code copied'); }catch{ toast('Copy failed. The code is '+S.league.code, true); } };
   study.renderBadge();
 }
