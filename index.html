@@ -284,6 +284,13 @@ tr.click:hover td{background:var(--card2)}
 .pill{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 .empty{padding:20px;border-radius:var(--r);color:var(--mute);background:var(--card);box-shadow:var(--lift)}
 .panel .empty,.w .empty{background:var(--card2);box-shadow:none}
+.linkbtn{border:0;background:none;padding:0;font:inherit;color:var(--ink);text-decoration:underline;cursor:pointer}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chips button{border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 12px;font:inherit;font-weight:600;font-size:14px;cursor:pointer;min-height:36px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chips button[aria-pressed=true]::before{content:'✓ '}
+.tag.off{background:var(--card2);color:var(--mute)}
+.asg.notmine b{color:var(--mute)}
 .kinds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;border-radius:14px;background:var(--card2)}
 .kinds button{min-height:50px;border:0;border-radius:10px;background:none;font-weight:700;cursor:pointer;color:var(--mute);line-height:1.2}
 .kinds button[aria-checked=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px #0000001f}
@@ -371,6 +378,9 @@ const SB_URL = 'https://wyvzumzirhbltwpaelcm.supabase.co';
 const SB_KEY = 'sb_publishable_CKLBZqGs1n05gPZ4wv_dDA_RzYXxqw7';
 const EMAIL_DOMAIN = 'players.peershares.local';
 const WEIGHTS = {quiz:.5, assignment:.75, test:1.25, exam:2};
+const COMMON_SUBJECTS = ['Math','English','Science','Social Studies','Physics','Chemistry','Biology','French','Spanish','Phys Ed','Health','Computer Science','Art','Music','Drama','CTS'];
+const mySubjects = () => S.subj?.subjects || [];
+const takes = subject => mySubjects().includes(initcap(subject));
 const KIND = {quiz:'Quiz', assignment:'Assignment', test:'Test', exam:'Exam'};
 const HUES = [0,24,45,95,150,180,205,230,265,300,330];
 const STUDY_RATE = 4, STUDY_CAP = 120;
@@ -413,8 +423,8 @@ try { sb = window.supabase.createClient(SB_URL, SB_KEY); }
 catch(e){ $('#boot').textContent = 'Could not load PeerShares. Check your internet connection and refresh.'; }
 
 const S = { session:null, uid:null, mine:[], leagues:{}, myStand:{}, active:null, me:null, league:null,
-  players:[], requests:[], bans:[], myRequests:[], isAdmin:false, admin:null, byId:{}, byTk:{}, standings:{}, holdings:[], events:[], trades:[], payouts:[], grades:[], baselines:[], sessions:[], assignments:[], petitions:[], myVotes:{}, publicLeagues:[],
-  ui:{ side:'buy', qty:1, board:{q:'',subject:'',kind:'',sort:'closing',closed:false,sel:null,mode:'view',got:'',out:null,newName:'',newSubject:'',newKind:'test',newOut:'100',newLeague:null}, studyMin:25 }, chan:null, observers:[] };
+  players:[], requests:[], bans:[], myRequests:[], isAdmin:false, subj:{subjects:[], suggested:[]}, mateSubjects:{}, admin:null, byId:{}, byTk:{}, standings:{}, holdings:[], events:[], trades:[], payouts:[], grades:[], baselines:[], sessions:[], assignments:[], petitions:[], myVotes:{}, publicLeagues:[],
+  ui:{ side:'buy', qty:1, board:{q:'',subject:'',kind:'',sort:'closing',closed:false,mineOnly:true,sel:null,mode:'view',got:'',out:null,newName:'',newSubject:'',newKind:'test',newOut:'100',newLeague:null}, studyMin:25 }, chan:null, observers:[] };
 
 /* ---------- small UI helpers ---------- */
 async function busy(btn, label, fn){ const t=btn.textContent; btn.disabled=true; btn.textContent=label; try{ return await fn(); } finally{ if(btn.isConnected){ btn.textContent=t; btn.disabled=false; } } }
@@ -488,7 +498,7 @@ $('#authForm').addEventListener('submit', async e => {
   }catch(ex){ err.textContent = msgOf(ex); }
   finally{ btn.disabled=false; btn.textContent = mode==='login' ? 'Log in' : 'Create account'; }
 });
-document.addEventListener('click', e => { if(e.target.closest('[data-close]') && $('#dlg').open) $('#dlg').close(); if(e.target.closest('[data-logout]')){ if($('#dlg').open) $('#dlg').close(); study.halt(); sb.auth.signOut(); } });
+document.addEventListener('click', e => { if(e.target.closest('[data-close]') && $('#dlg').open) $('#dlg').close(); if(e.target.closest('[data-subjects]')) setTimeout(()=>subjectsDialog(), 60); if(e.target.closest('[data-logout]')){ if($('#dlg').open) $('#dlg').close(); study.halt(); sb.auth.signOut(); } });
 
 /* ---------- data ---------- */
 async function loadMine(){
@@ -540,8 +550,12 @@ async function loadPersonal(){
     sb.from('assignments').select('*').order('created_at',{ascending:false}).limit(400),
     sb.from('assignment_petitions').select('*').order('created_at',{ascending:false}).limit(200),
     sb.from('petition_votes').select('petition_id,yes').eq('user_id', S.uid),
+    sb.rpc('my_subjects'),
+    sb.from('account_subjects').select('user_id,subject'),
   ]);
   const bad = q.find(r=>r.error); if(bad) throw bad.error;
+  S.subj = q[6].data || {subjects:[], suggested:[]};
+  S.mateSubjects = {}; for(const r of q[7].data||[]) (S.mateSubjects[r.user_id] ||= []).push(r.subject);
   S.petitions = (q[4].data||[]).map(p=>({...p, new_out_of:p.new_out_of==null?null:Number(p.new_out_of)}));
   S.myVotes = {}; for(const v of q[5].data||[]) S.myVotes[v.petition_id]=v.yes;
   S.grades = (q[0].data||[]).map(g=>({...g, score:Number(g.score), move_pct:Number(g.move_pct)}));
@@ -565,6 +579,7 @@ async function boot(session){
 async function enterApp(){
   try{ await loadAll(); }catch(e){ show('app'); $('#view').innerHTML=`<div class="head"><h1>The market is closed for a moment</h1><p>${esc(msgOf(e))}</p></div>`; return; }
   show('app'); subscribe(); study.restore(); render();
+  if(S.me && !mySubjects().length && !sessionStorage.getItem('ps-subj-asked')){ sessionStorage.setItem('ps-subj-asked','1'); setTimeout(()=>subjectsDialog({first:true}), 600); }
 }
 async function switchLeague(id){ S.active=id; store.set('ps-active', id); S.ui.qty=1; await loadAll(); subscribe(); if(/^(stock-|leagues)/.test(route())) location.hash='#market'; render(); window.scrollTo(0,0); }
 let reloadTimer=null, pendingView=false;
@@ -655,7 +670,7 @@ function defaultProfile(){
 }
 $('#hProfile').onclick = () => {
   const me=S.me;
-  dialog({ title:`Your profile in ${S.league?.name||'this league'}`, ok:'Save changes', body: `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 6px"><a class="btn small" href="#leagues" data-close>All leagues</a><a class="btn small" href="#rules" data-close>How it works</a>${S.isAdmin?'<a class="btn small" href="#admin" data-close>Front office</a>':''}<button type="button" class="btn ghost small" data-logout>Log out</button></div>` + profileFields(me) +
+  dialog({ title:`Your profile in ${S.league?.name||'this league'}`, ok:'Save changes', body: `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 6px"><a class="btn small" href="#leagues" data-close>All leagues</a><a class="btn small" href="#rules" data-close>How it works</a>${S.isAdmin?'<a class="btn small" href="#admin" data-close>Front office</a>':''}<button type="button" class="btn small" data-close data-subjects>My subjects</button><button type="button" class="btn ghost small" data-logout>Log out</button></div>` + profileFields(me) +
       `<p class="hint">Each league has its own profile. Your ticker ${esc(me.ticker)} can't change.</p>`,
     onOpen: bindProfilePreview,
     onOk: async()=>{ const a=profileArgs(); if(!a.p_display_name) throw new Error('Add a display name.');
@@ -767,11 +782,12 @@ function viewStock(ticker){
   const reports=[...ev].reverse().slice(0,25);
   return `<div class="head"><p style="margin:0"><a href="#market">Market</a> / ${esc(p.ticker)}</p>
     <h1 style="margin-top:8px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">${tk(p)} ${esc(p.display_name)} ${mine?'<span class="note lg">that\'s you. invest in yourself!</span>':''}</h1>
-    ${p.motto?`<p class="motto">“${esc(p.motto)}”</p>`:''}</div>
+    ${p.motto?`<p class="motto">“${esc(p.motto)}”</p>`:''}
+    ${(S.mateSubjects[p.user_id]||[]).length?`<p class="muted" style="margin:6px 0 0">Takes ${(S.mateSubjects[p.user_id]).sort().map(esc).join(', ')}</p>`:''}</div>
   <div class="grid2">
     <div><div class="stat"><div>Price<b>${money(p.price)}</b></div><div>7 days<b class="${cls(c)}">${pct(c)}</b></div><div>Since listing<b class="${cls(all)}">${pct(all)}</b></div><div>Shares held<b>${totalSh}</b></div></div>
       ${chartFig(pts, 320, p.ticker+' price history')}
-      <p class="hint">Each dot is a filed grade: green beat ${mine?'your':'their'} usual score in that subject, red fell short. Raw grades stay private.</p></div>
+      <p class="hint">Each dot is a filed grade: green pushed the price up, red pulled it down. Raw grades stay private.</p></div>
     <div class="panel" style="border-color:var(--${S.ui.side==='buy'?'up':'down'})">
       <h2>Trade ${esc(p.ticker)}</h2>
       <div class="tabs" role="tablist" style="margin-top:8px"><button type="button" role="tab" data-side="buy" aria-selected="${S.ui.side==='buy'}">Buy</button><button type="button" role="tab" data-side="sell" aria-selected="${S.ui.side==='sell'}">Sell</button></div>
@@ -853,10 +869,12 @@ function previewFiling(subject, kind, got, out){
   if(got==='' || got==null || !(out>0)) return null;
   const score=r2(Number(got)/out*100); if(isNaN(score)||score<0||score>110) return {bad:'Scores must work out to between 0% and 110%.'};
   const b=S.baselines.find(x=>x.subject===subj); const price=S.me.price;
-  if(!b) return {subj,score,first:true,newPrice:price,move:0};
-  const diff=score-b.ema; let mv=.6*w*diff; if(Math.abs(diff)<=3 && score>=80) mv+=.5*w; mv=Math.max(-15,Math.min(15,mv));
+  const strong=.18*w*Math.max(0,score-75), rel=b ? .5*w*(score-b.ema) : 0;
+  let run=0; if(score>=85){ for(const g of S.grades){ if(Number(g.score)<85) break; run++; } }
+  const bonus=score>=85 ? Math.min(2.5,.5*run) : 0;
+  let mv=Math.max(-15,Math.min(15, rel+strong+bonus));
   const up=S.grades.filter(g=>Date.now()-new Date(g.created_at)<864e5).reduce((a,g)=>a+Math.max(0,Number(g.move_pct)),0); const capped=mv>0 && mv>15-up; if(mv>0) mv=Math.min(mv, Math.max(0,15-up));
-  const np=Math.max(5,r2(price*(1+mv/100))); return {subj,score,base:b.ema,move:(np/price-1)*100,newPrice:np,capped};
+  const np=Math.max(5,r2(price*(1+mv/100))); return {subj,score,first:!b,base:b?.ema,move:(np/price-1)*100,newPrice:np,capped,rel,strong,bonus,streak:score>=85?run+1:0};
 }
 const openPet = a => S.petitions.find(v=>v.assignment_id===a.id && v.status==='open' && new Date(v.closes_at)>Date.now());
 const waitingVotes = () => S.petitions.filter(v=>v.status==='open' && new Date(v.closes_at)>Date.now() && !(v.id in S.myVotes));
@@ -923,7 +941,8 @@ function fixDialog(g){
 }
 function boardRows(){
   const f=S.ui.board, q=normName(f.q);
-  let list=S.assignments.filter(a=>(f.closed||isOpen(a)) && (!f.subject||a.subject===f.subject) && (!f.kind||a.kind===f.kind) && (!q||normName(a.name+' '+a.subject).includes(q)));
+  const limit=f.mineOnly && mySubjects().length;
+  let list=S.assignments.filter(a=>(f.closed||isOpen(a)) && (!limit || takes(a.subject) || filedEntry(a)) && (!f.subject||a.subject===f.subject) && (!f.kind||a.kind===f.kind) && (!q||normName(a.name+' '+a.subject).includes(q)));
   const by={ closing:(a,b)=>(isOpen(b)-isOpen(a)) || new Date(a.closes_at)-new Date(b.closes_at), newest:(a,b)=>new Date(b.created_at)-new Date(a.created_at),
     filed:(a,b)=>b.filings-a.filings || new Date(b.created_at)-new Date(a.created_at), subject:(a,b)=>a.subject.localeCompare(b.subject)||a.name.localeCompare(b.name) };
   return list.sort(by[f.sort]||by.closing);
@@ -942,7 +961,7 @@ function viewFile(){
      <select id="bSort" aria-label="Sort"><option value="closing">Closing soonest</option><option value="newest">Newest</option><option value="filed">Most filed</option><option value="subject">Subject A–Z</option></select>
     </div>
     <div style="display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:12px 0 4px">
-     <label class="toggle" style="margin:0"><input type="checkbox" id="bClosed" ${f.closed?'checked':''}> Show closed</label>
+     <span style="display:flex;gap:14px;flex-wrap:wrap"><label class="toggle" style="margin:0"><input type="checkbox" id="bMine" ${f.mineOnly?'checked':''}> My classes only</label><label class="toggle" style="margin:0"><input type="checkbox" id="bClosed" ${f.closed?'checked':''}> Show closed</label></span>
      <button class="btn primary small" id="bNew">New assignment</button>
     </div>
     <ul class="list board" id="board">${boardList()}</ul>
@@ -951,7 +970,12 @@ function viewFile(){
   </div>
   <section class="block"><h2>Your filings</h2><p class="hint" style="margin-top:-4px">Only you can see your actual scores. League-mates see the assignment, how many people filed it, and your price move. ${today}/8 filings used in the last 24 hours.</p>
    ${S.grades.length?`<ul class="list">${S.grades.slice(0,40).map(g=>`<li class="two"><div class="grow"><b>${esc(g.title||g.subject)}</b><span class="muted">${esc(g.subject)} ${esc(KIND[g.kind].toLowerCase())} · ${dstr(g.created_at)}${g.fixed_at?' · fixed':''}</span>${canFix(g)?`<span style="display:block;margin-top:6px"><button type="button" class="btn ghost small" data-fix="${g.id}">Fix a typo</button></span>`:''}</div>
-     <div class="r"><b class="num">${Number(g.score).toFixed(1)}%</b><span class="${g.baseline==null?'muted':cls(g.move_pct)}">${g.baseline==null?'baseline set':`${pct(g.move_pct)} <span class="muted">· usual ${Number(g.baseline).toFixed(1)}%</span>`}</span></div></li>`).join('')}</ul>`:'<div class="empty">No filings yet. Your first mark in each subject sets your baseline, and later marks move your price.</div>'}
+     <div class="r"><b class="num">${Number(g.score).toFixed(1)}%</b><span class="${g.baseline==null&&!Number(g.move_pct)?'muted':cls(g.move_pct)}">${g.baseline==null?(Number(g.move_pct)?`${pct(g.move_pct)} <span class="muted">· first mark</span>`:'first mark'):`${pct(g.move_pct)} <span class="muted">· usual ${Number(g.baseline).toFixed(1)}%</span>`}${Number(g.streak_bonus)>0?' <span class="muted">· streak</span>':''}</span></div></li>`).join('')}</ul>`:'<div class="empty">No filings yet. Your first mark in each subject sets your baseline, and later marks move your price.</div>'}
+  </section>
+  <section class="block"><h2>Your subjects</h2>
+   ${mySubjects().length?`<div class="chips">${mySubjects().map(x=>`<span class="tag">${esc(x)}</span>`).join(' ')}</div>`:'<p class="muted">Not picked yet.</p>'}
+   <p class="hint">${S.subj?.next_change?`You can change these again on ${new Date(S.subj.next_change).toLocaleDateString([], {month:'short', day:'numeric'})}.`:S.subj?.free_until?'Free changes for the rest of today, then once every 30 days.':'Change these once every 30 days, for a new semester or a timetable switch.'}</p>
+   <button type="button" class="btn ghost" data-subjects>${mySubjects().length?'Change subjects':'Pick my subjects'}</button>
   </section>
   <section class="block"><h2>Your baselines</h2>
    ${S.baselines.length?`<ul class="list">${S.baselines.map(b=>`<li><b>${esc(b.subject)}</b><span class="muted">${b.entries} filing${b.entries===1?'':'s'}</span><span class="num" style="margin-left:auto">${b.ema.toFixed(1)}%</span></li>`).join('')}</ul>`:'<p class="muted">None yet.</p>'}
@@ -961,22 +985,25 @@ function viewFile(){
 }
 function boardList(){
   const rows=boardRows(), multi=S.mine.length>1, sel=S.ui.board.sel;
+  if(!rows.length && S.ui.board.mineOnly && mySubjects().length && S.assignments.some(isOpen)) return `<li class="empty" style="display:block">Nothing open in your classes yet. Got a mark back? Create the first one, or untick “My classes only” to see everything.</li>`;
   if(!rows.length) return `<li class="empty" style="display:block">${S.assignments.some(isOpen)?'No assignments match. Try clearing the filters, or create a new one.':'No open assignments yet. Got a mark back? Create the first one.'}</li>`;
   return rows.map(a=>{ const mine=filedEntry(a), open=isOpen(a);
-    return `<li><button type="button" class="asg ${sel===a.id?'on':''}" data-asg="${a.id}" aria-pressed="${sel===a.id}">
+    const other=mySubjects().length && !takes(a.subject) && !mine;
+    return `<li><button type="button" class="asg ${sel===a.id?'on':''} ${other?'notmine':''}" data-asg="${a.id}" aria-pressed="${sel===a.id}">
       <b>${esc(a.name)}</b>
-      <span class="meta"><span>${esc(a.subject)} ${esc(KIND[a.kind].toLowerCase())}</span><span>out of ${Number(a.out_of)}</span>${multi?`<span>${lg(S.leagues[a.league_id])}</span>`:''}<span>${a.filings} filed</span><span class="${open?'':'muted'}">${closesText(a)}</span>${openPet(a)?'<span class="tag vote">Vote open</span>':''}${mine?'<span class="tag">You filed</span>':''}</span>
+      <span class="meta"><span>${esc(a.subject)} ${esc(KIND[a.kind].toLowerCase())}</span><span>out of ${Number(a.out_of)}</span>${multi?`<span>${lg(S.leagues[a.league_id])}</span>`:''}<span>${a.filings} filed</span><span class="${open?'':'muted'}">${closesText(a)}</span>${openPet(a)?'<span class="tag vote">Vote open</span>':''}${mine?'<span class="tag">You filed</span>':''}${other?'<span class="tag off">Not your class</span>':''}</span>
     </button></li>`; }).join('');
 }
 function renderPanel(){
   const box=$('#filePanel'); if(!box) return; const ui=S.ui.board;
+  if(!mySubjects().length){ box.innerHTML=`<h2>First, your classes</h2><p>Pick the 3 to 10 subjects you take. You can file grades, and create assignments, only in those.</p><button type="button" class="btn primary" data-subjects style="width:100%">Pick my subjects</button><p class="hint">This keeps the board to real classes and stops anyone inventing a subject to game their price.</p>`; return; }
   if(ui.mode==='new'){
     const sims=similar(ui.newName), multi=S.mine.length>1;
     box.innerHTML=`<h2>New assignment</h2>
      <label for="nA">Assignment name</label><input type="text" id="nA" maxlength="60" value="${esc(ui.newName)}" placeholder="WW1 Unit Test" autocomplete="off">
      <div id="nSims">${simsHTML(sims)}</div>
      ${multi?`<label for="nL">League</label><select id="nL">${S.mine.map(p=>`<option value="${esc(p.league_id)}" ${p.league_id===(ui.newLeague||S.active)?'selected':''}>${esc(S.leagues[p.league_id]?.name)}</option>`).join('')}</select><p class="hint">Pick the league where your classmates for this class play.</p>`:''}
-     <label for="nS">Subject</label><input type="text" id="nS" list="subjList2" maxlength="30" value="${esc(ui.newSubject)}" placeholder="Social Studies"><datalist id="subjList2">${[...new Set([...S.baselines.map(b=>b.subject),...S.assignments.map(a=>a.subject),'Math','Science','English','Social Studies','French','Phys Ed','Art','Music','Health','Computer Science'])].map(s=>`<option value="${esc(s)}">`).join('')}</datalist>
+     <label for="nS">Subject</label><select id="nS">${mySubjects().map(x=>`<option ${x===ui.newSubject?'selected':''}>${esc(x)}</option>`).join('')}</select><p class="hint" style="margin-top:4px">Only your classes. <button type="button" class="linkbtn" data-subjects>Change subjects</button></p>
      <label>Type</label><div class="kinds" role="radiogroup" aria-label="Type">${Object.keys(KIND).map(k=>`<button type="button" role="radio" data-nkind="${k}" aria-checked="${ui.newKind===k}">${KIND[k]}<small>×${WEIGHTS[k]}</small></button>`).join('')}</div>
      <label for="nO">Marked out of</label><input type="number" id="nO" min="1" max="1000" step="0.5" inputmode="decimal" value="${esc(ui.newOut)}">
      <p class="hint">Saved with the assignment so classmates only type their score. It closes 5 days after you create it.</p>
@@ -989,7 +1016,8 @@ function renderPanel(){
   const mine=filedEntry(a), open=isOpen(a), L=S.leagues[a.league_id], boss=L?.created_by===S.uid;
   const head=`<h2>${esc(a.name)}</h2><p class="muted" style="margin:6px 0 0">${esc(a.subject)} ${esc(KIND[a.kind].toLowerCase())} · ${lg(L)} · ${a.filings} filed · ${closesText(a)}</p>`;
   const del = petSection(a) + (boss && a.filings===0 ? `<button class="btn ghost small" id="aDel" style="margin-top:14px">Delete assignment</button><p class="hint">You run ${esc(L.name)}, so you can delete assignments nobody has filed on yet.</p>` : '');
-  if(mine){ const mp=Number(mine.move_pct); box.innerHTML=head+`<div class="oslip" style="margin-top:16px"><div><b>Earnings filed</b><span class="msg">You scored ${Number(mine.score).toFixed(1)}%. ${mine.baseline==null?'That set your baseline.':`Your stock moved ${pctT(mp)}.`}</span><span class="scr">${mine.baseline==null?'on the books.':mp>3?'beat expectations!':mp>0?'solid quarter.':'shake it off.'}</span></div><span class="t">${esc(stampTime(mine.created_at))}</span></div>${canFix(mine)?`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn ghost small" data-fix="${mine.id}">Fix a typo</button><span class="hint" style="margin:0">One fix, open for ${Math.max(1,Math.ceil(60-(Date.now()-new Date(mine.created_at))/6e4))} more min</span></div>`:''}<p class="hint">Only you can see your score.</p>`+del; return; }
+  if(mine){ const mp=Number(mine.move_pct); box.innerHTML=head+`<div class="oslip" style="margin-top:16px"><div><b>Earnings filed</b><span class="msg">You scored ${Number(mine.score).toFixed(1)}%. ${mine.baseline==null&&!mp?'That set your usual for this subject.':`Your stock moved ${pctT(mp)}.`}</span><span class="scr">${mine.baseline==null?'on the books.':mp>3?'beat expectations!':mp>0?'solid quarter.':'shake it off.'}</span></div><span class="t">${esc(stampTime(mine.created_at))}</span></div>${canFix(mine)?`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn ghost small" data-fix="${mine.id}">Fix a typo</button><span class="hint" style="margin:0">One fix, open for ${Math.max(1,Math.ceil(60-(Date.now()-new Date(mine.created_at))/6e4))} more min</span></div>`:''}<p class="hint">Only you can see your score.</p>`+del; return; }
+  if(!takes(a.subject)){ box.innerHTML=head+`<p style="margin-top:16px">${esc(a.subject)} isn't one of your subjects, so you can't file here. You can still vote on fixes to it.</p><button type="button" class="btn ghost small" data-subjects>Change my subjects</button>`+del; return; }
   if(!open){ box.innerHTML=head+`<p style="margin-top:16px">This assignment is closed. If you still need to file this mark, create a new assignment for it.</p>`+del; return; }
   box.innerHTML=head+`<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:end">
      <div><label for="fGot">Your score</label><input type="number" id="fGot" min="0" step="0.5" inputmode="decimal" value="${esc(ui.got)}" placeholder="${Math.round(Number(a.out_of)*.8)}"></div>
@@ -1005,11 +1033,16 @@ function renderPreview(){
   const pv=previewFiling(a.subject, a.kind, S.ui.board.got, S.ui.board.out ?? a.out_of);
   if(!pv){ box.innerHTML=`<p class="hint">Enter your score to see how your stock would move.</p>`; return; }
   if(pv.bad){ box.innerHTML=`<p class="err">${esc(pv.bad)}</p>`; return; }
-  box.innerHTML = pv.first
-   ? `<div class="stat" style="margin:0"><div>Score<b>${pv.score.toFixed(1)}%</b></div></div><p class="note">First ${esc(pv.subj)} mark!</p><p class="hint">This sets your ${esc(pv.subj)} baseline. Your price doesn't move yet, so the next mark is the one that counts.</p>`
-   : `<div class="stat" style="margin:0"><div>Score<b>${pv.score.toFixed(1)}%</b></div><div>Your usual<b>${pv.base.toFixed(1)}%</b></div><div>Move<b class="${cls(pv.move)}">${pct(pv.move)}</b></div></div>
-      <p class="num" style="margin:6px 0 0">${money(S.me.price)} → <b>${money(pv.newPrice)}</b> in ${esc(S.league?.name||'')}</p>${pv.capped?'<p class="hint">Grades can lift a stock at most 15% in 24 hours, so this one is capped. Nice streak, though.</p>':''}
-      <p class="note" style="margin-top:8px">${pv.move>3?'Big improvement!':pv.move>0?'Above your usual. Nice.':pv.move===0?'Right on your usual.':pv.move>-3?'A little below your usual. It happens.':'Rough one. Your shareholders know a comeback when they see one.'}</p>`;
+  const parts=[];
+  if(!pv.first) parts.push(`${pct(pv.rel)} vs your ${pv.base.toFixed(1)}% usual`);
+  if(pv.strong>0) parts.push(`${pct(pv.strong)} for a strong mark`);
+  if(pv.bonus>0) parts.push(`${pct(pv.bonus)} streak bonus`);
+  box.innerHTML = `<div class="stat" style="margin:0"><div>Score<b>${pv.score.toFixed(1)}%</b></div>${pv.first?'':`<div>Your usual<b>${pv.base.toFixed(1)}%</b></div>`}<div>Move<b class="${cls(pv.move)}">${pct(pv.move)}</b></div></div>
+      <p class="num" style="margin:6px 0 0">${money(S.me.price)} → <b>${money(pv.newPrice)}</b> in ${esc(S.league?.name||'')}</p>
+      ${parts.length?`<p class="hint" style="margin-top:4px">${parts.join(', ')}.</p>`:''}
+      ${pv.capped?'<p class="hint">Grades can lift a stock at most 15% in 24 hours, so this one is capped. Nice streak, though.</p>':''}
+      ${pv.first?`<p class="hint">First ${esc(pv.subj)} mark: it sets your usual for this subject.</p>`:''}
+      <p class="note" style="margin-top:8px">${pv.streak>=3?`${pv.streak} in a row at 85%+. Bull run!`:pv.move>5?'Big move!':pv.move>0?'Up it goes. Nice.':pv.move===0?'Holding steady.':pv.move>-3?'A little below your usual. It happens.':'Rough one. Your shareholders know a comeback when they see one.'}</p>`;
 }
 function selectAsg(id){ const ui=S.ui.board; ui.sel=id; ui.mode='view'; ui.got=''; ui.out=null;
   $('#board').innerHTML=boardList(); bindBoard(); renderPanel(); bindPanel();
@@ -1020,7 +1053,8 @@ function bindPanel(){
   for(const b of document.querySelectorAll('#filePanel [data-asg]')) b.onclick=()=>selectAsg(Number(b.dataset.asg));
   if(ui.mode==='new'){
     $('#nA').addEventListener('input', e=>{ ui.newName=e.target.value; $('#nSims').innerHTML=simsHTML(similar(ui.newName)); for(const b of document.querySelectorAll('#nSims [data-asg]')) b.onclick=()=>selectAsg(Number(b.dataset.asg)); });
-    $('#nS').addEventListener('input', e=>ui.newSubject=e.target.value);
+    if(!mySubjects().includes(ui.newSubject)) ui.newSubject=mySubjects()[0]||'';
+    $('#nS').addEventListener('change', e=>ui.newSubject=e.target.value);
     $('#nO').addEventListener('input', e=>ui.newOut=e.target.value);
     $('#nL')?.addEventListener('change', e=>ui.newLeague=e.target.value);
     for(const b of document.querySelectorAll('[data-nkind]')) b.onclick=()=>{ ui.newKind=b.dataset.nkind; for(const x of document.querySelectorAll('[data-nkind]')) x.setAttribute('aria-checked', x===b); };
@@ -1074,6 +1108,7 @@ function bindFile(){
   $('#bKind').onchange=e=>{ ui.kind=e.target.value; re(); };
   $('#bSort').onchange=e=>{ ui.sort=e.target.value; re(); };
   $('#bClosed').onchange=e=>{ ui.closed=e.target.checked; re(); };
+  $('#bMine').onchange=e=>{ ui.mineOnly=e.target.checked; re(); };
   $('#bNew').onclick=()=>{ ui.mode='new'; if(!ui.newName && ui.q) ui.newName=ui.q; renderPanel(); bindPanel(); $('#nA').focus(); if(window.innerWidth<860) $('#filePanel').scrollIntoView({behavior:'smooth', block:'start'}); };
   bindBoard(); renderPanel(); bindPanel();
   for(const b of document.querySelectorAll('.motions [data-asg]')) b.onclick=()=>selectAsg(Number(b.dataset.asg));
@@ -1244,11 +1279,45 @@ function viewHub(){
    </div>
   </div>`;
 }
+function subjectsDialog({first=false}={}){
+  const cur=mySubjects(), pick=new Set(cur.length?cur:(S.subj?.suggested||[]).filter(x=>!/^zz/i.test(x)));
+  const all=()=>[...new Set([...COMMON_SUBJECTS, ...cur, ...pick])];
+  const locked=S.subj?.next_change, freeUntil=S.subj?.free_until;
+  const chips=()=>all().map(x=>`<button type="button" data-subj="${esc(x)}" aria-pressed="${pick.has(x)}">${esc(x)}</button>`).join('');
+  const avg={}, known=x=>S.baselines.find(b=>b.subject===x);
+  const avgs=()=>{ const need=[...pick].filter(x=>!known(x)), have=[...pick].filter(known);
+    return (need.length?`<h3 style="font-size:15px;margin:14px 0 2px">Your current average</h3><p class="hint" style="margin-top:0">Roughly where your mark sits in each class right now. It's your starting point, so your very next mark moves your stock.</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px">${need.map(x=>`<div><label for="av-${esc(x)}">${esc(x)}</label><div style="display:flex;align-items:center;gap:6px"><input type="number" id="av-${esc(x)}" data-avg="${esc(x)}" min="0" max="100" step="1" inputmode="numeric" placeholder="78" value="${avg[x]??''}"><span class="muted">%</span></div></div>`).join('')}</div>`:'')
+     + (have.length?`<p class="hint">Already tracked from your marks: ${have.map(x=>`${esc(x)} ${known(x).ema.toFixed(0)}%`).join(', ')}.</p>`:''); };
+  dialog({ title: first?'What classes are you taking?':'Your subjects', ok: locked?'Close':'Save subjects', cancel: first?'Later':'Cancel',
+    body: locked ? `<p>You take ${cur.map(esc).join(', ')}.</p><p class="hint">Subjects can change once every 30 days. Your next change opens ${new Date(locked).toLocaleDateString([], {month:'short', day:'numeric'})}.</p>`
+    : `<p>Pick 3 to 10, then add your current average in each. You can only file grades, and create assignments, in these classes.</p>
+     <div class="chips" id="sjChips">${chips()}</div>
+     <div style="display:flex;gap:8px;align-items:end"><div style="flex:1"><label for="sjNew">Something else</label><input type="text" id="sjNew" maxlength="30" placeholder="Math 20-1, Law, Psychology"></div><button type="button" class="btn ghost" id="sjAdd" style="margin-bottom:2px">Add</button></div>
+     <p class="hint" id="sjCount"></p>
+     <div id="sjAvgs"></div>
+     <p class="hint">${cur.length&&freeUntil?`Free changes until ${new Date(freeUntil).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})} today. After that, `:'Change them freely for your first day. After that, '}once every 30 days, so new semesters are covered but nobody can invent a subject per filing.</p>`,
+    onOpen:()=>{ if(locked) return;
+      const count=()=>{ $('#sjCount').textContent=`${pick.size} picked${pick.size<3?` (pick ${3-pick.size} more)`:pick.size>10?' (10 is the most)':''}`;
+        $('#sjAvgs').innerHTML=avgs(); for(const i of document.querySelectorAll('[data-avg]')) i.oninput=()=>{ avg[i.dataset.avg]=i.value; }; };
+      const bind=()=>{ for(const b of document.querySelectorAll('#sjChips [data-subj]')) b.onclick=()=>{ const x=b.dataset.subj; pick.has(x)?pick.delete(x):pick.add(x); b.setAttribute('aria-pressed', pick.has(x)); count(); }; };
+      const add=()=>{ const v=initcap($('#sjNew').value); if(v.length<2) return; pick.add(v); $('#sjNew').value=''; $('#sjChips').innerHTML=chips(); bind(); count(); };
+      $('#sjAdd').onclick=add; $('#sjNew').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); add(); } });
+      bind(); count(); },
+    onOk: async()=>{ if(locked) return;
+      if(pick.size<3) throw new Error('Pick at least 3 subjects.'); if(pick.size>10) throw new Error('Pick at most 10 subjects.');
+      const list=[...pick], need=list.filter(x=>!known(x));
+      const blank=need.filter(x=>avg[x]==null||avg[x]===''||!(Number(avg[x])>=0&&Number(avg[x])<=100));
+      if(blank.length) throw new Error(`Add your current average (0 to 100) for ${blank.join(', ')}.`);
+      const { data, error } = await sb.rpc('set_subjects',{ p_subjects:list, p_averages:list.map(x=>known(x)?null:Number(avg[x])) }); if(error) throw error;
+      S.subj=data; toast(`${data.subjects.length} subjects on file`, false, {title:'Prospectus filed', scrawl:'class act.'}); await loadAll(); render(); } });
+}
 function joinDialog(title, intro, call){
   dialog({ title, ok:'List my stock', body:`<p>${intro}</p>`+profileFields(defaultProfile()), onOpen:bindProfilePreview,
     onOk: async()=>{ const a=profileArgs(); profileCheck(a); const { data, error } = await call(a); if(error) throw error;
       if(data.pending){ toast(`Asked to join ${data.name}. The commissioner will let you in.`, false, {title:'Request sent', scrawl:'fingers crossed.'}); store.del('ps-invite'); await loadAll(); return render(); }
-      store.del('ps-invite'); toast(`${a.p_ticker} is listed at P$100.00`); await switchLeague(data.league_id); location.hash='#market'; } });
+      store.del('ps-invite'); toast(`${a.p_ticker} is listed at P$100.00`); await switchLeague(data.league_id); location.hash='#market';
+      if(!mySubjects().length) setTimeout(()=>subjectsDialog({first:true}), 400); } });
 }
 async function bindHub(){
   for(const tr of document.querySelectorAll('[data-switch]')){ const go=()=>{ const id=tr.dataset.switch; if(id===S.active) location.hash='#market'; else { location.hash='#market'; switchLeague(id); } }; tr.onclick=go; tr.onkeydown=e=>{ if(e.key==='Enter') go(); }; }
@@ -1279,13 +1348,17 @@ function viewRules(){
   return `<div class="head"><h1>The prospectus</h1><p>Your grades are your stock. The game rewards getting better, not being the smartest person in class.</p></div>
   <div class="grid2"><div style="max-width:66ch">
    <h2 style="margin-top:10px">Your price</h2>
-   <p>Everyone lists at P$100.00. When you file a mark, it's compared to your usual score in that subject, a running average of your recent marks. Beat your usual and your price rises. Fall short and it drops. A student going from 55% to 68% climbs fast. A student who always gets 95% holds steady and drifts up slowly as a reliable blue chip.</p>
+   <p>Everyone lists at P$100.00. Each mark you file moves your price in three ways:</p>
+   <p><b>Beat your usual.</b> Your mark is compared to your usual score in that subject, a running average of your recent marks. Above it pushes your price up, below it pulls it down. A student going from 55% to 68% climbs fast.</p>
+   <p><b>Strong marks always count.</b> Every point above 75% adds a little on top, so a student who keeps getting 95% keeps climbing instead of standing still.</p>
+   <p><b>Streaks.</b> Each mark at 85% or better right after another adds a bonus: +0.5% for the second in a row, up to +2.5%. One mark under 85% resets it.</p>
+   <p><b>Your subjects.</b> When you start, you pick the 3 to 10 classes you take and your current average in each, which becomes your starting usual, so your very first mark counts. You can only file grades, and create assignments, in those. Change them freely on your first day, then once every 30 days for a new semester.</p>
    <p>Marks are filed under assignments that everyone in the league shares. Find your assignment in the list, or create it if nobody has yet. Each assignment stays open for 5 days, and you can file on it once. League-mates can see how many people filed it, but never anyone's score.</p>
    <p><b>Mistakes happen.</b> Typed your mark wrong? You get one fix within an hour of filing. Wrong “out of”, a typo in the name, or a joke assignment? Anyone in the league can propose a fix. It's open for 48 hours and passes with 3 yes votes (or a majority in leagues under 6 people), as long as yes beats no. When it passes, every filing on that assignment is re-scored and the stocks get a correction on the tape. Deleting an assignment reverses the price moves its filings caused.</p>
-   <p>Your first mark in a subject sets the baseline and doesn't move your price. A single filing can move your price by at most 15%, grades can lift it at most 15% in any 24 hours, and no price falls below P$5. A starting mark below 50% counts as 50%, so a bad first mark can't be used to set up an easy jump.</p>
+   <p>Your first mark in a subject sets your usual for it, and only the strong-mark part counts that time. A single filing can move your price by at most 15%, grades can lift it at most 15% in any 24 hours, and no price falls below P$5. A starting mark below 50% counts as 50%, so a bad first mark can't be used to set up an easy jump.</p>
    <h2 style="margin-top:26px">Bigger tests move more</h2>
-   <table style="max-width:420px"><thead><tr><th>Type</th><th class="n">Weight</th><th class="n">10 points above usual</th></tr></thead><tbody>
-    ${Object.keys(KIND).map(k=>`<tr><td>${KIND[k]}</td><td class="n">×${WEIGHTS[k]}</td><td class="n up">${pct(Math.min(15,.6*WEIGHTS[k]*10))}</td></tr>`).join('')}
+   <table style="max-width:520px"><thead><tr><th>Type</th><th class="n">Weight</th><th class="n">70% → 80%</th><th class="n">95% again</th></tr></thead><tbody>
+    ${Object.keys(KIND).map(k=>{ const w=WEIGHTS[k]; return `<tr><td>${KIND[k]}</td><td class="n">×${w}</td><td class="n up">${pct(Math.min(15,.5*w*10+.18*w*5))}</td><td class="n up">${pct(Math.min(15,.18*w*20))}</td></tr>`; }).join('')}
    </tbody></table>
    <h2 style="margin-top:26px">Leagues</h2>
    <p>You can be in up to 5 leagues at once: private ones with an invite code, and public ones anyone can join. Each league is its own economy with its own cash, prices and shareholders, so money never moves between leagues. Your grades belong to you, so one filing moves your stock in every league you're in. You can have a different name, colour, icon and motto in each.</p>
@@ -1298,10 +1371,12 @@ function viewRules(){
    <p><b>Honesty bonus:</b> every filing earns P$20, even a bad mark. Hiding bad grades doesn't pay.</p>
    <p><b>Study bonus:</b> finish a 15, 25 or 45-minute study session to earn P$${STUDY_RATE} a minute in each of your leagues, up to ${STUDY_CAP} minutes a day. The timer only runs while the PeerShares tab is open and in front.</p>
    <h2 style="margin-top:26px">Privacy and fair play</h2>
-   <p>Your actual scores are visible only to you. League-mates see the subject, the type and how much your price moved. You can file up to 8 marks in 24 hours. Filings are final, so enter real marks. It's an honour system, and the whole league is trusting your numbers.</p>
+   <p>Your actual scores are visible only to you. League-mates see the subject, the type and how much your price moved. You can file up to 8 marks in 24 hours. You get one typo fix per filing within the hour, so enter real marks. It's an honour system, and the whole league is trusting your numbers.</p>
    <p>Your account is a username and password only, with no email or school info. Names, mottos and league names are checked for rude words. PeerShares money is pretend and can't be bought or cashed out.</p>
   </div>
-  <div class="panel"><h2>Example</h2><p>Your usual Science mark is <b>64%</b>. You get <b>76%</b> on a test, 12 points better.</p><p>×1.25 test weight → <b class="up">${pct(9)}</b></p><p>If you were at P$100.00, you're now <b>P$109.00</b>. A friend holding 30 of your shares is paid <b>P$13.50</b> in dividends, plus their shares are worth P$270 more.</p></div></div>`;
+  <div class="panel"><h2>Example</h2><p>Your usual Science mark is <b>90%</b>. You get <b>94%</b> on a test, your third mark in a row at 85% or better.</p>
+   <p>Beat your usual: 4 points × 0.5 × 1.25 = <b class="up">${pct(2.5)}</b><br>Strong mark: 19 points over 75 × 0.18 × 1.25 = <b class="up">${pct(4.28)}</b><br>Streak bonus, third in a row: <b class="up">${pct(1)}</b></p>
+   <p>Total <b class="up">${pct(7.78)}</b>. If you were at P$100.00, you're now <b>P$107.78</b>. A friend holding 30 of your shares is paid <b>P$11.67</b> in dividends, and their shares are worth P$233 more.</p></div></div>`;
 }
 
 /* ---------- ADMIN (front office) ---------- */
