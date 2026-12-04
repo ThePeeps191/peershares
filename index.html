@@ -7,13 +7,14 @@
 <link rel="icon" type="image/jpeg" href="PeerShares.jpg">
 <link rel="apple-touch-icon" href="PeerShares.jpg">
 <meta name="description" content="A stock market where the stocks are your grades. Play with friends.">
-<meta name="theme-color" content="#F2F3F6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#F3F4F5" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Figtree:wght@400..800&family=Permanent+Marker&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--lh:222;
---bg:light-dark(#f2f3f6,#000);--card:light-dark(#fff,#1c1c1f);--card2:light-dark(#eceef2,#2a2a2e);
+--bg:light-dark(#f3f4f5,#000);--stripe:light-dark(#14161b0b,#ffffff0e);--slip:#f7da45;--slipink:#1d1a0c;--pen:light-dark(#c8281e,#ff7a6b);
+--cond:'Barlow Condensed','Arial Narrow',sans-serif;--marker:'Permanent Marker','Comic Sans MS',cursive;--card:light-dark(#fff,#1c1c1f);--card2:light-dark(#eceef2,#2a2a2e);
 --ink:light-dark(#14161b,#f5f5f7);--mute:light-dark(#61656f,#9c9ea6);--line:light-dark(#e3e5ea,#2e2e33);
 --up:light-dark(#08844a,#34d17f);--down:light-dark(#c4352d,#ff6b61);--upf:#00bf63;--downf:#e0524a;
 --bl:41;--accent:light-dark(hsl(var(--lh) 74% calc((var(--bl) - 8) * 1%)),hsl(var(--lh) 85% 74%));--band:light-dark(hsl(var(--lh) 74% calc(var(--bl) * 1%)),hsl(var(--lh) 68% calc(var(--bl) * .88%)));
@@ -23,12 +24,14 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:96px;scrollbar-color:light-dark(#c9ccd3,#3a3a40) transparent}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
-h1,h2,h3{font-weight:800;line-height:1.08;letter-spacing:-.02em;text-wrap:balance;margin:0}
-h1{font-size:clamp(30px,4.4vw,44px)}h2{font-size:22px;letter-spacing:-.01em}h3{font-size:17px}
+body{margin:0;background:var(--bg) repeating-linear-gradient(90deg,transparent 0 15px,var(--stripe) 15px 16px);color:var(--ink);font:16px/1.5 Figtree,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-weight:800;line-height:1.08;letter-spacing:-.01em;text-wrap:balance;margin:0}
+h1,h2{font-family:var(--cond);letter-spacing:0}
+h1{font-size:clamp(34px,5vw,52px);line-height:1}h2{font-size:26px;line-height:1.05}h3{font-size:17px}
 .num,td,.price{font-variant-numeric:tabular-nums}.price,.num{white-space:nowrap}
 .up{color:var(--up)}.down{color:var(--down)}.flat{color:var(--mute)}.muted{color:var(--mute)}
-.note{font-weight:700;color:var(--accent)}
+.note{display:inline-block;font-family:var(--marker);font-weight:400;font-size:19px;line-height:1.1;color:var(--pen);transform:rotate(-2deg)}
+.note.sm{font-size:16px}.note.lg{font-size:24px}
 button,input,select{font:inherit;color:inherit}
 a{color:var(--accent);text-underline-offset:3px;text-decoration-thickness:1.5px}
 ::selection{background:color-mix(in srgb,var(--accent) 28%,transparent)}
@@ -61,7 +64,7 @@ input[type=text],input[type=password],input[type=number],input[type=search],sele
 input:focus,select:focus{outline:2.5px solid var(--accent);outline-offset:0}
 .err{color:var(--down);font-weight:600;min-height:1.4em;margin:10px 0 0;font-size:15px}
 .hint{font-size:14px;color:var(--mute);margin:6px 0 0}
-.tk{display:inline-flex;align-items:center;font-weight:800;letter-spacing:.01em;padding:2px 9px;border-radius:8px;white-space:nowrap;
+.tk{display:inline-flex;align-items:center;font-family:var(--cond);font-size:1.08em;font-weight:800;letter-spacing:.02em;padding:1px 9px;border-radius:8px;white-space:nowrap;
  background:light-dark(hsl(var(--h) 80% 93%),hsl(var(--h) 32% 24%));color:light-dark(hsl(var(--h) 72% 28%),hsl(var(--h) 85% 82%))}
 .tabs{display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--card2)}
 .tabs button{flex:1;min-height:40px;padding:0 12px;border:0;border-radius:10px;background:none;font-weight:700;cursor:pointer;color:var(--mute)}
@@ -73,31 +76,29 @@ input:focus,select:focus{outline:2.5px solid var(--accent);outline-offset:0}
 <!-- ===== AUTH ===== -->
 <style>
 .auth{min-height:100vh;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(24px,5vw,64px);align-items:center;padding:32px max(4vw,16px);max-width:1180px;margin:0 auto}
-.wordmark{display:flex;align-items:center;gap:12px;font-size:clamp(40px,6vw,64px);font-weight:800;letter-spacing:-.035em;line-height:1}
+.wordmark{display:flex;align-items:center;gap:12px;font-family:var(--cond);font-size:clamp(48px,7vw,76px);font-weight:800;letter-spacing:0;line-height:1}
 .wordmark img{width:1em;height:1em;border-radius:22%;background:#fff}
 .auth .lede{font-size:19px;max-width:32ch;margin:16px 0 0;color:var(--mute)}
-.wall{position:relative;margin-top:28px;padding:22px;border-radius:28px;background:var(--band);color:#fff;overflow:hidden}
-.wall .clock{font-size:clamp(52px,8vw,84px);font-weight:800;letter-spacing:-.04em;line-height:.95;font-variant-numeric:tabular-nums}
+.wall{position:relative;margin-top:28px;padding:22px 22px 44px;border-radius:22px;background:#0b0b0c;color:#fff;overflow:hidden;box-shadow:0 24px 50px -24px #000a}
+.wall .clock .up{color:#45e08f}
+.slips{position:relative;display:grid;gap:10px;margin:-26px 18px 0;z-index:1}.toast.demo{animation:none;box-shadow:0 10px 24px -14px #000c}.slips .toast.demo:nth-child(2){transform:rotate(-1.2deg) translateX(10px)}
+.wall .clock{font-family:var(--cond);font-size:clamp(52px,8vw,84px);font-weight:800;letter-spacing:0;line-height:.95;font-variant-numeric:tabular-nums}
 .wall .sub{font-weight:600;opacity:.85;margin:6px 0 18px}
 .wall .cap{position:absolute;top:14px;right:18px;font-size:12px;font-weight:600;opacity:.75}
-.notif{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:20px;background:light-dark(#ffffffe6,#1c1c1fe6);color:var(--ink);margin-top:8px;box-shadow:0 6px 20px -12px #0006}
-.notif img,.notif .ai{width:34px;height:34px;border-radius:8px;flex:none;background:#fff}
-.notif b{display:block;font-size:15px}.notif span{font-size:14px;color:var(--mute)}
-.notif .t{margin-left:auto;font-size:12px;color:var(--mute);white-space:nowrap}
 .authcard{background:var(--card);border-radius:28px;padding:26px clamp(18px,3vw,30px) 28px;box-shadow:var(--lift)}
-@media(max-width:820px){.auth{grid-template-columns:minmax(0,1fr);min-height:0;padding-top:28px}.wall{margin-top:20px}.wall .notif:nth-of-type(3){display:none}}
-</style>
+@media(max-width:820px){.auth{grid-template-columns:minmax(0,1fr);min-height:0;padding-top:28px}.wall{margin-top:20px}.wall </style>
 <section id="auth" class="auth" hidden>
  <div>
   <h1 class="wordmark"><img src="PeerShares.jpg" alt="" onerror="this.remove()">PeerShares</h1>
-  <p class="lede">The stock market where the stocks are your grades. Beat your own average and your price climbs. Invest in your friends, and when they improve, you get paid.</p>
-  <div class="wall" aria-label="Sample notifications showing how PeerShares works">
+  <p class="lede">The stock market where the stocks are your grades. Beat your own average and your price climbs. Invest in your friends, and when they improve, you get paid. Greed has never been this educational.</p>
+  <div class="wall" aria-label="Sample of PeerShares: the big board and two order slips">
    <span class="cap">Sample</span>
-   <div class="clock">P$152.28</div>
-   <div class="sub">JUNE is up 14.89% this week</div>
-   <div class="notif"><img src="PeerShares.jpg" alt="" onerror="this.style.visibility='hidden'"><div><b>JUNE filed WW1 Unit Test</b><span>Beat her usual Social Studies mark. Stock up 4.32%.</span></div><span class="t">now</span></div>
-   <div class="notif"><img src="PeerShares.jpg" alt="" onerror="this.style.visibility='hidden'"><div><b>Dividend paid: +P$13.50</b><span>You hold 30 JUNE shares.</span></div><span class="t">now</span></div>
-   <div class="notif"><img src="PeerShares.jpg" alt="" onerror="this.style.visibility='hidden'"><div><b>Maya finished a 25-minute study session</b><span>+P$100 study bonus</span></div><span class="t">12m ago</span></div>
+   <div class="clock">JUNE <span class="up">P$152.28</span></div>
+   <div class="sub">Up 14.89% this week. Comeback season.</div>
+  </div>
+  <div class="slips">
+    <div class="toast demo"><div><b>Earnings filed</b><span class="msg">JUNE beat her usual on the WW1 Unit Test. Stock up 4.32%.</span><span class="scr">beat expectations!</span></div><span class="t">3:42 PM</span></div>
+    <div class="toast demo"><div><b>Dividend paid</b><span class="msg">+P$13.50 on your 30 JUNE shares.</span><span class="scr">ka-ching</span></div><span class="t">3:43 PM</span></div>
   </div>
  </div>
  <div class="authcard">
@@ -139,7 +140,7 @@ input:focus,select:focus{outline:2.5px solid var(--accent);outline-offset:0}
 <style>
 .top{background:var(--band);color:#fff}
 .bar{display:flex;align-items:center;gap:12px;padding:12px max(4vw,16px) 10px;max-width:1180px;margin:0 auto}
-.brand{display:flex;align-items:center;gap:9px;font-size:21px;font-weight:800;letter-spacing:-.02em;color:#fff;text-decoration:none}
+.brand{display:flex;align-items:center;gap:9px;font-family:var(--cond);font-size:25px;font-weight:800;letter-spacing:.01em;color:#fff;text-decoration:none}
 .brand img{width:30px;height:30px;border-radius:8px;background:#fff}
 .brand .mono{display:none;place-items:center;width:30px;height:30px;border-radius:8px;background:#fff;color:hsl(var(--lh) 74% calc((var(--bl) - 8) * 1%));font-size:13px;font-weight:800;letter-spacing:-.02em}
 .lsel{margin-right:auto;width:auto;min-height:38px;max-width:240px;font-size:15px;font-weight:700;padding:4px 30px 4px 14px;border-radius:999px;background:transparent;box-shadow:inset 0 0 0 1.5px #ffffffb3;color:#fff}
@@ -151,6 +152,12 @@ input:focus,select:focus{outline:2.5px solid var(--accent);outline-offset:0}
 .nav a:hover{background:#ffffff1a;color:#fff}
 .nav a[aria-current=page]{background:#fff;color:#14161b}
 .nav .ic{width:18px;height:18px;margin:0}
+.tape{overflow:hidden;background:#0b0b0c;color:#e9ece4;font-family:var(--cond);font-size:17px;font-weight:700;letter-spacing:.02em;white-space:nowrap;border-top:1px solid #ffffff1f}
+.tape div{display:inline-flex;gap:30px;padding:7px 0 7px 30px;animation:tape 45s linear infinite}
+.tape span b{color:#fff;margin-right:7px}.tape .news{color:#f7da45}.tape .news b{margin-left:6px}.tape .up{color:#45e08f}.tape .down{color:#ff7d70}.tape .flat{color:#9aa0a6}
+@keyframes tape{to{transform:translateX(-50%)}}
+.tape:hover div{animation-play-state:paused}
+.lobby .tape{display:none}
 .wrap{max-width:1180px;margin:0 auto;padding:0 max(4vw,16px) 72px}
 .lobby .nav,.lobby .lsel,.lobby #hProfile,.lobby #live{display:none}
 .lobby .brand{margin-right:auto}
@@ -177,6 +184,7 @@ input:focus,select:focus{outline:2.5px solid var(--accent);outline-offset:0}
    <button class="btn small ghost" data-logout>Log out</button>
   </div>
   <nav class="nav" aria-label="Sections"></nav>
+  <div class="tape" aria-label="Ticker tape: live prices and 7-day change"><div id="tape"></div></div>
  </header>
  <main class="wrap" id="main">
   <div id="live" class="live"></div>
@@ -193,12 +201,12 @@ input:focus,select:focus{outline:2.5px solid var(--accent);outline-offset:0}
 .lv-row .tk{font-size:15px;padding:5px 10px;border-radius:999px;flex:none}
 .tk .ic{flex:none}
 .lv-p,.lv-c{flex:none}
-.lv-p{font-size:20px;font-weight:800;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.lv-p{font-family:var(--cond);font-size:24px;font-weight:800;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
 .lv-c{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 .lv-s{margin-left:auto;width:140px;height:30px;flex:0 1 140px;min-width:36px}
 .lv-x{display:grid;grid-template-rows:0fr;transition:grid-template-rows .45s var(--ease),opacity .3s;opacity:0}
 .lv-x>div{overflow:hidden}
-.lv .fig{min-height:130px;margin:0;background:var(--card2);border-radius:14px;box-shadow:none}
+.lv .fig{min-height:130px;margin:0 -4px;background:transparent;border-radius:0;box-shadow:none}
 .lv[data-open=true]{border-radius:var(--r);padding:16px}
 .lv[data-open=true] .lv-x{grid-template-rows:1fr;opacity:1}
 .lv-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding-top:14px}
@@ -223,7 +231,7 @@ input:focus,select:focus{outline:2.5px solid var(--accent);outline-offset:0}
 .w{background:var(--card);border-radius:var(--r);padding:16px 18px;box-shadow:var(--lift)}
 .w.wide{grid-column:span 2}.w.span3{grid-column:span 3}.w.full{grid-column:1/-1}
 .w h3{font-size:13px;font-weight:700;color:var(--mute);letter-spacing:0;margin-bottom:4px}
-.w .v{font-size:clamp(24px,3vw,32px);font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.1}
+.w .v{font-family:var(--cond);font-size:clamp(28px,3.4vw,38px);font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.1}
 .w .s{font-size:14px;font-weight:600;margin-top:4px}
 @media(max-width:860px){.widgets{grid-template-columns:repeat(2,minmax(0,1fr))}.w.wide,.w.span3{grid-column:1/-1}}
 .panel{background:var(--card);border-radius:var(--r);padding:20px clamp(16px,2.4vw,24px) 22px;box-shadow:var(--lift)}
@@ -233,9 +241,9 @@ input:focus,select:focus{outline:2.5px solid var(--accent);outline-offset:0}
 .tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;line-height:1.35;padding:6px 10px;border-radius:10px;white-space:nowrap;transform:translate(-50%,-115%)}
 .stat{display:flex;gap:10px clamp(16px,2.6vw,32px);flex-wrap:wrap;margin:14px 0}
 .stat div{font-size:13px;font-weight:600;color:var(--mute)}
-.stat b{display:block;font-size:clamp(20px,2.6vw,26px);font-weight:800;color:var(--ink);letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stat b{font-family:var(--cond);display:block;font-size:clamp(20px,2.6vw,26px);font-weight:800;color:var(--ink);letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap}
 .stat b.up{color:var(--up)}.stat b.down{color:var(--down)}.stat b.flat{color:var(--mute)}
-.big{font-size:clamp(40px,6.5vw,64px);font-weight:800;letter-spacing:-.035em;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.big{font-family:var(--cond);font-size:clamp(40px,6.5vw,64px);font-weight:800;letter-spacing:-.035em;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
 section.block{margin-top:32px}
 section.block>h2{margin-bottom:12px}
 .scroll{overflow-x:auto;background:var(--card);border-radius:var(--r);padding:4px 8px;box-shadow:var(--lift)}
@@ -292,7 +300,7 @@ tr.click:hover td{background:var(--card2)}
 
 <!-- ===== STUDY ===== -->
 <style>
-.timer{font-size:clamp(76px,15vw,150px);font-weight:800;letter-spacing:-.05em;line-height:.9;font-variant-numeric:tabular-nums}
+.timer{font-family:var(--cond);font-size:clamp(76px,15vw,150px);font-weight:800;letter-spacing:-.05em;line-height:.9;font-variant-numeric:tabular-nums}
 .trail{display:block;width:100%;height:14px;margin:18px 0 8px;border-radius:9px;background:var(--card2);overflow:hidden}
 .trail i{display:block;height:100%;width:0;background:var(--upf);border-radius:9px;transition:width .3s linear}
 .paused{display:inline-flex;align-items:center;gap:6px;margin-top:10px;font-weight:700;color:var(--ink)}
@@ -310,12 +318,20 @@ dialog h2{margin-bottom:8px}
  dialog[open]{animation:sheet .45s var(--ease)}.dlg-actions .btn{flex:1}}
 @keyframes sheet{from{transform:translateY(100%)}}
 .toasts{position:fixed;inset:12px auto auto 50%;margin:0;border:0;padding:0;background:none;overflow:visible;z-index:60;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;width:min(420px,calc(100vw - 24px));pointer-events:none}
-.toast{display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:20px;background:var(--card);color:var(--ink);font-size:14px;line-height:1.35;
- box-shadow:0 0 0 1px var(--line),0 16px 40px -14px #0008;animation:drop .5s var(--ease);pointer-events:auto}
-.toast b{display:block;font-size:15px}.toast .msg{display:block}.toast .t{margin-left:auto;align-self:flex-start;font-size:12px;color:var(--mute)}
-.ai{display:grid;place-items:center;background:var(--band)!important;color:#fff;font-weight:800;font-size:12px;letter-spacing:-.02em}
-.toast img,.toast .ai{width:30px;height:30px;border-radius:8px;flex:none;background:#fff}
-.toast.bad .ai{background:var(--downf)!important}
+.toast{position:relative;display:flex;gap:12px;align-items:flex-start;padding:14px 16px 14px;border-radius:6px;background:var(--slip);color:var(--slipink);font-size:14px;line-height:1.35;
+ box-shadow:0 18px 40px -16px #000a;border-top:2px dashed #1d1a0c40;animation:drop .5s var(--ease);pointer-events:auto}
+.toast b{display:block;font-family:var(--cond);font-size:19px;font-weight:800;letter-spacing:.02em}.toast .msg{display:block;font-weight:600}
+.toast .scr{display:block;font-family:var(--marker);font-size:17px;color:#b3241b;margin-top:4px;transform:rotate(-2deg)}
+.toast .t{margin-left:auto;flex:none;font-family:var(--cond);font-weight:800;font-size:15px;color:#b3241b;border:2px solid #b3241b;border-radius:4px;padding:0 6px;transform:rotate(-7deg);opacity:.85}
+.toast.bad{background:#fbe1de}
+.oslip{display:flex;gap:12px;align-items:flex-start;margin-top:6px;padding:8px 12px 9px;border-radius:6px;background:var(--slip);color:var(--slipink);border-top:2px dashed #1d1a0c40;box-shadow:0 6px 14px -10px #0008;max-width:420px}
+.oslip b{display:block;font-family:var(--cond);font-size:18px;font-weight:800;letter-spacing:.03em}.oslip .msg{display:block;font-size:14px;font-weight:600}
+.oslip .scr{display:block;font-family:var(--marker);font-size:15px;color:#b3241b;transform:rotate(-2deg);margin-top:1px}
+.oslip .t{margin-left:auto;flex:none;font-family:var(--cond);font-weight:800;font-size:14px;color:#b3241b;border:2px solid #b3241b;border-radius:4px;padding:0 5px;transform:rotate(-7deg);opacity:.85;white-space:nowrap}
+.list li.trade{flex-wrap:nowrap;align-items:flex-start}
+@media(min-width:721px){.toasts{inset:14px 16px auto auto;transform:none;width:min(380px,calc(100vw - 32px))}}
+.btn .ic{width:18px;height:18px;flex:none}
+.oslip b{white-space:nowrap}.oslip>div{min-width:0}.list li.trade>.tk{flex:none;width:86px;justify-content:center}.list li.trade .grow{min-width:0}.toast.bad .t{color:#8f1d16;border-color:#8f1d16}
 @keyframes drop{from{transform:translateY(-120%);opacity:0}}
 .boot{padding:80px 20px;color:var(--mute);font-size:19px;text-align:center}
 </style>
@@ -377,8 +393,13 @@ const S = { session:null, uid:null, mine:[], leagues:{}, myStand:{}, active:null
 
 /* ---------- small UI helpers ---------- */
 async function busy(btn, label, fn){ const t=btn.textContent; btn.disabled=true; btn.textContent=label; try{ return await fn(); } finally{ if(btn.isConnected){ btn.textContent=t; btn.disabled=false; } } }
-function toast(msg, bad){ const t=document.createElement('div'); t.className='toast'+(bad?' bad':'');
-  t.innerHTML=`<span class="ai" aria-hidden="true">${bad?'!':'P$'}</span><div><b>${bad?'That didn\'t work':'PeerShares'}</b><span class="msg"></span></div><span class="t">now</span>`; t.querySelector('.msg').textContent=msg; const box=$('#toasts'); box.append(t); try{ if(box.matches(':popover-open')) box.hidePopover(); box.showPopover(); }catch(e){}
+const SCRAWL = ['done deal!','nice.','filled!','ka-ching','noted.'];
+const TRADE_SCRAWL = { buy:['bullish.','long and strong.','buy the dip!','to the moon?','believer.'], sell:['cashed out.','taking profits.','paper hands?','see ya.','locked in.'] };
+const stampTime = d => { const t=new Date(d); return Date.now()-t<864e5 ? t.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}) : t.toLocaleDateString('en-CA',{month:'short',day:'numeric'}); };
+const slipHTML = t => { const st=S.byId[t.stock_id], list=TRADE_SCRAWL[t.side]; return `<div class="oslip"><div><b>${t.side==='buy'?'BUY':'SELL'} ${t.shares} ${esc(st?.ticker||'')} @ ${Number(t.price).toFixed(2)}</b><span class="scr">${list[Number(t.id)%list.length]}</span></div><span class="t">${esc(stampTime(t.created_at))}</span></div>`; };
+function toast(msg, bad, o={}){ const t=document.createElement('div'); t.className='toast'+(bad?' bad':'');
+  const now=new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+  t.innerHTML=`<div><b>${esc(o.title||(bad?'Order rejected':'Confirmed'))}</b><span class="msg"></span>${bad?'':`<span class="scr">${esc(o.scrawl||SCRAWL[Math.floor(Math.random()*SCRAWL.length)])}</span>`}</div><span class="t">${esc(now)}</span>`; t.querySelector('.msg').textContent=msg; const box=$('#toasts'); box.append(t); try{ if(box.matches(':popover-open')) box.hidePopover(); box.showPopover(); }catch(e){}
   setTimeout(()=>{ t.remove(); if(!box.childElementCount){ try{ box.hidePopover(); }catch(e){} } }, 4800); }
 function show(id){ for(const s of ['auth','app']) $('#'+s).hidden = s!==id; $('#boot').hidden = true; }
 const tk = p => p ? `<span class="tk" style="--h:${Number(p.hue)||0}">${icon(p.icon)}${esc(p.ticker)}</span>` : '';
@@ -506,9 +527,9 @@ function subscribe(){
   S.chan = sb.channel('league-'+S.active)
     .on('postgres_changes',{event:'INSERT',schema:'public',table:'price_events',filter:f}, ({new:e})=>{
       const p=S.byId[e.player_id];
-      if(p && p.user_id!==S.uid && e.event==='filing') toast(`${p.ticker} ${pctT(Number(e.move_pct))} on a ${e.subject} ${String(e.kind||'').toLowerCase()}`);
-      if(p && p.user_id!==S.uid && e.event==='study') toast(`${p.ticker} just studied for ${e.minutes} minutes`);
-      if(!p && e.event==='ipo') toast('A new stock just listed in your league');
+      if(p && p.user_id!==S.uid && e.event==='filing') toast(`${p.ticker} ${pctT(Number(e.move_pct))} on ${e.assignment||('a '+e.subject+' '+String(e.kind||'').toLowerCase())}`, false, {title:'On the tape', scrawl: Number(e.move_pct)>3?'buy buy buy!':Number(e.move_pct)>0?'steady gains.':'ouch. buy the dip?'});
+      if(p && p.user_id!==S.uid && e.event==='study') toast(`${p.ticker} just studied for ${e.minutes} minutes`, false, {title:'On the tape', scrawl:'grinding.'});
+      if(!p && e.event==='ipo') toast('A new stock just listed in your league', false, {title:'Fresh IPO', scrawl:'get in early!'});
       queueReload(); })
     .on('postgres_changes',{event:'INSERT',schema:'public',table:'trades',filter:f}, ()=>queueReload())
     .on('postgres_changes',{event:'*',schema:'public',table:'assignments',filter:f}, ()=>queueReload())
@@ -523,6 +544,9 @@ function renderChrome(){
   $('#lsel').innerHTML = S.mine.map(p=>`<option value="${esc(p.league_id)}" ${p.league_id===S.active?'selected':''}>${esc(S.leagues[p.league_id]?.name||'League')}</option>`).join('') + `<option value="__hub">Join or start a league…</option>`;
   if(!$('.nav').childElementCount) $('.nav').innerHTML = NAV.map(([h,l,ic,more])=>`<a href="#${h}" ${more?'data-more':''}><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ic}</svg>${l}</a>`).join('');
   if(S.me){ $('#hTk').innerHTML = icon(S.me.icon)+esc(S.me.ticker); $('#hTk').style.setProperty('--h', S.me.hue); }
+  if(S.me){ const news=S.events.filter(e=>e.event==='filing').slice(-3).reverse().map(e=>{ const p=S.byId[e.player_id]; return p?`<span class="news">On the tape: <b>${esc(p.ticker)}</b>${esc(e.assignment||e.subject)} <span class="${cls(e.move_pct)}">${pct(e.move_pct)}</span></span>`:''; }).join('');
+    const items=news+[...S.players].sort((a,b)=>a.ticker.localeCompare(b.ticker)).map(p=>{ const m=change7(p); return `<span><b>${esc(p.ticker)}</b>${money(p.price)} <span class="${cls(m)}">${pct(m)}</span></span>`; }).join('');
+    $('#tape').innerHTML = items.repeat(Math.max(2, Math.ceil(12/Math.max(1,S.players.length)))*2); }
   renderLive(true);
 }
 function bigSpark(pid, w=140, h=30){ const s=seriesOf(pid).map(e=>e.new_price); if(s.length<2) s.unshift(100); const lo=Math.min(...s), hi=Math.max(...s), n=s.length;
@@ -646,11 +670,11 @@ function viewMarket(){
   const wk = idx.filter(i=>i.t<=Date.now()-7*864e5); const idxBase = wk.length ? wk[wk.length-1].v : 100; const idxChg=(idxNow/idxBase-1)*100;
   const movers=[...ps].sort((a,b)=>b.c-a.c);
   const top=movers[0];
-  const title = ps.length<2 ? 'Your league is open. Invite your friends.' : !top || Math.abs(top.c)<0.01 ? 'A quiet floor. The first good grade moves the market.'
-    : top.c>0 ? `${esc(top.p.display_name)} leads the floor this week, ${pct(top.c)}` : `Every stock is down this week. Time to buy low?`;
+  const title = ps.length<2 ? 'The floor is open. Bring in some traders.' : !top || Math.abs(top.c)<0.01 ? 'Quiet in the pit. The first good grade moves the market.'
+    : top.c>0 ? `${esc(top.p.display_name)} leads the pit this week, ${pct(top.c)}` : `Red across the board. Time to buy low?`;
   const rows = [...ps].sort((a,b)=>b.p.price-a.p.price).map(({p,c})=>{ const h=holding(S.me.id,p.id);
     return `<tr class="click ${p.id===S.me.id?'me':''}" data-go="#stock-${esc(p.ticker)}" tabindex="0">
-      <td><div class="who">${tk(p)}<span class="nm">${esc(p.display_name)}</span>${p.id===S.me.id?'<span class="tag hide-s">You</span>':''}</div></td>
+      <td><div class="who">${tk(p)}<span class="nm">${esc(p.display_name)}</span>${p.id===S.me.id?'<span class="note hide-s">you!</span>':''}</div></td>
       <td class="hide-s">${spark(p.id, cls(c)==='flat'?'mute':cls(c))}</td>
       <td class="n price">${money(p.price)}</td><td class="n ${cls(c)}">${pct(c)}</td>
       <td class="n hide-s">${h?h.shares:'–'}</td></tr>`; }).join('');
@@ -658,7 +682,7 @@ function viewMarket(){
   const gainers=movers.filter(x=>x.c>0.004).slice(0,3), losers=movers.filter(x=>x.c<-0.004).reverse().slice(0,1); const gl=[...gainers.slice(0,3-losers.length),...losers];
   const st=S.myStand[S.active]||{}, mine=S.standings[S.me.id]||{nw:st.nw,cash:S.me.cash,stock:0}, nw=mine.nw, ret=(nw/startNW(S.league)-1)*100;
   const ranked=[...S.players].map(p=>({p,nw:S.standings[p.id]?.nw??p.cash})).sort((a,b)=>b.nw-a.nw), ri=ranked.findIndex(r=>r.p.id===S.me.id);
-  const chase = ri>0 ? `<div class="s">Next up: ${tk(ranked[ri-1].p)} <span class="muted">${money(ranked[ri-1].nw-nw)} ahead</span></div>` : ranked.length>1 ? `<div class="s">Leading ${tk(ranked[1].p)} <span class="muted">by ${money(nw-ranked[1].nw)}</span></div>` : '';
+  const chase = ri>0 ? `<div class="s">Next up: ${tk(ranked[ri-1].p)} <span class="muted">${money(ranked[ri-1].nw-nw)} ahead</span> <span class="note sm">${ri===1?'take the crown!':'chase \'em!'}</span></div>` : ranked.length>1 ? `<div class="s">Leading ${tk(ranked[1].p)} <span class="muted">by ${money(nw-ranked[1].nw)}</span> <span class="note sm">top dog.</span></div>` : '';
   return `<div class="head"><h1>${title}</h1></div>
   <div class="widgets">
     <div class="w"><h3>Your net worth</h3><div class="v">${money(nw)}</div><div class="s ${cls(ret)}">${pct(ret)} since you listed</div>
@@ -666,7 +690,7 @@ function viewMarket(){
     <div class="w"><h3>Your rank</h3><div class="v">${st.rank?ord(st.rank):'–'} <span class="muted" style="font-size:16px;font-weight:600;letter-spacing:0">of ${st.of||ps.length}</span></div>${chase}
       <a class="btn small" href="#league" style="margin-top:12px">Standings</a></div>
     ${ps.length<2 ? `<div class="w wide"><h3>Bring in your friends</h3><div class="v" style="letter-spacing:.06em">${esc(S.league?.code)}</div><div class="s muted">Friends open All leagues and enter this code.</div><button class="btn primary small" data-copy style="margin-top:10px">Copy invite code</button></div>`
-      : `<div class="w wide"><h3>Movers this week</h3>${gl.length?`<ul class="list mv">${gl.map(({p,c})=>`<li><a href="#stock-${esc(p.ticker)}" style="text-decoration:none;color:inherit" class="who">${tk(p)}<span class="nm">${esc(p.display_name)}</span></a><span class="pill ${cls(c)}" style="margin-left:auto">${pct(c)}</span></li>`).join('')}</ul>`:'<p class="hint">No movement yet. The first good grade moves the market.</p>'}</div>`}
+      : `<div class="w wide"><h3>Movers this week</h3>${gl.length?`<ul class="list mv">${gl.map(({p,c},i)=>`<li><a href="#stock-${esc(p.ticker)}" style="text-decoration:none;color:inherit" class="who">${tk(p)}<span class="nm">${esc(p.display_name)}</span></a>${i===0&&c>5?'<span class="note sm">on fire!</span>':''}${c<-0.004?'<span class="note sm">buy low?</span>':''}<span class="pill ${cls(c)}" style="margin-left:auto">${pct(c)}</span></li>`).join('')}</ul>`:'<p class="hint">No movement yet. The first good grade moves the market.</p>'}</div>`}
     <div class="w full"><h3>League index</h3><div style="display:flex;gap:14px;align-items:baseline;flex-wrap:wrap"><div class="v">${money(idxNow)}</div><div class="s ${cls(idxChg)}">${pct(idxChg)} this week</div></div>
       ${idx.length>1 ? chartFig(idx, 150, 'League index over time') : `<p class="hint">The average price of every stock. It starts moving once someone files a grade.</p>`}</div>
   </div>
@@ -686,7 +710,7 @@ function viewStock(ticker){
   const h=holding(S.me.id,p.id), own=h?h.shares:0;
   const reports=[...ev].reverse().slice(0,25);
   return `<div class="head"><p style="margin:0"><a href="#market">Market</a> / ${esc(p.ticker)}</p>
-    <h1 style="margin-top:8px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">${tk(p)} ${esc(p.display_name)} ${mine?'<span class="tag" style="font-size:14px">You · invest in yourself</span>':''}</h1>
+    <h1 style="margin-top:8px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">${tk(p)} ${esc(p.display_name)} ${mine?'<span class="note lg">that\'s you. invest in yourself!</span>':''}</h1>
     ${p.motto?`<p class="motto">“${esc(p.motto)}”</p>`:''}</div>
   <div class="grid2">
     <div><div class="stat"><div>Price<b>${money(p.price)}</b></div><div>7 days<b class="${cls(c)}">${pct(c)}</b></div><div>Since listing<b class="${cls(all)}">${pct(all)}</b></div><div>Shares held<b>${totalSh}</b></div></div>
@@ -724,7 +748,7 @@ function bindStock(ticker){
   go.onclick = async ()=>{ const n=Math.floor(Number(q.value));
     const { data, error } = await busy(go, S.ui.side==='buy'?'Buying…':'Selling…', ()=>sb.rpc('trade',{ p_stock:p.id, p_side:S.ui.side, p_shares:n }));
     if(error){ toast(msgOf(error), true); upd(); return; }
-    toast(`${S.ui.side==='buy'?'Bought':'Sold'} ${n} ${p.ticker} at ${money(data.price)}`); S.ui.qty=1;
+    toast(`${S.ui.side==='buy'?'Bought':'Sold'} ${n} ${p.ticker} at ${money(data.price)}`, false, {title:'Order filled', scrawl: S.ui.side==='buy'?'to the moon?':'cashed out!'}); S.ui.qty=1;
     await loadAll(); render(); };
   upd();
 }
@@ -737,7 +761,7 @@ function viewPortfolio(){
   const sum = r => S.payouts.filter(x=>x.reason===r).reduce((a,x)=>a+x.amount,0);
   const cashPct = st.nw ? st.cash/st.nw*100 : 100;
   const myTrades=S.trades.filter(t=>t.player_id===me.id).slice(0,15);
-  return `<div class="head"><h1>Your ${esc(S.league?.name||'')} portfolio is ${ret>=0?'up':'down'} ${Math.abs(ret).toFixed(2)}% since you listed</h1></div>
+  return `<div class="head"><h1>Your book is ${ret>=0?'up':'down'} ${Math.abs(ret).toFixed(2)}% since you listed${ret>=10?'. Greed is good.':ret<0?'. Hold the line.':''}</h1></div>
   <div class="widgets">
    <div class="w wide"><h3>Net worth</h3><div class="big">${money(st.nw)}</div>
     <div style="display:flex;height:10px;border-radius:9px;overflow:hidden;margin:14px 0 8px;background:var(--card2)" aria-hidden="true"><div style="width:${cashPct}%;background:color-mix(in srgb,var(--ink) 22%,var(--card2))"></div><div style="flex:1;background:var(--ink)"></div></div>
@@ -750,7 +774,7 @@ function viewPortfolio(){
     </tbody></table></div>`:'<div class="empty">You don\'t own any stocks. Head to the <a href="#market">market</a> and back a friend.</div>'}</section>
   <div class="grid2">
    <section class="block"><h2>Payouts</h2>${S.payouts.length?`<ul class="list">${S.payouts.slice(0,20).map(x=>`<li><span class="grow">${(PAYOUT[x.reason]||(()=>x.reason))(x)}</span><span class="pill up">+${money(x.amount)}</span><span class="when">${ago(x.created_at)}</span></li>`).join('')}</ul>`:'<p class="muted">When a stock you own rises, it pays you a dividend. Filing grades and finishing study sessions pay bonuses too.</p>'}</section>
-   <section class="block"><h2>Your trades</h2>${myTrades.length?`<ul class="list">${myTrades.map(t=>`<li>${t.side==='buy'?'Bought':'Sold'} ${t.shares} ${tk(S.byId[t.stock_id])} <span class="num muted">at ${money(t.price)}</span><span class="when">${ago(t.created_at)}</span></li>`).join('')}</ul>`:'<p class="muted">No trades yet.</p>'}</section>
+   <section class="block"><h2>Your trades</h2>${myTrades.length?`<ul class="list">${myTrades.map(t=>`<li class="trade"><div class="grow">${slipHTML(t)}</div></li>`).join('')}</ul>`:'<p class="muted">No trades yet. The floor is waiting.</p>'}</section>
   </div>`;
 }
 
@@ -785,7 +809,7 @@ function boardRows(){
 function viewFile(){
   const f=S.ui.board, today=S.grades.filter(g=>Date.now()-new Date(g.created_at)<864e5).length, n=S.mine.length;
   const subjects=[...new Set(S.assignments.map(a=>a.subject))].sort();
-  return `<div class="head"><h1>File a grade</h1><p>Find the assignment your mark is for, or create it if nobody has yet. Classmates file under the same one, and each assignment stays open for 5 days.${n>1?` Filing once moves your stock in all ${n} of your leagues.`:''}</p></div>
+  return `<div class="head"><h1>File an earnings report</h1><p>Find the assignment your mark is for, or create it if nobody has yet. Classmates file under the same one, and each assignment stays open for 5 days.${n>1?` Filing once moves your stock in all ${n} of your leagues.`:''}</p></div>
   <div class="grid2">
    <section>
     <div class="board-tools">
@@ -842,7 +866,7 @@ function renderPanel(){
   const mine=filedEntry(a), open=isOpen(a), L=S.leagues[a.league_id], boss=L?.created_by===S.uid;
   const head=`<h2>${esc(a.name)}</h2><p class="muted" style="margin:6px 0 0">${esc(a.subject)} ${esc(KIND[a.kind].toLowerCase())} · ${lg(L)} · ${a.filings} filed · ${closesText(a)}</p>`;
   const del = boss && a.filings===0 ? `<button class="btn ghost small" id="aDel" style="margin-top:14px">Delete assignment</button><p class="hint">You run ${esc(L.name)}, so you can delete assignments nobody has filed on yet.</p>` : '';
-  if(mine){ box.innerHTML=head+`<p class="note" style="margin-top:16px;font-size:20px">Filed!</p><p>You scored <b>${Number(mine.score).toFixed(1)}%</b> on this. Only you can see that. ${mine.baseline==null?'It set your baseline.':`Your stock moved <b class="${cls(mine.move_pct)}">${pctT(mine.move_pct)}</b>.`}</p>`+del; return; }
+  if(mine){ const mp=Number(mine.move_pct); box.innerHTML=head+`<div class="oslip" style="margin-top:16px"><div><b>Earnings filed</b><span class="msg">You scored ${Number(mine.score).toFixed(1)}%. ${mine.baseline==null?'That set your baseline.':`Your stock moved ${pctT(mp)}.`}</span><span class="scr">${mine.baseline==null?'on the books.':mp>3?'beat expectations!':mp>0?'solid quarter.':'shake it off.'}</span></div><span class="t">${esc(stampTime(mine.created_at))}</span></div><p class="hint">Only you can see your score.</p>`+del; return; }
   if(!open){ box.innerHTML=head+`<p style="margin-top:16px">This assignment is closed. If you still need to file this mark, create a new assignment for it.</p>`+del; return; }
   box.innerHTML=head+`<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:end">
      <div><label for="fGot">Your score</label><input type="number" id="fGot" min="0" step="0.5" inputmode="decimal" value="${esc(ui.got)}" placeholder="${Math.round(Number(a.out_of)*.8)}"></div>
@@ -902,7 +926,8 @@ function bindPanel(){
       onOk: async()=>{ const { data, error } = await sb.rpc('file_assignment',{ p_assignment:a.id, p_got:Number(ui.got), p_out_of:Number(ui.out ?? a.out_of) });
         if(error) throw error;
         const here=(data.leagues||[]).find(x=>x.league_id===S.active)||{};
-        toast(data.event==='baseline' ? `${data.subject} baseline set. +P$20 honesty bonus.` : `${S.me.ticker} ${pctT(Number(here.move_pct ?? data.move_pct))}. +P$20 honesty bonus${Number(here.dividends_paid)>0?`, ${money(here.dividends_paid)} paid in dividends`:''}.`);
+        const mvp=Number(here.move_pct ?? data.move_pct);
+        toast(data.event==='baseline' ? `${data.subject} baseline set. +P$20 honesty bonus.` : `${S.me.ticker} ${pctT(mvp)}. +P$20 honesty bonus${Number(here.dividends_paid)>0?`, ${money(here.dividends_paid)} paid in dividends`:''}.`, false, {title:'Earnings filed', scrawl: data.event==='baseline'?'on the books.':mvp>3?'beat expectations!':mvp>0?'solid quarter.':'shake it off.'});
         ui.got=''; ui.out=null; await loadAll(); render(); } });
   };
 }
@@ -949,7 +974,7 @@ const study = {
     this.finishing=false;
     if(error){ if(/isn't finished/.test(error.message)){ this.s.elapsed -= 15000; return; } toast(msgOf(error), true); this.stopLocal(); await loadAll(); render(); return; }
     this.stopLocal();
-    toast(data.reward>0 ? `Session done! +${money(data.reward)} in ${data.leagues===1?'your league':`each of your ${data.leagues} leagues`}.` : `Session done! You've hit today's ${STUDY_CAP}-minute bonus limit, but the studying still counts.`);
+    toast(data.reward>0 ? `Session done! +${money(data.reward)} in ${data.leagues===1?'your league':`each of your ${data.leagues} leagues`}.` : `Session done! You've hit today's ${STUDY_CAP}-minute bonus limit, but the studying still counts.`, false, {title:'Closing bell', scrawl:'hit the books!'});
     await loadAll(); render(); },
   fmt(ms){ const s=Math.ceil(ms/1000); return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`; },
   paint(){ this.renderBadge(); const t=$('#stTime'); if(!t || !this.s) return;
@@ -966,7 +991,7 @@ window.addEventListener('pagehide', ()=>study.save());
 function viewStudy(){
   const today=study.todayMin(), left=Math.max(0, STUDY_CAP-today), n=S.mine.length, on=!!study.s;
   const recent=S.sessions.filter(x=>x.status!=='active').slice(0,10);
-  return `<div class="head"><h1>${on?'Head down. The clock only runs while you\'re here.':'Study session'}</h1>
+  return `<div class="head"><h1>${on?'Head down. The clock only runs while you\'re here.':'Hit the books'}</h1>
     <p>${on?'Switching tabs or leaving this window pauses the timer.':`Pick a length and start the timer. It pauses whenever you switch tabs or leave this window. Finish it to earn P$${STUDY_RATE} a minute${n>1?` in each of your ${n} leagues`:''}, up to ${STUDY_CAP} minutes of bonuses a day.`}</p></div>
   <div class="grid2">
    <div class="panel">
@@ -1016,8 +1041,8 @@ function viewLeague(){
         title = e.event==='ipo'?`${esc(p.display_name)} listed`:e.event==='baseline'?`${esc(p.display_name)} set a ${esc(e.subject)} baseline`:e.event==='study'?`${esc(p.display_name)} finished a study session`:`${esc(p.display_name)} filed ${esc(e.assignment||e.subject+' '+String(KIND[e.kind]||'').toLowerCase())}`;
         body = e.event==='ipo'?'Opened at P$100.00':e.event==='baseline'?(e.assignment?esc(e.assignment):'First mark in this subject'):e.event==='study'?`${Number(e.minutes)} minutes of focus`:`<span class="${cls(e.move_pct)}">${pct(e.move_pct)}</span> · now ${money(e.new_price)}`; }
       else { const t=x.tr, a=S.byId[t.player_id], st=S.byId[t.stock_id]; if(!a||!st) return ''; p=a;
-        title=`${esc(a.display_name)} ${t.side==='buy'?'bought':'sold'} ${t.shares} ${esc(st.ticker)}`; body=`at ${money(t.price)} · ${money(t.total)} total`; }
-      return `<li>${tk(p)}<div class="grow"><b>${title}</b><span class="muted">${body}</span></div><span class="when">${ago(x.e?x.e.created_at:x.tr.created_at)}</span></li>`; }).join('')}</ul>
+        title=`${esc(a.display_name)} ${t.side==='buy'?'bought':'sold'} ${esc(st.display_name)}`; body=slipHTML(t); }
+      return x.tr ? `<li class="trade">${tk(p)}<div class="grow"><b>${title}</b>${body}</div></li>` : `<li>${tk(p)}<div class="grow"><b>${title}</b><span class="muted">${body}</span></div><span class="when">${ago(x.e.created_at)}</span></li>`; }).join('')}</ul>
     ${feedAll.length>feed.length?`<button class="btn small" id="lMore" style="margin-top:12px">Show earlier activity</button>`:''}`:'<p class="muted">Nothing has happened yet.</p>'}</section>
   <section class="block"><h2>Leave ${esc(L.name)}</h2><p class="hint" style="margin-top:-4px">Your stock is delisted and everyone holding it is paid the current price for their shares. Your cash and holdings here are gone. Your grades and other leagues aren't affected.</p>
    <button class="btn ghost" id="lLeave">Leave league</button></section>`;
@@ -1101,7 +1126,7 @@ async function bindHub(){
 
 /* ---------- RULES ---------- */
 function viewRules(){
-  return `<div class="head"><h1>How PeerShares works</h1><p>Your grades are your stock. The game rewards getting better, not being the smartest person in class.</p></div>
+  return `<div class="head"><h1>The prospectus</h1><p>Your grades are your stock. The game rewards getting better, not being the smartest person in class.</p></div>
   <div class="grid2"><div style="max-width:66ch">
    <h2 style="margin-top:10px">Your price</h2>
    <p>Everyone lists at P$100.00. When you file a mark, it's compared to your usual score in that subject, a running average of your recent marks. Beat your usual and your price rises. Fall short and it drops. A student going from 55% to 68% climbs fast. A student who always gets 95% holds steady and drifts up slowly as a reliable blue chip.</p>
