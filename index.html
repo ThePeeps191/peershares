@@ -285,6 +285,9 @@ tr.click:hover td{background:var(--card2)}
 .empty{padding:20px;border-radius:var(--r);color:var(--mute);background:var(--card);box-shadow:var(--lift)}
 .panel .empty,.w .empty{background:var(--card2);box-shadow:none}
 .linkbtn{border:0;background:none;padding:0;font:inherit;color:var(--ink);text-decoration:underline;cursor:pointer}
+dl.rules{display:grid;gap:6px;margin:10px 0 0}
+dl.rules div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px dashed var(--line);padding-bottom:6px}
+dl.rules dt{color:var(--mute)} dl.rules dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .chips button{border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 12px;font:inherit;font-weight:600;font-size:14px;cursor:pointer;min-height:36px}
 .chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -378,6 +381,24 @@ const SB_URL = 'https://wyvzumzirhbltwpaelcm.supabase.co';
 const SB_KEY = 'sb_publishable_CKLBZqGs1n05gPZ4wv_dDA_RzYXxqw7';
 const EMAIL_DOMAIN = 'players.peershares.local';
 const WEIGHTS = {quiz:.5, assignment:.75, test:1.25, exam:2};
+const RULE_KEYS = ['filings_day','move_cap','daily_cap','hold_hours','position_cap','dividend'];
+const PRESETS = {
+  fair:  {name:'Fair play', blurb:'The standard rules. Steady, honest, hard to game.', filings_day:8, move_cap:15, daily_cap:15, hold_hours:6, position_cap:500, dividend:5},
+  strict:{name:'Strict', blurb:'For serious study pacts. Slow, careful, no flipping.', filings_day:4, move_cap:10, daily_cap:10, hold_hours:24, position_cap:300, dividend:5},
+  chaos: {name:'Chaos', blurb:'Anything goes. Huge swings, instant flips, fat dividends.', filings_day:30, move_cap:50, daily_cap:100, hold_hours:0, position_cap:5000, dividend:10},
+};
+const RULE_INFO = {
+  filings_day:{label:'Filings that move prices, per day', min:1, max:30, step:1, unit:''},
+  move_cap:{label:'Biggest move from one filing', min:5, max:50, step:1, unit:'%'},
+  daily_cap:{label:'Biggest rise from grades, per day', min:5, max:100, step:1, unit:'%'},
+  hold_hours:{label:'Hold time before selling', min:0, max:48, step:1, unit:' h'},
+  position_cap:{label:'Most shares of one player', min:50, max:5000, step:50, unit:''},
+  dividend:{label:'Dividend on each rise', min:0, max:10, step:0.5, unit:'%'},
+};
+const rulesOf = L => L ? ('rules' in L && L.rules ? Object.fromEntries(RULE_KEYS.map(k=>[k, Number(L.rules[k])])) : Object.fromEntries(RULE_KEYS.map(k=>[k, Number(L['rule_'+k] ?? PRESETS.fair[k])]))) : {...PRESETS.fair};
+const presetOf = r => Object.keys(PRESETS).find(k=>RULE_KEYS.every(x=>Number(PRESETS[k][x])===Number(r[x])));
+const rulesBadge = r => { const k=presetOf(r); return `<span class="tag ${k==='chaos'?'vote':''}">${k?PRESETS[k].name:'Custom rules'}</span>`; };
+const ruleText = (k,v) => k==='hold_hours' ? (v ? `${v} hour${v===1?'':'s'}` : 'none') : k==='position_cap' ? `${v.toLocaleString()} shares` : k==='filings_day' ? `${v} a day` : `${v}%`;
 const COMMON_SUBJECTS = ['Math','English','Science','Social Studies','Physics','Chemistry','Biology','French','Spanish','Phys Ed','Health','Computer Science','Art','Music','Drama','CTS'];
 const mySubjects = () => S.subj?.subjects || [];
 const takes = subject => mySubjects().includes(initcap(subject));
@@ -423,7 +444,7 @@ try { sb = window.supabase.createClient(SB_URL, SB_KEY); }
 catch(e){ $('#boot').textContent = 'Could not load PeerShares. Check your internet connection and refresh.'; }
 
 const S = { session:null, uid:null, mine:[], leagues:{}, myStand:{}, active:null, me:null, league:null,
-  players:[], requests:[], bans:[], myRequests:[], isAdmin:false, subj:{subjects:[], suggested:[]}, mateSubjects:{}, admin:null, byId:{}, byTk:{}, standings:{}, holdings:[], events:[], trades:[], payouts:[], grades:[], baselines:[], sessions:[], assignments:[], petitions:[], myVotes:{}, publicLeagues:[],
+  players:[], requests:[], bans:[], leagueLog:[], myRequests:[], isAdmin:false, subj:{subjects:[], suggested:[]}, mateSubjects:{}, admin:null, byId:{}, byTk:{}, standings:{}, holdings:[], events:[], trades:[], payouts:[], grades:[], baselines:[], sessions:[], assignments:[], petitions:[], myVotes:{}, publicLeagues:[],
   ui:{ side:'buy', qty:1, board:{q:'',subject:'',kind:'',sort:'closing',closed:false,mineOnly:true,sel:null,mode:'view',got:'',out:null,newName:'',newSubject:'',newKind:'test',newOut:'100',newLeague:null}, studyMin:25 }, chan:null, observers:[] };
 
 /* ---------- small UI helpers ---------- */
@@ -530,6 +551,7 @@ async function loadLeague(){
     sb.from('payouts').select('*').eq('player_id', S.me.id).order('created_at',{ascending:false}).limit(150),
     S.league?.created_by===S.uid ? sb.from('join_requests').select('*').eq('league_id', L).order('created_at') : Promise.resolve({data:[]}),
     S.league?.created_by===S.uid ? sb.from('league_bans').select('*').eq('league_id', L).order('created_at',{ascending:false}) : Promise.resolve({data:[]}),
+    sb.from('league_log').select('*').eq('league_id', L).order('created_at',{ascending:false}).limit(10),
   ]);
   const bad = q.find(r=>r.error); if(bad) throw bad.error;
   S.players = q[0].data||[]; S.byId={}; S.byTk={};
@@ -540,7 +562,7 @@ async function loadLeague(){
   S.events = (q[3].data||[]).reverse().map(e=>({...e, old_price:Number(e.old_price), new_price:Number(e.new_price), move_pct:Number(e.move_pct), t:new Date(e.created_at).getTime()}));
   S.trades = (q[4].data||[]).map(t=>({...t, price:Number(t.price), total:Number(t.total)}));
   S.payouts = (q[5].data||[]).map(p=>({...p, amount:Number(p.amount)}));
-  S.requests = q[6].data||[]; S.bans = q[7].data||[];
+  S.requests = q[6].data||[]; S.bans = q[7].data||[]; S.leagueLog = q[8].data||[];
 }
 async function loadPersonal(){
   const q = await Promise.all([
@@ -598,6 +620,7 @@ function subscribe(){
       if(!p && e.event==='ipo') toast('A new stock just listed in your league', false, {title:'Fresh IPO', scrawl:'get in early!'});
       queueReload(); })
     .on('postgres_changes',{event:'INSERT',schema:'public',table:'trades',filter:f}, ()=>queueReload())
+    .on('postgres_changes',{event:'INSERT',schema:'public',table:'league_log',filter:f}, ({new:g})=>{ if(g.user_id!==S.uid) toast(`New rules: ${g.summary}.`, false, {title:'House rules changed', scrawl:'read the fine print.'}); queueReload(); })
     .on('postgres_changes',{event:'INSERT',schema:'public',table:'join_requests',filter:f}, ({new:r})=>{ if(isCommish()) toast(`${r.display_name} (${r.ticker}) wants to join`, false, {title:'At the door', scrawl:'let them in?'}); queueReload(); })
     .on('postgres_changes',{event:'*',schema:'public',table:'assignments',filter:f}, ()=>queueReload())
     .on('postgres_changes',{event:'*',schema:'public',table:'assignment_petitions',filter:f}, ({eventType, new:v})=>{
@@ -807,14 +830,14 @@ function bindStock(ticker){
   const p=S.byTk[ticker]; if(!p) return;
   const q=$('#qty'), go=$('#tGo');
   const own=()=>holding(S.me.id,p.id)?.shares||0;
-  const fresh=()=>S.trades.filter(t=>t.player_id===S.me.id && t.stock_id===p.id && t.side==='buy' && Date.now()-new Date(t.created_at)<6*3600e3).reduce((a,t)=>a+t.shares,0);
+  const fresh=()=>S.trades.filter(t=>t.player_id===S.me.id && t.stock_id===p.id && t.side==='buy' && Date.now()-new Date(t.created_at)<rulesOf(S.league).hold_hours*3600e3).reduce((a,t)=>a+t.shares,0);
   const sellable=()=>Math.max(0, own()-fresh());
   const maxBuy=()=>Math.max(0,Math.min(1000, Math.floor(S.me.cash/p.price), 500-own()));
   const upd=()=>{ let n=Math.floor(Number(q.value)); const side=S.ui.side; S.ui.qty=n||1;
     const total=r2((n||0)*p.price); $('#tTotal').textContent=money(total);
     let msg='', ok=n>=1 && n<=1000;
-    if(side==='buy'){ if(total>S.me.cash){ ok=false; msg=`You have ${money(S.me.cash)} cash.`; } else if(own()+n>500){ ok=false; msg='Limit: 500 shares of any one player.'; } else msg=`Cash after: ${money(S.me.cash-total)}`; }
-    else { if(n>own()){ ok=false; msg= own() ? `You own ${own()} shares.` : `You don't own any ${p.ticker}. PeerShares has no short selling.`; } else if(n>sellable()){ ok=false; msg=`Shares can be sold 6 hours after you buy them. You can sell ${sellable()} now.`; } else msg=`Cash after: ${money(S.me.cash+total)}`; }
+    if(side==='buy'){ if(total>S.me.cash){ ok=false; msg=`You have ${money(S.me.cash)} cash.`; } else if(own()+n>rulesOf(S.league).position_cap){ ok=false; msg=`This league's limit: ${rulesOf(S.league).position_cap.toLocaleString()} shares of any one player.`; } else msg=`Cash after: ${money(S.me.cash-total)}`; }
+    else { if(n>own()){ ok=false; msg= own() ? `You own ${own()} shares.` : `You don't own any ${p.ticker}. PeerShares has no short selling.`; } else if(n>sellable()){ ok=false; msg=`In this league, shares can be sold ${rulesOf(S.league).hold_hours} hours after you buy them. You can sell ${sellable()} now.`; } else msg=`Cash after: ${money(S.me.cash+total)}`; }
     $('#tHint').textContent=msg; go.disabled=!ok; go.textContent=`${side==='buy'?'Buy':'Sell'} ${n||0} ${p.ticker}`; };
   q.addEventListener('input', upd);
   for(const b of document.querySelectorAll('[data-q]')) b.onclick=()=>{ const v=b.dataset.q; q.value = v==='max' ? (S.ui.side==='buy'?maxBuy():own()) || 1 : Math.max(1,(Math.floor(Number(q.value))||0)+Number(v)); upd(); };
@@ -872,9 +895,11 @@ function previewFiling(subject, kind, got, out){
   const strong=.18*w*Math.max(0,score-75), rel=b ? .5*w*(score-b.ema) : 0;
   let run=0; if(score>=85){ for(const g of S.grades){ if(Number(g.score)<85) break; run++; } }
   const bonus=score>=85 ? Math.min(2.5,.5*run) : 0;
-  let mv=Math.max(-15,Math.min(15, rel+strong+bonus));
-  const up=S.grades.filter(g=>Date.now()-new Date(g.created_at)<864e5).reduce((a,g)=>a+Math.max(0,Number(g.move_pct)),0); const capped=mv>0 && mv>15-up; if(mv>0) mv=Math.min(mv, Math.max(0,15-up));
-  const np=Math.max(5,r2(price*(1+mv/100))); return {subj,score,first:!b,base:b?.ema,move:(np/price-1)*100,newPrice:np,capped,rel,strong,bonus,streak:score>=85?run+1:0};
+  const R=rulesOf(S.league), mine=S.events.filter(e=>e.player_id===S.me.id && /^(filing|baseline)$/.test(e.event) && e.counted!==false && Date.now()-e.t<864e5);
+  let mv=Math.max(-R.move_cap,Math.min(R.move_cap, rel+strong+bonus)), capped=false, overCount=mine.length>=R.filings_day;
+  const up=mine.reduce((a,e)=>a+Math.max(0,Number(e.move_pct)),0);
+  if(overCount){ mv=0; } else if(mv>0 && mv>R.daily_cap-up){ capped=true; mv=Math.max(0,R.daily_cap-up); }
+  const np=Math.max(5,r2(price*(1+mv/100))); return {subj,score,first:!b,base:b?.ema,move:(np/price-1)*100,newPrice:np,capped,overCount,R,rel,strong,bonus,streak:score>=85?run+1:0};
 }
 const openPet = a => S.petitions.find(v=>v.assignment_id===a.id && v.status==='open' && new Date(v.closes_at)>Date.now());
 const waitingVotes = () => S.petitions.filter(v=>v.status==='open' && new Date(v.closes_at)>Date.now() && !(v.id in S.myVotes));
@@ -1040,7 +1065,8 @@ function renderPreview(){
   box.innerHTML = `<div class="stat" style="margin:0"><div>Score<b>${pv.score.toFixed(1)}%</b></div>${pv.first?'':`<div>Your usual<b>${pv.base.toFixed(1)}%</b></div>`}<div>Move<b class="${cls(pv.move)}">${pct(pv.move)}</b></div></div>
       <p class="num" style="margin:6px 0 0">${money(S.me.price)} → <b>${money(pv.newPrice)}</b> in ${esc(S.league?.name||'')}</p>
       ${parts.length?`<p class="hint" style="margin-top:4px">${parts.join(', ')}.</p>`:''}
-      ${pv.capped?'<p class="hint">Grades can lift a stock at most 15% in 24 hours, so this one is capped. Nice streak, though.</p>':''}
+      ${pv.capped?`<p class="hint">In ${esc(S.league?.name||'this league')}, grades can lift a stock at most ${pv.R.daily_cap}% in 24 hours, so this one is capped. Nice streak, though.</p>`:''}
+      ${pv.overCount?`<p class="hint">You've used this league's ${pv.R.filings_day} price-moving filings for today, so this one won't move your price here. It still counts in your other leagues if their limits allow.</p>`:''}
       ${pv.first?`<p class="hint">First ${esc(pv.subj)} mark: it sets your usual for this subject.</p>`:''}
       <p class="note" style="margin-top:8px">${pv.streak>=3?`${pv.streak} in a row at 85%+. Bull run!`:pv.move>5?'Big move!':pv.move>0?'Up it goes. Nice.':pv.move===0?'Holding steady.':pv.move>-3?'A little below your usual. It happens.':'Rough one. Your shareholders know a comeback when they see one.'}</p>`;
 }
@@ -1201,11 +1227,16 @@ function viewLeague(){
    <section><div class="scroll"><table><thead><tr><th class="n">Rank</th><th>Player</th><th class="n">Net worth</th><th class="n">Return</th>${manage?'<th></th>':''}</tr></thead><tbody>
     ${rows.map((r,i)=>{const ret=(r.nw/startNW(L)-1)*100; return `<tr class="click ${r.p.id===S.me.id?'me':''}" data-go="#stock-${esc(r.p.ticker)}" tabindex="0"><td class="n"><b>${i+1}</b></td><td><div class="who">${tk(r.p)}<span class="nm">${esc(r.p.display_name)}</span></div></td><td class="n">${money(r.nw)}</td><td class="n ${cls(ret)}">${pct(ret)}</td>${manage?`<td class="n">${r.p.user_id!==S.uid?`<button class="btn small ghost" data-kick="${esc(r.p.id)}">Remove</button>`:''}</td>`:''}</tr>`;}).join('')}
    </tbody></table></div></section>
-   <div class="panel"><h2>Invite friends</h2><p>${L.is_public?'Anyone can find this league under <b>All leagues</b>, or you can share the code.':'Share this code. Friends create an account, open <b>All leagues</b>, and enter it.'}</p>
+   <div style="display:grid;gap:20px;align-content:start"><div class="panel"><h2>Invite friends</h2><p>${L.is_public?'Anyone can find this league under <b>All leagues</b>, or you can share the code.':'Share this code. Friends create an account, open <b>All leagues</b>, and enter it.'}</p>
     <div class="big" style="letter-spacing:.08em">${esc(L.code)}</div>
     <button class="btn primary" data-copy style="margin-top:14px">Copy invite code</button>
     <p class="hint">Leagues hold up to 40 players. Only members can see the stocks in this league.${L.require_approval?' You approve everyone who joins.':''}</p>
-    ${boss?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn" id="lSettings">League settings</button><button class="btn ghost" id="lCode">New invite code</button><button class="btn ghost" id="lManage" aria-pressed="${!!manage}">${manage?'Done managing':'Manage players'}</button></div>`:''}</div>
+    ${boss?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn" id="lSettings">League settings</button><button class="btn" id="lRules">House rules</button><button class="btn ghost" id="lCode">New invite code</button><button class="btn ghost" id="lManage" aria-pressed="${!!manage}">${manage?'Done managing':'Manage players'}</button></div>`:''}</div>
+   ${(()=>{ const r=rulesOf(L), k=presetOf(r); return `<div class="panel"><h2 style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">House rules ${rulesBadge(r)}</h2>
+     <p class="hint" style="margin-top:0">${k?PRESETS[k].blurb:'The commissioner has set custom limits for this league.'}</p>
+     <dl class="rules">${RULE_KEYS.map(x=>`<div><dt>${RULE_INFO[x].label}</dt><dd>${ruleText(x, r[x])}</dd></div>`).join('')}</dl>
+     ${S.leagueLog.length?`<h3 style="font-size:15px;margin:14px 0 4px">Rule changes</h3><ul class="past" style="list-style:none;padding:0;margin:0;font-size:13px;display:grid;gap:6px">${S.leagueLog.slice(0,4).map(g=>`<li>${esc(g.summary)} <span class="muted">· ${ago(g.created_at)}</span></li>`).join('')}</ul>`:''}</div>`; })()}
+   </div>
   </div>
   ${boss&&(S.requests.length||L.require_approval)?`<section class="block"><h2>Waiting to join</h2>${S.requests.length?`<ul class="list">${S.requests.map(r=>`<li><span class="tk" style="--h:${Number(r.hue)||0}">${esc(r.ticker)}</span><span class="grow"><b>${esc(r.display_name)}</b>${r.motto?` <span class="muted">“${esc(r.motto)}”</span>`:''}<br><span class="muted" style="font-size:13px">asked ${ago(r.created_at)}</span></span><button class="btn small buy" data-req="${esc(r.user_id)}" data-ok="1">Let in</button><button class="btn small ghost" data-req="${esc(r.user_id)}" data-ok="0">Turn away</button></li>`).join('')}</ul>`:'<p class="muted">Nobody waiting. New join requests show up here.</p>'}</section>`:''}
   ${boss&&S.bans.length?`<section class="block"><h2>Removed players</h2><p class="hint" style="margin-top:-4px">They can't rejoin, even with the invite code, unless you let them back.</p><ul class="list">${S.bans.map(b=>`<li><span class="grow"><b>${esc(b.display_name||'Player')}</b> <span class="muted">${esc(b.ticker||'')} · removed ${ago(b.created_at)}</span></span><button class="btn small ghost" data-unban="${esc(b.user_id)}">Allow back</button></li>`).join('')}</ul></section>`:''}
@@ -1238,6 +1269,7 @@ function bindLeague(){
         <p class="hint">Starting cash (${money(L.start_cash)}) is set when a league starts and can't change.</p>`,
       onOk: async()=>{ const { error } = await sb.rpc('update_league',{ p_league:L.id, p_name:$('#lName').value, p_description:$('#lDesc').value, p_hue:Number(radio('lhue')??L.hue), p_is_public:$('#lPub').checked, p_require_approval:$('#lAppr').checked });
         if(error) throw error; toast('League settings saved'); await loadAll(); render(); } }); };
+  $('#lRules')?.addEventListener('click', ()=>rulesDialog(S.league));
   $('#lCode')?.addEventListener('click', ()=>dialog({ title:'Make a new invite code?', ok:'New code', body:`<p>The old code (${esc(S.league.code)}) stops working right away. Anyone already in stays in. Share the new code with people you still want to invite.</p>`,
     onOk: async()=>{ const { data, error } = await sb.rpc('new_invite_code',{ p_league:S.league.id }); if(error) throw error; toast(`New code: ${data}`, false, {title:'Locks changed', scrawl:'fresh keys.'}); await loadAll(); render(); } }));
   for(const b of document.querySelectorAll('[data-req]')) b.onclick=async()=>{ const r=S.requests.find(x=>x.user_id===b.dataset.req), ok=b.dataset.ok==='1';
@@ -1263,7 +1295,7 @@ function viewHub(){
   ${S.myRequests.length?`<section class="block"><h2>Waiting for approval</h2><ul class="list">${S.myRequests.map(r=>`<li><span class="grow">${lg(S.leagues[r.league_id]||{name:'A league',hue:0})}<br><span class="muted" style="font-size:13px">as ${esc(r.ticker)} · asked ${ago(r.created_at)}</span></span><button class="btn small ghost" data-cancelreq="${esc(r.league_id)}">Cancel request</button></li>`).join('')}</ul><p class="hint">The commissioner lets people in. You'll see the league in your list once they do.</p></section>`:''}
   <div class="grid2">
    <section class="block" style="margin-top:20px"><h2>Public leagues</h2>
-    ${pub.length?`<ul class="list">${pub.map(l=>`<li><span class="grow">${lg(l)}<br><span class="muted" style="font-size:14px">${esc(l.description||'No description')}</span></span><span class="tag">${l.members} player${l.members===1?'':'s'}</span><span class="tag">${money(l.start_cash)} start</span><button class="btn small primary" data-joinpub="${esc(l.id)}">Join</button></li>`).join('')}</ul>`
+    ${pub.length?`<ul class="list">${pub.map(l=>`<li><span class="grow">${lg(l)}<br><span class="muted" style="font-size:14px">${esc(l.description||'No description')}</span></span><span class="tag">${l.members} player${l.members===1?'':'s'}</span><span class="tag">${money(l.start_cash)} start</span>${rulesBadge(rulesOf(l))}<button class="btn small primary" data-joinpub="${esc(l.id)}">Join</button></li>`).join('')}</ul>`
       :'<p class="muted">No public leagues to join right now. Start one and make it public.</p>'}</section>
    <div style="margin-top:20px;display:grid;gap:20px">
     <form class="panel" id="joinForm" novalidate><h2>Join with a code</h2>
@@ -1274,10 +1306,33 @@ function viewHub(){
      <label for="nDesc">Description (optional)</label><input type="text" id="nDesc" maxlength="140" placeholder="Our homeroom's market">
      <label>League colour</label>${swatchHTML('nhue', 215)}
      <label for="nCash">Starting cash</label><select id="nCash"><option value="5000">P$5,000: tight budget, every trade counts</option><option value="10000" selected>P$10,000: the classic</option><option value="25000">P$25,000: big spenders</option></select>
+     <label for="nRules">House rules</label><select id="nRules">${Object.entries(PRESETS).map(([k,v])=>`<option value="${k}">${v.name}: ${v.blurb}</option>`).join('')}</select>
+     <p class="hint" style="margin-top:4px">You can fine-tune each limit later from the League page.</p>
      <label class="toggle"><input type="checkbox" id="nPub"> Public: anyone can find and join</label>
      <p class="err" id="nErr" role="alert"></p><button class="btn primary" style="width:100%">Next: set up your stock</button></form>
    </div>
   </div>`;
+}
+function rulesFields(r){
+  return `<div class="tabs" role="tablist" style="margin-bottom:10px">${Object.entries(PRESETS).map(([k,v])=>`<button type="button" role="tab" data-preset="${k}" aria-selected="${presetOf(r)===k}">${v.name}</button>`).join('')}</div>
+   <p class="hint" id="rBlurb" style="margin-top:0">${presetOf(r)?PRESETS[presetOf(r)].blurb:'Custom rules.'}</p>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 12px">${RULE_KEYS.map(k=>{ const I=RULE_INFO[k]; return `<div><label for="r-${k}">${I.label}</label><input type="number" id="r-${k}" data-rule="${k}" min="${I.min}" max="${I.max}" step="${I.step}" value="${r[k]}" inputmode="decimal"></div>`; }).join('')}</div>`;
+}
+function bindRulesFields(){
+  const sync=()=>{ const r=readRules(), k=presetOf(r); for(const b of document.querySelectorAll('[data-preset]')) b.setAttribute('aria-selected', b.dataset.preset===k); $('#rBlurb').textContent=k?PRESETS[k].blurb:'Custom rules.'; };
+  for(const b of document.querySelectorAll('[data-preset]')) b.onclick=()=>{ const P=PRESETS[b.dataset.preset]; for(const k of RULE_KEYS) $('#r-'+k).value=P[k]; sync(); };
+  for(const i of document.querySelectorAll('[data-rule]')) i.oninput=sync;
+}
+function readRules(){ return Object.fromEntries(RULE_KEYS.map(k=>[k, Number($('#r-'+k).value)])); }
+function checkRules(r){ for(const k of RULE_KEYS){ const I=RULE_INFO[k]; if(!(r[k]>=I.min && r[k]<=I.max)) throw new Error(`${I.label} must be ${I.min} to ${I.max}${I.unit.trim()?I.unit.trim()==='h'?' hours':I.unit:''}.`); } }
+const rulesArgs = (L, r) => ({ p_league:L, p_filings_day:Math.round(r.filings_day), p_move_cap:r.move_cap, p_daily_cap:r.daily_cap, p_hold_hours:r.hold_hours, p_position_cap:Math.round(r.position_cap), p_dividend:r.dividend });
+function rulesDialog(L){
+  dialog({ title:`House rules for ${L.name}`, ok:'Save rules',
+    body:`<p>Pick a preset or tune each limit. Every change is posted to the league, so players always know the rules they're playing under.</p>${rulesFields(rulesOf(L))}`,
+    onOpen: bindRulesFields,
+    onOk: async()=>{ const r=readRules(); checkRules(r);
+      const { data, error } = await sb.rpc('set_league_rules', rulesArgs(L.id, r)); if(error) throw error;
+      toast(data.changed?'House rules updated. Everyone sees the change.':'No changes.', false, data.changed?{title:'Rulebook amended', scrawl:'new house, new rules.'}:undefined); await loadAll(); render(); } });
 }
 function subjectsDialog({first=false}={}){
   const cur=mySubjects(), pick=new Set(cur.length?cur:(S.subj?.suggested||[]).filter(x=>!/^zz/i.test(x)));
@@ -1335,7 +1390,11 @@ async function bindHub(){
     if(name.length<2) return $('#nErr').textContent='Give your league a name.';
     const L={ p_name:name, p_description:$('#nDesc').value.trim()||null, p_hue:Number(radio('nhue')||215), p_is_public:$('#nPub').checked, p_start_cash:Number($('#nCash').value) };
     joinDialog('Your stock in '+name, `You'll run ${esc(name)} as its commissioner and start with ${money(L.p_start_cash)} cash.`,
-      a=>sb.rpc('create_league',{ ...L, p_display_name:a.p_display_name, p_ticker:a.p_ticker, p_player_hue:a.p_player_hue, p_icon:a.p_icon, p_motto:a.p_motto })); });
+      async a=>{ const pre=$('#nRules')?.value||'fair';
+        const r=await sb.rpc('create_league',{ ...L, p_display_name:a.p_display_name, p_ticker:a.p_ticker, p_player_hue:a.p_player_hue, p_icon:a.p_icon, p_motto:a.p_motto });
+        if(r.error || pre==='fair') return r;
+        const x=await sb.rpc('set_league_rules', rulesArgs(r.data.league_id, PRESETS[pre])); if(x.error) toast(`League made, but the rules didn't save: ${msgOf(x.error)}`, true);
+        return r; }); });
   // public list loads after first paint
   const { data } = await sb.rpc('list_public_leagues');
   const fresh = JSON.stringify(data||[]) !== JSON.stringify(S.publicLeagues);
@@ -1355,23 +1414,25 @@ function viewRules(){
    <p><b>Your subjects.</b> When you start, you pick the 3 to 10 classes you take and your current average in each, which becomes your starting usual, so your very first mark counts. You can only file grades, and create assignments, in those. Change them freely on your first day, then once every 30 days for a new semester.</p>
    <p>Marks are filed under assignments that everyone in the league shares. Find your assignment in the list, or create it if nobody has yet. Each assignment stays open for 5 days, and you can file on it once. League-mates can see how many people filed it, but never anyone's score.</p>
    <p><b>Mistakes happen.</b> Typed your mark wrong? You get one fix within an hour of filing. Wrong “out of”, a typo in the name, or a joke assignment? Anyone in the league can propose a fix. It's open for 48 hours and passes with 3 yes votes (or a majority in leagues under 6 people), as long as yes beats no. When it passes, every filing on that assignment is re-scored and the stocks get a correction on the tape. Deleting an assignment reverses the price moves its filings caused.</p>
-   <p>Your first mark in a subject sets your usual for it, and only the strong-mark part counts that time. A single filing can move your price by at most 15%, grades can lift it at most 15% in any 24 hours, and no price falls below P$5. A starting mark below 50% counts as 50%, so a bad first mark can't be used to set up an easy jump.</p>
+   <p>Your first mark in a subject sets your usual for it, and only the strong-mark part counts that time. Under the standard “Fair play” rules, a single filing can move your price by at most 15%, grades can lift it at most 15% in any 24 hours, and no price falls below P$5. A starting mark below 50% counts as 50%, so a bad first mark can't be used to set up an easy jump.</p>
    <h2 style="margin-top:26px">Bigger tests move more</h2>
    <table style="max-width:520px"><thead><tr><th>Type</th><th class="n">Weight</th><th class="n">70% → 80%</th><th class="n">95% again</th></tr></thead><tbody>
     ${Object.keys(KIND).map(k=>{ const w=WEIGHTS[k]; return `<tr><td>${KIND[k]}</td><td class="n">×${w}</td><td class="n up">${pct(Math.min(15,.5*w*10+.18*w*5))}</td><td class="n up">${pct(Math.min(15,.18*w*20))}</td></tr>`; }).join('')}
    </tbody></table>
+   <h2 style="margin-top:26px">House rules</h2>
+   <p>Each league's commissioner sets its house rules: how many filings a day move prices, the biggest move from one filing, the biggest daily rise, how long you hold before selling, the most shares of one player, and the dividend rate. Presets make it quick: <b>Fair play</b> (the standard numbers on this page), <b>Strict</b> for serious study pacts, and <b>Chaos</b> for anything-goes leagues. Every league shows its rules on its League page and in the public list, and every change is posted to its members. One limit is the same everywhere: 30 filings per person per day.</p>
    <h2 style="margin-top:26px">Leagues</h2>
    <p>You can be in up to 5 leagues at once: private ones with an invite code, and public ones anyone can join. Each league is its own economy with its own cash, prices and shareholders, so money never moves between leagues. Your grades belong to you, so one filing moves your stock in every league you're in. You can have a different name, colour, icon and motto in each.</p>
    <p>Whoever starts a league runs it as commissioner. They pick the starting cash (P$5,000, P$10,000 or P$25,000), can rename it, change its colour and description, make it public or private, and remove players. When a stock leaves a league, every outside shareholder is paid the current price, so nobody loses an investment.</p>
    <h2 style="margin-top:26px">Investing</h2>
-   <p>You start with your league's starting cash and 20 founder shares of yourself. Buy shares of anyone in the league, including yourself, up to 500 shares of any one player. You can sell shares 6 hours after you buy them, so the market rewards backing people, not flipping on news.</p>
+   <p>You start with your league's starting cash and 20 founder shares of yourself. Buy shares of anyone in the league, including yourself, up to 500 shares of any one player under Fair play. You can sell shares 6 hours after you buy them (or whatever your league's house rules say), so the market rewards backing people, not flipping on news.</p>
    <p><b>There is no short selling.</b> Nobody can profit when a friend does badly. Everyone holding your stock is rooting for you.</p>
    <h2 style="margin-top:26px">Getting paid</h2>
-   <p><b>Dividends:</b> when a stock rises, every shareholder is paid 5% of the gain per share, in cash. Helping a friend study pays you too.</p>
+   <p><b>Dividends:</b> when a stock rises, every shareholder is paid 5% of the gain per share in cash (your league may set this from 0% to 10%). Helping a friend study pays you too.</p>
    <p><b>Honesty bonus:</b> every filing earns P$20, even a bad mark. Hiding bad grades doesn't pay.</p>
    <p><b>Study bonus:</b> finish a 15, 25 or 45-minute study session to earn P$${STUDY_RATE} a minute in each of your leagues, up to ${STUDY_CAP} minutes a day. The timer only runs while the PeerShares tab is open and in front.</p>
    <h2 style="margin-top:26px">Privacy and fair play</h2>
-   <p>Your actual scores are visible only to you. League-mates see the subject, the type and how much your price moved. You can file up to 8 marks in 24 hours. You get one typo fix per filing within the hour, so enter real marks. It's an honour system, and the whole league is trusting your numbers.</p>
+   <p>Your actual scores are visible only to you. League-mates see the subject, the type and how much your price moved. You can file up to 30 marks in 24 hours; each league decides how many of those move its prices (8 under Fair play). You get one typo fix per filing within the hour, so enter real marks. It's an honour system, and the whole league is trusting your numbers.</p>
    <p>Your account is a username and password only, with no email or school info. Names, mottos and league names are checked for rude words. PeerShares money is pretend and can't be bought or cashed out.</p>
   </div>
   <div class="panel"><h2>Example</h2><p>Your usual Science mark is <b>90%</b>. You get <b>94%</b> on a test, your third mark in a row at 85% or better.</p>
