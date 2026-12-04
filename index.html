@@ -85,16 +85,25 @@ input:focus,select:focus{outline:2.5px solid var(--accent);outline-offset:0}
 .wall .clock{font-family:var(--cond);font-size:clamp(52px,8vw,84px);font-weight:800;letter-spacing:0;line-height:.95;font-variant-numeric:tabular-nums}
 .wall .sub{font-weight:600;opacity:.85;margin:6px 0 18px}
 .wall .cap{position:absolute;top:14px;right:18px;font-size:12px;font-weight:600;opacity:.75}
+.tagline{font-size:clamp(20px,2.4vw,26px);margin:10px 0 0;min-height:1.2em}
+.wall .cap{position:absolute;top:16px;right:20px;display:flex;align-items:center;gap:6px;font-size:18px;color:#f7da45;transform:rotate(-4deg)}
+.wall .cap svg{width:34px;height:22px;transform:translateY(8px)}
+.pump{font:inherit;color:#45e08f;background:none;border:0;padding:0;cursor:pointer;letter-spacing:inherit;transition:transform .25s var(--ease)}
+.pump:hover{transform:translateY(-2px)}.pump.go{animation:pump .5s var(--ease)}
+@keyframes pump{40%{transform:translateY(-10px) scale(1.04)}}
+.fine{font-size:13px;color:var(--mute);margin:18px 0 0;text-align:center}
 .authcard{background:var(--card);border-radius:28px;padding:26px clamp(18px,3vw,30px) 28px;box-shadow:var(--lift)}
-@media(max-width:820px){.auth{grid-template-columns:minmax(0,1fr);min-height:0;padding-top:28px}.wall{margin-top:20px}.wall </style>
+@media(max-width:820px){.auth-l{display:contents}.auth .wordmark{order:1}.auth .tagline{order:2;margin:-14px 0 0}.authcard{order:3}.auth .lede{order:4;margin:6px 0 0}.auth .wall{order:5;margin-top:0}.auth .slips{order:6}
+ .auth{grid-template-columns:minmax(0,1fr);min-height:0;padding-top:28px;gap:20px}.wall{margin-top:20px}.wall </style>
 <section id="auth" class="auth" hidden>
- <div>
+ <div class="auth-l">
   <h1 class="wordmark"><img src="PeerShares.jpg" alt="" onerror="this.remove()">PeerShares</h1>
-  <p class="lede">The stock market where the stocks are your grades. Beat your own average and your price climbs. Invest in your friends, and when they improve, you get paid. Greed has never been this educational.</p>
+  <p class="tagline note" id="tagline">Your report card, but make it stonks.</p>
+  <p class="lede">You're the stock. Every mark you get back moves your price, and beating your own usual is what sends it up, so a comeback counts more than a perfect streak. Start a league with your friends, invest pretend money in each other, and get paid when they improve. Basically a study pact that keeps score.</p>
   <div class="wall" aria-label="Sample of PeerShares: the big board and two order slips">
-   <span class="cap">Sample</span>
-   <div class="clock">JUNE <span class="up">P$152.28</span></div>
-   <div class="sub">Up 14.89% this week. Comeback season.</div>
+   <span class="cap note">this could be you <svg viewBox="0 0 40 24" aria-hidden="true"><path d="M38 4C26 2 12 6 6 18M6 18l-1-8M6 18l8-3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+   <div class="clock">JUNE <button type="button" class="pump up" id="pump" title="Go on, tap it">P$152.28</button></div>
+   <div class="sub" id="pumpSub">Up 14.89% this week. Comeback season.</div>
   </div>
   <div class="slips">
     <div class="toast demo"><div><b>Earnings filed</b><span class="msg">JUNE beat her usual on the WW1 Unit Test. Stock up 4.32%.</span><span class="scr">beat expectations!</span></div><span class="t">3:42 PM</span></div>
@@ -109,7 +118,7 @@ input:focus,select:focus{outline:2.5px solid var(--accent);outline-offset:0}
   <form id="authForm" novalidate>
    <label for="aUser">Username</label>
    <input type="text" id="aUser" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" required>
-   <p class="hint" id="aUserHint" hidden>3 to 20 letters, numbers or underscores. No email needed, so don't use your real name.</p>
+   <p class="hint" id="aUserHint" hidden>3 to 20 letters, numbers or underscores. No real names, no email. Something like mathlete_maya works.</p>
    <label for="aPass">Password</label>
    <input type="password" id="aPass" autocomplete="current-password" maxlength="72" required>
    <div id="aConfirmWrap" hidden><label for="aPass2">Password again</label><input type="password" id="aPass2" autocomplete="new-password" maxlength="72"></div>
@@ -117,6 +126,7 @@ input:focus,select:focus{outline:2.5px solid var(--accent);outline-offset:0}
    <button class="btn primary" id="aSubmit" style="width:100%;margin-top:4px">Log in</button>
    <p class="hint" id="aForgot">Forgot your password? There's no email reset, so make a new account and rejoin your leagues with their invite codes.</p>
   </form>
+  <p class="fine">Not financial advice. P$ is pretend money and can't buy lunch. We checked.</p>
  </div>
 </section>
 
@@ -288,6 +298,18 @@ tr.click:hover td{background:var(--card2)}
 .asg b{display:block;font-size:16px}
 .asg .meta{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute);margin-top:2px}
 .sims{display:flex;flex-wrap:wrap;gap:6px}
+.motion{margin-top:20px;padding-top:16px;border-top:2px dashed var(--line)}
+.motion h3{font-size:15px;margin:0 0 6px}
+.motion .chg{margin:8px 0;padding:0;list-style:none;display:grid;gap:4px}
+.motion .chg li{font-variant-numeric:tabular-nums}
+.motion .chg s{color:var(--mute)}
+.tally{display:flex;gap:16px;flex-wrap:wrap;margin:10px 0;font-size:14px}
+.tally b{font-size:20px;margin-right:4px}
+.vote{display:flex;gap:8px;flex-wrap:wrap}
+.motion .past{margin:14px 0 0;padding:0;list-style:none;font-size:13px;display:grid;gap:4px}
+.motions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 14px}
+.motions .note{margin:0 6px 0 0}
+.tag.vote{background:var(--slip);color:var(--slipink)}
 @media(min-width:861px){#filePanel{position:sticky;top:96px}}
 @media(max-width:480px){.kinds{grid-template-columns:repeat(2,minmax(0,1fr))}.icons{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:600px){table{font-size:14px}td{padding:0 6px}th{padding:10px 6px 8px}.hide-s{display:none}.spark{width:64px}
@@ -388,7 +410,7 @@ try { sb = window.supabase.createClient(SB_URL, SB_KEY); }
 catch(e){ $('#boot').textContent = 'Could not load PeerShares. Check your internet connection and refresh.'; }
 
 const S = { session:null, uid:null, mine:[], leagues:{}, myStand:{}, active:null, me:null, league:null,
-  players:[], byId:{}, byTk:{}, standings:{}, holdings:[], events:[], trades:[], payouts:[], grades:[], baselines:[], sessions:[], assignments:[], publicLeagues:[],
+  players:[], byId:{}, byTk:{}, standings:{}, holdings:[], events:[], trades:[], payouts:[], grades:[], baselines:[], sessions:[], assignments:[], petitions:[], myVotes:{}, publicLeagues:[],
   ui:{ side:'buy', qty:1, board:{q:'',subject:'',kind:'',sort:'closing',closed:false,sel:null,mode:'view',got:'',out:null,newName:'',newSubject:'',newKind:'test',newOut:'100',newLeague:null}, studyMin:25 }, chan:null, observers:[] };
 
 /* ---------- small UI helpers ---------- */
@@ -419,6 +441,17 @@ const swatchHTML = (name, cur) => `<div class="swatches">${HUES.map(h=>`<label a
 const iconHTML = (name, cur) => `<div class="icons">${Object.keys(ICONS).map(k=>`<label aria-label="${k}"><input type="radio" name="${name}" value="${k}" ${k===cur?'checked':''}><span>${icon(k)}</span></label>`).join('')}</div>`;
 const radio = n => document.querySelector(`input[name=${n}]:checked`)?.value;
 
+/* ---------- auth personality ---------- */
+const TAGLINES = ['Your report card, but make it stonks.','Mom said work on my grades. I\'m working on my portfolio.','Buy the dip. Before the midterm.',
+  'Diamond hands. B+ brain.','Your teacher marks it. The market decides.','Studying is just insider trading on yourself.','Not a pyramid scheme. A study pact with a ticker.'];
+{ const t=$('#tagline'); if(t){ let i=Math.floor(Math.random()*TAGLINES.length); t.textContent=TAGLINES[i];
+    if(!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(()=>{ if(document.hidden || $('#auth').hidden) return; i=(i+1)%TAGLINES.length; t.textContent=TAGLINES[i]; }, 6000); } }
+{ const b=$('#pump'), sub=$('#pumpSub'); let price=152.28, wk=14.89;
+  const lines=['Stonks.','To the moon.','Diamond hands activated.','Someone filed a good mark.','Comeback season.','This is not financial advice.'];
+  if(b) b.onclick=()=>{ const m=+(Math.random()*6+1).toFixed(2); price=r2(price*(1+m/100)); wk=+(wk+m).toFixed(2);
+    b.textContent=money(price); b.classList.remove('go'); void b.offsetWidth; b.classList.add('go');
+    sub.textContent=`Up ${wk.toFixed(2)}% this week. ${lines[Math.floor(Math.random()*lines.length)]}`; }; }
+
 /* ---------- auth ---------- */
 let mode = 'login';
 function setMode(m){
@@ -443,7 +476,7 @@ $('#authForm').addEventListener('submit', async e => {
       if(!res.ok) throw new Error(j.error || 'Could not create the account. Try again.');
     }
     const { error } = await sb.auth.signInWithPassword({ email:`${u}@${EMAIL_DOMAIN}`, password:p });
-    if(error) throw new Error(/invalid/i.test(error.message) ? 'Wrong username or password.' : error.message);
+    if(error) throw new Error(/invalid/i.test(error.message) ? 'Wrong username or password. Happens to the best traders.' : error.message);
   }catch(ex){ err.textContent = msgOf(ex); }
   finally{ btn.disabled=false; btn.textContent = mode==='login' ? 'Log in' : 'Create account'; }
 });
@@ -491,8 +524,12 @@ async function loadPersonal(){
     sb.from('subject_baselines').select('*').order('subject'),
     sb.from('study_sessions').select('*').order('started_at',{ascending:false}).limit(40),
     sb.from('assignments').select('*').order('created_at',{ascending:false}).limit(400),
+    sb.from('assignment_petitions').select('*').order('created_at',{ascending:false}).limit(200),
+    sb.from('petition_votes').select('petition_id,yes').eq('user_id', S.uid),
   ]);
   const bad = q.find(r=>r.error); if(bad) throw bad.error;
+  S.petitions = (q[4].data||[]).map(p=>({...p, new_out_of:p.new_out_of==null?null:Number(p.new_out_of)}));
+  S.myVotes = {}; for(const v of q[5].data||[]) S.myVotes[v.petition_id]=v.yes;
   S.grades = (q[0].data||[]).map(g=>({...g, score:Number(g.score), move_pct:Number(g.move_pct)}));
   S.baselines = (q[1].data||[]).map(b=>({...b, ema:Number(b.ema)}));
   S.sessions = (q[2].data||[]).map(s=>({...s, reward:s.reward==null?null:Number(s.reward)}));
@@ -533,6 +570,10 @@ function subscribe(){
       queueReload(); })
     .on('postgres_changes',{event:'INSERT',schema:'public',table:'trades',filter:f}, ()=>queueReload())
     .on('postgres_changes',{event:'*',schema:'public',table:'assignments',filter:f}, ()=>queueReload())
+    .on('postgres_changes',{event:'*',schema:'public',table:'assignment_petitions',filter:f}, ({eventType, new:v})=>{
+      if(eventType==='INSERT' && v.proposed_by!==S.uid) toast(`${v.action==='delete'?'Delete':'Change'} "${v.assignment_name}"? Your vote counts.`, false, {title:'Motion on the floor', scrawl:'democracy!'});
+      if(eventType==='UPDATE' && v.status==='passed') toast(`The vote on "${v.assignment_name}" passed. ${v.action==='delete'?'It\'s been deleted':'The change is in'}, and prices are corrected.`, false, {title:'Motion carried', scrawl:'so ordered.'});
+      queueReload(); })
     .subscribe();
 }
 
@@ -568,7 +609,7 @@ function renderLive(full){
   box.innerHTML=`<div class="lv" data-open="${open}">
     <button type="button" class="lv-row" id="lvBtn" aria-expanded="${open}" aria-controls="lvX">${tk(me)}<span class="lv-name muted">You</span><span class="lv-p">${money(me.price)}</span><span class="lv-c ${cls(c)}">${pct(c)}<span class="sr"> this week</span></span>${bigSpark(me.id)}</button>
     <div class="lv-x" id="lvX"><div>
-      <div style="padding-top:12px">${chartFig(seriesOf(me.id).map(e=>({t:e.t, v:e.new_price, label:eventLabel(e), m:e.event==='filing'?e.move_pct:undefined})), 130, 'Your price history')}</div>
+      <div style="padding-top:12px">${chartFig(seriesOf(me.id).map(e=>({t:e.t, v:e.new_price, label:eventLabel(e), m:/^(filing|correction)$/.test(e.event)?e.move_pct:undefined})), 130, 'Your price history')}</div>
       <div class="lv-act"><a class="btn primary small" href="#file">File a grade</a><a class="btn small" href="#study">Start studying</a><a class="btn small" href="#stock-${esc(me.ticker)}">My stock</a></div>
     </div></div></div>`;
   for(const o of S.liveObs||[]) o.disconnect(); S.liveObs=[]; for(const f of box.querySelectorAll('.fig[data-pts]')) drawChart(f, S.liveObs);
@@ -659,7 +700,7 @@ function chartFig(pts, h=320, label='Price chart'){ return `<div class="fig" sty
 function spark(pid, c){ const s=seriesOf(pid).map(e=>e.new_price); if(s.length<2) s.unshift(100); const lo=Math.min(...s), hi=Math.max(...s), n=s.length;
   const pts=s.map((v,i)=>`${(i/(n-1)*94+1).toFixed(1)},${(26-(hi===lo?.5:(v-lo)/(hi-lo))*24).toFixed(1)}`).join(' ');
   return `<svg class="spark" viewBox="0 0 96 28" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="var(--${c})" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`; }
-function eventLabel(e){ if(e.event==='ipo') return 'Listed'; if(e.event==='baseline') return `${e.subject} baseline set`; if(e.event==='study') return `Studied ${e.minutes} min`; return `${e.assignment||e.subject+' '+String(KIND[e.kind]||e.kind).toLowerCase()} ${pctT(e.move_pct)}`; }
+function eventLabel(e){ if(e.event==='ipo') return 'Listed'; if(e.event==='baseline') return `${e.subject} baseline set`; if(e.event==='study') return `Studied ${e.minutes} min`; if(e.event==='correction') return `${e.assignment||e.subject} correction ${pctT(e.move_pct)}`; return `${e.assignment||e.subject+' '+String(KIND[e.kind]||e.kind).toLowerCase()} ${pctT(e.move_pct)}`; }
 
 /* ---------- MARKET ---------- */
 function viewMarket(){
@@ -704,7 +745,7 @@ function viewMarket(){
 function viewStock(ticker){
   const p=S.byTk[ticker]; if(!p) return `<div class="head"><h1>No stock called ${esc(ticker)} in this league</h1><p><a href="#market">Back to the market</a></p></div>`;
   const mine=p.id===S.me.id, ev=S.events.filter(e=>e.player_id===p.id), c=change7(p), all=(p.price/100-1)*100;
-  const pts=ev.filter(e=>e.event!=='study').map(e=>({t:e.t, v:e.new_price, label:eventLabel(e), m:e.event==='filing'?e.move_pct:undefined}));
+  const pts=ev.filter(e=>e.event!=='study').map(e=>({t:e.t, v:e.new_price, label:eventLabel(e), m:/^(filing|correction)$/.test(e.event)?e.move_pct:undefined}));
   const holders=S.holdings.filter(h=>h.stock_id===p.id && h.shares>0).sort((a,b)=>b.shares-a.shares);
   const totalSh=holders.reduce((a,h)=>a+h.shares,0);
   const h=holding(S.me.id,p.id), own=h?h.shares:0;
@@ -727,7 +768,7 @@ function viewStock(ticker){
     </div>
   </div>
   <div class="grid2" style="margin-top:10px">
-    <section class="block"><h2>Earnings reports</h2>${reports.length?`<ul class="list">${reports.map(e=>`<li><span>${e.event==='filing'?(e.assignment?`<b>${esc(e.assignment)}</b> <span class="muted">${esc(e.subject)}</span>`:`<b>${esc(e.subject)}</b> ${esc(String(KIND[e.kind]||'').toLowerCase())}`):e.event==='baseline'?`<b>${esc(e.subject)}</b> baseline set`:e.event==='study'?`Studied for ${Number(e.minutes)} minutes`:'Listed at P$100.00'}</span>${e.event==='filing'?`<span class="pill ${cls(e.move_pct)}">${pct(e.move_pct)}</span><span class="num muted">${money(e.new_price)}</span>`:''}<span class="when">${ago(e.created_at)}</span></li>`).join('')}</ul>`:'<p class="muted">No reports yet.</p>'}</section>
+    <section class="block"><h2>Earnings reports</h2>${reports.length?`<ul class="list">${reports.map(e=>`<li><span>${e.event==='correction'?`<b>${esc(e.assignment||e.subject)}</b> <span class="muted">corrected after a vote or fix</span>`:e.event==='filing'?(e.assignment?`<b>${esc(e.assignment)}</b> <span class="muted">${esc(e.subject)}</span>`:`<b>${esc(e.subject)}</b> ${esc(String(KIND[e.kind]||'').toLowerCase())}`):e.event==='baseline'?`<b>${esc(e.subject)}</b> baseline set`:e.event==='study'?`Studied for ${Number(e.minutes)} minutes`:'Listed at P$100.00'}</span>${/^(filing|correction)$/.test(e.event)?`<span class="pill ${cls(e.move_pct)}">${pct(e.move_pct)}</span><span class="num muted">${money(e.new_price)}</span>`:''}<span class="when">${ago(e.created_at)}</span></li>`).join('')}</ul>`:'<p class="muted">No reports yet.</p>'}</section>
     <section class="block"><h2>Shareholders</h2>${holders.length?`<ul class="list">${holders.map(x=>{const o=S.byId[x.owner_id]; return `<li>${tk(o)}<span>${esc(o?.display_name)}</span><span class="num" style="margin-left:auto">${x.shares} sh</span></li>`;}).join('')}</ul>`:'<p class="muted">Nobody owns this yet. Be the first.</p>'}</section>
   </div>`;
 }
@@ -799,6 +840,69 @@ function previewFiling(subject, kind, got, out){
   const diff=score-b.ema; let mv=.6*w*diff; if(Math.abs(diff)<=3 && score>=80) mv+=.5*w; mv=Math.max(-15,Math.min(15,mv));
   const np=Math.max(5,r2(price*(1+mv/100))); return {subj,score,base:b.ema,move:(np/price-1)*100,newPrice:np};
 }
+const openPet = a => S.petitions.find(v=>v.assignment_id===a.id && v.status==='open' && new Date(v.closes_at)>Date.now());
+const waitingVotes = () => S.petitions.filter(v=>v.status==='open' && new Date(v.closes_at)>Date.now() && !(v.id in S.myVotes));
+const nameOf = uid => uid===S.uid ? 'you' : (S.players.find(p=>p.user_id===uid)?.display_name || 'a league-mate');
+const PSTATUS = {passed:'passed', rejected:'voted down', expired:'ran out of time', withdrawn:'withdrawn', open:'open'};
+function neededText(leagueId){ if(leagueId!==S.active) return 'a majority of the league (never more than 3 yes votes)';
+  const n=S.players.length, k=n<=1?1:Math.max(2,Math.min(3,Math.ceil(n/2))); return `${k} yes vote${k===1?'':'s'}`; }
+function petChanges(v, a){ const r=[];
+  if(v.new_name) r.push(['Name', a?.name, v.new_name]);
+  if(v.new_subject) r.push(['Subject', a?.subject, v.new_subject]);
+  if(v.new_kind) r.push(['Type', a&&KIND[a.kind], KIND[v.new_kind]]);
+  if(v.new_out_of!=null) r.push(['Out of', a&&Number(a.out_of), v.new_out_of]);
+  return r; }
+function petSummary(v){ return v.action==='delete' ? 'Delete it' : 'Change '+petChanges(v,null).map(([k,,n])=>`${k.toLowerCase()} to ${n}`).join(', '); }
+function canFix(g){ return g && g.assignment_id!=null && !g.fixed_at && Date.now()-new Date(g.created_at) < 3600e3; }
+function petSection(a){
+  const v=openPet(a), past=S.petitions.filter(x=>x.assignment_id===a.id && x!==v).slice(0,3);
+  let h='<div class="motion">';
+  if(v){ const my=S.myVotes[v.id], left=Math.max(0,new Date(v.closes_at)-Date.now())/3600e3;
+    h+=`<h3>Motion on the floor</h3>
+      <p style="margin:0"><b>${v.action==='delete'?'Delete this assignment':'Change this assignment'}</b>${v.reason?` <span class="muted">“${esc(v.reason)}”</span>`:''}</p>
+      ${v.action==='edit'?`<ul class="chg">${petChanges(v,a).map(([k,o,n])=>`<li>${k}: <s>${esc(o)}</s> → <b>${esc(n)}</b></li>`).join('')}</ul>`:`<p class="hint">Everyone's filing on it is removed and the price moves those filings caused are reversed.</p>`}
+      <p class="muted" style="margin:0">Proposed by ${esc(nameOf(v.proposed_by))}. ${left<1?'Closes within the hour':`Closes in ${Math.ceil(left)} hours`}.</p>
+      <div class="tally"><span><b class="up">${v.yes_count}</b>yes</span><span><b class="down">${v.no_count}</b>no</span><span class="muted">passes at ${v.needed} yes, if yes beats no</span></div>
+      <div class="vote"><button type="button" class="btn ${my===true?'buy':'ghost'} small" data-vote="1" aria-pressed="${my===true}">Yes, ${v.action==='delete'?'delete it':'change it'}</button><button type="button" class="btn ${my===false?'sell':'ghost'} small" data-vote="0" aria-pressed="${my===false}">No, keep it</button>${v.proposed_by===S.uid?`<button type="button" class="btn ghost small" id="pWithdraw">Withdraw</button>`:''}</div>
+      ${my===undefined?'':`<p class="hint">You voted ${my?'yes':'no'}. You can change your vote while it's open.</p>`}`;
+  } else h+=`<h3>Something wrong with it?</h3><p class="hint" style="margin-top:0">Wrong “out of”, a typo in the name, or a joke assignment? Start a vote. If enough of the league agrees, it's fixed and everyone's filings are re-scored.</p><button type="button" class="btn ghost small" id="pNew">Propose a fix</button>`;
+  if(past.length) h+=`<ul class="past">${past.map(x=>`<li>${esc(petSummary(x))} <span class="muted">· ${PSTATUS[x.status]||x.status}</span></li>`).join('')}</ul>`;
+  return h+'</div>';
+}
+function proposeDialog(a){
+  dialog({ title:`Propose a fix to “${a.name}”`, ok:'Start the vote',
+    body:`<div class="tabs" role="tablist"><button type="button" role="tab" data-pact="edit" aria-selected="true">Edit it</button><button type="button" role="tab" data-pact="delete" aria-selected="false">Delete it</button></div>
+     <div id="pEdit">
+      <label for="pName">Name</label><input type="text" id="pName" maxlength="60" value="${esc(a.name)}">
+      <label for="pSubj">Subject</label><input type="text" id="pSubj" maxlength="30" value="${esc(a.subject)}">
+      <label for="pKind">Type</label><select id="pKind">${Object.keys(KIND).map(k=>`<option value="${k}" ${k===a.kind?'selected':''}>${KIND[k]}</option>`).join('')}</select>
+      <label for="pOut">Marked out of</label><input type="number" id="pOut" min="1" max="1000" step="0.5" inputmode="decimal" value="${Number(a.out_of)}">
+      <p class="hint">Change only what's wrong. If “out of” changes, everyone's mark is re-scored and their stock is corrected.</p>
+     </div>
+     <p class="hint" id="pDelNote" hidden>Deleting removes everyone's filing on it and reverses the price moves they caused. Honesty bonuses stay.</p>
+     <label for="pWhy">Why? (optional)</label><input type="text" id="pWhy" maxlength="140" placeholder="Teacher said it was out of 75">
+     <p class="hint">The vote stays open for 48 hours and passes with ${neededText(a.league_id)}, as long as yes beats no. Your own yes counts.</p>`,
+    onOpen:()=>{ for(const b of document.querySelectorAll('[data-pact]')) b.onclick=()=>{ for(const x of document.querySelectorAll('[data-pact]')) x.setAttribute('aria-selected', x===b); const del=b.dataset.pact==='delete'; $('#pEdit').hidden=del; $('#pDelNote').hidden=!del; }; },
+    onOk: async()=>{ const act=document.querySelector('[data-pact][aria-selected=true]').dataset.pact;
+      const args={ p_assignment:a.id, p_action:act, p_reason:$('#pWhy').value };
+      if(act==='edit') Object.assign(args,{ p_name:$('#pName').value, p_subject:$('#pSubj').value, p_kind:$('#pKind').value, p_out_of:Number($('#pOut').value)||null });
+      const { data, error } = await sb.rpc('propose_change', args); if(error) throw error;
+      toast(data.status==='passed' ? 'Passed on the spot. The change is in.' : `Vote started. ${data.needed-data.yes} more yes vote${data.needed-data.yes===1?'':'s'} to pass.`, false, {title:'Motion filed', scrawl:'all in favour?'});
+      await loadAll(); render(); } });
+}
+function fixDialog(g){
+  const a=S.assignments.find(x=>x.id===g.assignment_id);
+  dialog({ title:`Fix your mark on “${a?.name||g.title||g.subject}”`, ok:'Save fix',
+    body:`<p>Typed it wrong? You get one fix, within an hour of filing. Your stock is re-priced as if you'd entered it right the first time.</p>
+     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label for="xGot">Your score</label><input type="number" id="xGot" min="0" step="0.5" inputmode="decimal" value="${g.got==null?'':Number(g.got)}"></div>
+     <div><label for="xOut">Out of</label><input type="number" id="xOut" min="1" step="0.5" inputmode="decimal" value="${Number(g.out_of ?? a?.out_of ?? 100)}"></div></div>`,
+    onOpen:()=>$('#xGot').focus(),
+    onOk: async()=>{ const got=$('#xGot').value, out=Number($('#xOut').value);
+      if(got==='' || !(out>0)) throw new Error('Enter your score and what it was out of.');
+      const { data, error } = await sb.rpc('fix_filing',{ p_entry:g.id, p_got:Number(got), p_out_of:out }); if(error) throw error;
+      toast(`${Number(data.old_score).toFixed(1)}% → ${Number(data.score).toFixed(1)}%. Your stock is re-priced.`, false, {title:'Restated earnings', scrawl:'clerical error.'});
+      await loadAll(); render(); } });
+}
 function boardRows(){
   const f=S.ui.board, q=normName(f.q);
   let list=S.assignments.filter(a=>(f.closed||isOpen(a)) && (!f.subject||a.subject===f.subject) && (!f.kind||a.kind===f.kind) && (!q||normName(a.name+' '+a.subject).includes(q)));
@@ -812,6 +916,7 @@ function viewFile(){
   return `<div class="head"><h1>File an earnings report</h1><p>Find the assignment your mark is for, or create it if nobody has yet. Classmates file under the same one, and each assignment stays open for 5 days.${n>1?` Filing once moves your stock in all ${n} of your leagues.`:''}</p></div>
   <div class="grid2">
    <section>
+    ${(w=>w.length?`<div class="motions"><p class="note sm">${w.length===1?'a vote is':`${w.length} votes are`} waiting on you</p>${w.map(v=>`<button type="button" class="btn small" data-asg="${v.assignment_id}">${v.action==='delete'?'Delete':'Change'} “${esc(v.assignment_name)}”?</button>`).join('')}</div>`:'')(waitingVotes())}
     <div class="board-tools">
      <input type="search" id="bQ" value="${esc(f.q)}" placeholder="Search assignments" aria-label="Search assignments">
      <select id="bSubj" aria-label="Subject"><option value="">All subjects</option>${subjects.map(s=>`<option ${s===f.subject?'selected':''}>${esc(s)}</option>`).join('')}</select>
@@ -827,7 +932,7 @@ function viewFile(){
    <div class="panel" id="filePanel"></div>
   </div>
   <section class="block"><h2>Your filings</h2><p class="hint" style="margin-top:-4px">Only you can see your actual scores. League-mates see the assignment, how many people filed it, and your price move. ${today}/8 filings used in the last 24 hours.</p>
-   ${S.grades.length?`<ul class="list">${S.grades.slice(0,40).map(g=>`<li class="two"><div class="grow"><b>${esc(g.title||g.subject)}</b><span class="muted">${esc(g.subject)} ${esc(KIND[g.kind].toLowerCase())} · ${dstr(g.created_at)}</span></div>
+   ${S.grades.length?`<ul class="list">${S.grades.slice(0,40).map(g=>`<li class="two"><div class="grow"><b>${esc(g.title||g.subject)}</b><span class="muted">${esc(g.subject)} ${esc(KIND[g.kind].toLowerCase())} · ${dstr(g.created_at)}${g.fixed_at?' · fixed':''}</span>${canFix(g)?`<span style="display:block;margin-top:6px"><button type="button" class="btn ghost small" data-fix="${g.id}">Fix a typo</button></span>`:''}</div>
      <div class="r"><b class="num">${Number(g.score).toFixed(1)}%</b><span class="${g.baseline==null?'muted':cls(g.move_pct)}">${g.baseline==null?'baseline set':`${pct(g.move_pct)} <span class="muted">· usual ${Number(g.baseline).toFixed(1)}%</span>`}</span></div></li>`).join('')}</ul>`:'<div class="empty">No filings yet. Your first mark in each subject sets your baseline, and later marks move your price.</div>'}
   </section>
   <section class="block"><h2>Your baselines</h2>
@@ -842,7 +947,7 @@ function boardList(){
   return rows.map(a=>{ const mine=filedEntry(a), open=isOpen(a);
     return `<li><button type="button" class="asg ${sel===a.id?'on':''}" data-asg="${a.id}" aria-pressed="${sel===a.id}">
       <b>${esc(a.name)}</b>
-      <span class="meta"><span>${esc(a.subject)} ${esc(KIND[a.kind].toLowerCase())}</span><span>out of ${Number(a.out_of)}</span>${multi?`<span>${lg(S.leagues[a.league_id])}</span>`:''}<span>${a.filings} filed</span><span class="${open?'':'muted'}">${closesText(a)}</span>${mine?'<span class="tag">You filed</span>':''}</span>
+      <span class="meta"><span>${esc(a.subject)} ${esc(KIND[a.kind].toLowerCase())}</span><span>out of ${Number(a.out_of)}</span>${multi?`<span>${lg(S.leagues[a.league_id])}</span>`:''}<span>${a.filings} filed</span><span class="${open?'':'muted'}">${closesText(a)}</span>${openPet(a)?'<span class="tag vote">Vote open</span>':''}${mine?'<span class="tag">You filed</span>':''}</span>
     </button></li>`; }).join('');
 }
 function renderPanel(){
@@ -865,8 +970,8 @@ function renderPanel(){
   if(!a){ box.innerHTML=`<h2>File a mark</h2><p class="muted">Pick an assignment from the list, or create a new one if yours isn't there.</p><p class="hint">Search first, so the whole class files under the same assignment.</p>`; return; }
   const mine=filedEntry(a), open=isOpen(a), L=S.leagues[a.league_id], boss=L?.created_by===S.uid;
   const head=`<h2>${esc(a.name)}</h2><p class="muted" style="margin:6px 0 0">${esc(a.subject)} ${esc(KIND[a.kind].toLowerCase())} · ${lg(L)} · ${a.filings} filed · ${closesText(a)}</p>`;
-  const del = boss && a.filings===0 ? `<button class="btn ghost small" id="aDel" style="margin-top:14px">Delete assignment</button><p class="hint">You run ${esc(L.name)}, so you can delete assignments nobody has filed on yet.</p>` : '';
-  if(mine){ const mp=Number(mine.move_pct); box.innerHTML=head+`<div class="oslip" style="margin-top:16px"><div><b>Earnings filed</b><span class="msg">You scored ${Number(mine.score).toFixed(1)}%. ${mine.baseline==null?'That set your baseline.':`Your stock moved ${pctT(mp)}.`}</span><span class="scr">${mine.baseline==null?'on the books.':mp>3?'beat expectations!':mp>0?'solid quarter.':'shake it off.'}</span></div><span class="t">${esc(stampTime(mine.created_at))}</span></div><p class="hint">Only you can see your score.</p>`+del; return; }
+  const del = petSection(a) + (boss && a.filings===0 ? `<button class="btn ghost small" id="aDel" style="margin-top:14px">Delete assignment</button><p class="hint">You run ${esc(L.name)}, so you can delete assignments nobody has filed on yet.</p>` : '');
+  if(mine){ const mp=Number(mine.move_pct); box.innerHTML=head+`<div class="oslip" style="margin-top:16px"><div><b>Earnings filed</b><span class="msg">You scored ${Number(mine.score).toFixed(1)}%. ${mine.baseline==null?'That set your baseline.':`Your stock moved ${pctT(mp)}.`}</span><span class="scr">${mine.baseline==null?'on the books.':mp>3?'beat expectations!':mp>0?'solid quarter.':'shake it off.'}</span></div><span class="t">${esc(stampTime(mine.created_at))}</span></div>${canFix(mine)?`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn ghost small" data-fix="${mine.id}">Fix a typo</button><span class="hint" style="margin:0">One fix, open for ${Math.max(1,Math.ceil(60-(Date.now()-new Date(mine.created_at))/6e4))} more min</span></div>`:''}<p class="hint">Only you can see your score.</p>`+del; return; }
   if(!open){ box.innerHTML=head+`<p style="margin-top:16px">This assignment is closed. If you still need to file this mark, create a new assignment for it.</p>`+del; return; }
   box.innerHTML=head+`<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:end">
      <div><label for="fGot">Your score</label><input type="number" id="fGot" min="0" step="0.5" inputmode="decimal" value="${esc(ui.got)}" placeholder="${Math.round(Number(a.out_of)*.8)}"></div>
@@ -915,6 +1020,17 @@ function bindPanel(){
   const a=S.assignments.find(x=>x.id===ui.sel);
   $('#aDel')?.addEventListener('click', ()=>dialog({ title:`Delete "${a.name}"?`, ok:'Delete assignment', okClass:'sell', body:'<p>Nobody has filed on it yet, so nothing else changes.</p>',
     onOk: async()=>{ const { error } = await sb.rpc('delete_assignment',{ p_assignment:a.id }); if(error) throw error; toast('Assignment deleted'); ui.sel=null; await loadPersonal(); renderView(); } }));
+  $('#pNew')?.addEventListener('click', ()=>proposeDialog(a));
+  $('#pWithdraw')?.addEventListener('click', ()=>dialog({ title:'Withdraw your motion?', ok:'Withdraw', okClass:'sell', body:'<p>The vote closes and nothing changes. You can start a new one later.</p>',
+    onOk: async()=>{ const { error } = await sb.rpc('withdraw_petition',{ p_petition:openPet(a).id }); if(error) throw error; toast('Motion withdrawn'); await loadPersonal(); renderView(); } }));
+  for(const b of document.querySelectorAll('#filePanel [data-vote]')) b.onclick=async()=>{ const v=openPet(a); if(!v) return;
+    const { data, error } = await busy(b,'Voting…',()=>sb.rpc('vote_petition',{ p_petition:v.id, p_yes:b.dataset.vote==='1' }));
+    if(error){ toast(msgOf(error), true); await loadPersonal(); return renderView(); }
+    if(data.status==='passed'){ toast(v.action==='delete'?`“${v.assignment_name}” is deleted and prices are corrected.`:'The change is in. Filings re-scored and prices corrected.', false, {title:'Motion carried', scrawl:'so ordered.'}); await loadAll(); return render(); }
+    if(data.status==='rejected') toast('Voted down. The assignment stays as it is.', false, {title:'Motion fails', scrawl:'nay.'});
+    else toast(b.dataset.vote==='1'?'Yes vote counted.':'No vote counted.');
+    await loadPersonal(); renderView(); };
+  for(const b of document.querySelectorAll('#filePanel [data-fix]')) b.onclick=()=>fixDialog(S.grades.find(g=>g.id===Number(b.dataset.fix)));
   if(!$('#fGot')) return;
   const sync=()=>{ ui.got=$('#fGot').value; ui.out=$('#fOut').value; renderPreview(); };
   $('#fGot').addEventListener('input', sync); $('#fOut').addEventListener('input', sync); renderPreview();
@@ -922,7 +1038,7 @@ function bindPanel(){
     if(!pv) return err.textContent='Enter your score.'; if(pv.bad) return err.textContent=pv.bad;
     const n=S.mine.length;
     dialog({ title:`File ${pv.score.toFixed(1)}% on "${a.name}"?`, ok:'File report',
-      body:`<p>Filings are final, like a real earnings report.${n>1?` This mark counts in all ${n} of your leagues.`:''} Please enter the real mark: your league-mates are trusting these numbers with their money.</p>`,
+      body:`<p>Check it carefully: you get one typo fix within the hour, and after that only a league vote can change it.${n>1?` This mark counts in all ${n} of your leagues.`:''} Please enter the real mark: your league-mates are trusting these numbers with their money.</p>`,
       onOk: async()=>{ const { data, error } = await sb.rpc('file_assignment',{ p_assignment:a.id, p_got:Number(ui.got), p_out_of:Number(ui.out ?? a.out_of) });
         if(error) throw error;
         const here=(data.leagues||[]).find(x=>x.league_id===S.active)||{};
@@ -942,6 +1058,8 @@ function bindFile(){
   $('#bClosed').onchange=e=>{ ui.closed=e.target.checked; re(); };
   $('#bNew').onclick=()=>{ ui.mode='new'; if(!ui.newName && ui.q) ui.newName=ui.q; renderPanel(); bindPanel(); $('#nA').focus(); if(window.innerWidth<860) $('#filePanel').scrollIntoView({behavior:'smooth', block:'start'}); };
   bindBoard(); renderPanel(); bindPanel();
+  for(const b of document.querySelectorAll('.motions [data-asg]')) b.onclick=()=>selectAsg(Number(b.dataset.asg));
+  for(const b of document.querySelectorAll('.block [data-fix]')) b.onclick=()=>fixDialog(S.grades.find(g=>g.id===Number(b.dataset.fix)));
   $('#fReset').onclick=()=>dialog({ title:'Reset all baselines?', ok:'Reset baselines', okClass:'sell',
     body:`<p>Your next mark in each subject will set a new baseline instead of moving your price. Your prices and cash stay the same. You can only do this once every 30 days.</p>`,
     onOk: async()=>{ const { error } = await sb.rpc('reset_baselines'); if(error) throw error; toast('Baselines reset. Fresh start.'); await loadAll(); render(); } });
@@ -1038,7 +1156,7 @@ function viewLeague(){
   </div>
   <section class="block"><h2>Trading floor</h2>${feed.length?`<ul class="list feed">${feed.map(x=>{ let p, title, body;
       if(x.e){ const e=x.e; p=S.byId[e.player_id]; if(!p) return '';
-        title = e.event==='ipo'?`${esc(p.display_name)} listed`:e.event==='baseline'?`${esc(p.display_name)} set a ${esc(e.subject)} baseline`:e.event==='study'?`${esc(p.display_name)} finished a study session`:`${esc(p.display_name)} filed ${esc(e.assignment||e.subject+' '+String(KIND[e.kind]||'').toLowerCase())}`;
+        title = e.event==='ipo'?`${esc(p.display_name)} listed`:e.event==='baseline'?`${esc(p.display_name)} set a ${esc(e.subject)} baseline`:e.event==='study'?`${esc(p.display_name)} finished a study session`:e.event==='correction'?`${esc(p.display_name)}'s ${esc(e.assignment||e.subject)} was corrected`:`${esc(p.display_name)} filed ${esc(e.assignment||e.subject+' '+String(KIND[e.kind]||'').toLowerCase())}`;
         body = e.event==='ipo'?'Opened at P$100.00':e.event==='baseline'?(e.assignment?esc(e.assignment):'First mark in this subject'):e.event==='study'?`${Number(e.minutes)} minutes of focus`:`<span class="${cls(e.move_pct)}">${pct(e.move_pct)}</span> · now ${money(e.new_price)}`; }
       else { const t=x.tr, a=S.byId[t.player_id], st=S.byId[t.stock_id]; if(!a||!st) return ''; p=a;
         title=`${esc(a.display_name)} ${t.side==='buy'?'bought':'sold'} ${esc(st.display_name)}`; body=slipHTML(t); }
@@ -1131,6 +1249,7 @@ function viewRules(){
    <h2 style="margin-top:10px">Your price</h2>
    <p>Everyone lists at P$100.00. When you file a mark, it's compared to your usual score in that subject, a running average of your recent marks. Beat your usual and your price rises. Fall short and it drops. A student going from 55% to 68% climbs fast. A student who always gets 95% holds steady and drifts up slowly as a reliable blue chip.</p>
    <p>Marks are filed under assignments that everyone in the league shares. Find your assignment in the list, or create it if nobody has yet. Each assignment stays open for 5 days, and you can file on it once. League-mates can see how many people filed it, but never anyone's score.</p>
+   <p><b>Mistakes happen.</b> Typed your mark wrong? You get one fix within an hour of filing. Wrong “out of”, a typo in the name, or a joke assignment? Anyone in the league can propose a fix. It's open for 48 hours and passes with 3 yes votes (or a majority in leagues under 6 people), as long as yes beats no. When it passes, every filing on that assignment is re-scored and the stocks get a correction on the tape. Deleting an assignment reverses the price moves its filings caused.</p>
    <p>Your first mark in a subject sets the baseline and doesn't move your price. A single filing can move your price by at most 15%, and no price falls below P$5.</p>
    <h2 style="margin-top:26px">Bigger tests move more</h2>
    <table style="max-width:420px"><thead><tr><th>Type</th><th class="n">Weight</th><th class="n">10 points above usual</th></tr></thead><tbody>
