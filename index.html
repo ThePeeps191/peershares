@@ -403,24 +403,29 @@ const SB_URL = 'https://wyvzumzirhbltwpaelcm.supabase.co';
 const SB_KEY = 'sb_publishable_CKLBZqGs1n05gPZ4wv_dDA_RzYXxqw7';
 const EMAIL_DOMAIN = 'players.peershares.local';
 const WEIGHTS = {quiz:.5, assignment:.75, test:1.25, exam:2};
-const RULE_KEYS = ['filings_day','move_cap','daily_cap','hold_hours','position_cap','dividend'];
+const RULE_KEYS = ['grade_scale','filings_day','move_cap','daily_cap','hold_hours','position_cap','dividend','max_players'];
+const PRESET_KEYS = RULE_KEYS.filter(k=>k!=='max_players');
 const PRESETS = {
-  fair:  {name:'Fair play', blurb:'The standard rules. Steady, honest, hard to game.', filings_day:8, move_cap:15, daily_cap:15, hold_hours:6, position_cap:500, dividend:5},
-  strict:{name:'Strict', blurb:'For serious study pacts. Slow, careful, no flipping.', filings_day:4, move_cap:10, daily_cap:10, hold_hours:24, position_cap:300, dividend:5},
-  chaos: {name:'Chaos', blurb:'Anything goes. Huge swings, instant flips, fat dividends.', filings_day:30, move_cap:50, daily_cap:100, hold_hours:0, position_cap:5000, dividend:10},
+  fair:  {name:'Fair play', blurb:'The standard rules. Steady, honest, hard to game.', grade_scale:1, filings_day:8, move_cap:15, daily_cap:15, hold_hours:6, position_cap:500, dividend:5},
+  strict:{name:'Strict', blurb:'For serious study pacts. Slow, careful, no flipping.', grade_scale:1, filings_day:4, move_cap:10, daily_cap:10, hold_hours:24, position_cap:300, dividend:5},
+  chaos: {name:'Chaos', blurb:'Anything goes. Huge swings, instant flips, fat dividends.', grade_scale:1, filings_day:30, move_cap:50, daily_cap:100, hold_hours:0, position_cap:5000, dividend:10},
 };
+const RULE_DEFAULTS = {...PRESETS.fair, max_players:40};
 const RULE_INFO = {
+  grade_scale:{label:'Grade scaling', min:0.5, max:2, step:0.05, unit:'×'},
   filings_day:{label:'Filings that move prices, per day', min:1, max:30, step:1, unit:''},
   move_cap:{label:'Biggest move from one filing', min:5, max:50, step:1, unit:'%'},
   daily_cap:{label:'Biggest rise from grades, per day', min:5, max:100, step:1, unit:'%'},
   hold_hours:{label:'Hold time before selling', min:0, max:48, step:1, unit:' h'},
   position_cap:{label:'Most shares of one player', min:50, max:5000, step:50, unit:''},
   dividend:{label:'Dividend on each rise', min:0, max:10, step:0.5, unit:'%'},
+  max_players:{label:'Max players', min:1, max:100, step:1, unit:''},
 };
-const rulesOf = L => L ? ('rules' in L && L.rules ? Object.fromEntries(RULE_KEYS.map(k=>[k, Number(L.rules[k])])) : Object.fromEntries(RULE_KEYS.map(k=>[k, Number(L['rule_'+k] ?? PRESETS.fair[k])]))) : {...PRESETS.fair};
-const presetOf = r => Object.keys(PRESETS).find(k=>RULE_KEYS.every(x=>Number(PRESETS[k][x])===Number(r[x])));
+const rulesOf = L => L ? ('rules' in L && L.rules ? Object.fromEntries(RULE_KEYS.map(k=>[k, Number(L.rules[k] ?? RULE_DEFAULTS[k])])) : Object.fromEntries(RULE_KEYS.map(k=>[k, Number(L['rule_'+k] ?? RULE_DEFAULTS[k])]))) : {...RULE_DEFAULTS};
+const presetOf = r => Object.keys(PRESETS).find(k=>PRESET_KEYS.every(x=>Number(PRESETS[k][x])===Number(r[x])));
+const scaleText = v => `${+Number(v).toFixed(2)}×`;
 const rulesBadge = r => { const k=presetOf(r); return `<span class="tag ${k==='chaos'?'vote':''}">${k?PRESETS[k].name:'Custom rules'}</span>`; };
-const ruleText = (k,v) => k==='hold_hours' ? (v ? `${v} hour${v===1?'':'s'}` : 'none') : k==='position_cap' ? `${v.toLocaleString()} shares` : k==='filings_day' ? `${v} a day` : `${v}%`;
+const ruleText = (k,v) => k==='grade_scale' ? (v===1 ? '1× (standard)' : `${scaleText(v)} ${v<1?'(steadier stocks)':'(wilder stocks)'}`) : k==='max_players' ? `${v} player${v===1?'':'s'}` : k==='hold_hours' ? (v ? `${v} hour${v===1?'':'s'}` : 'none') : k==='position_cap' ? `${v.toLocaleString()} shares` : k==='filings_day' ? `${v} a day` : `${v}%`;
 const COMMON_SUBJECTS = ['Math','English','Science','Social Studies','Physics','Chemistry','Biology','French','Spanish','Phys Ed','Health','Computer Science','Art','Music','Drama','CTS'];
 const mySubjects = () => S.subj?.subjects || [];
 const takes = subject => mySubjects().includes(initcap(subject));
@@ -917,10 +922,11 @@ function previewFiling(subject, kind, got, out){
   if(got==='' || got==null || !(out>0)) return null;
   const score=r2(Number(got)/out*100); if(isNaN(score)||score<0||score>110) return {bad:'Scores must work out to between 0% and 110%.'};
   const b=S.baselines.find(x=>x.subject===subj); const price=S.me.price;
-  const strong=.18*w*Math.max(0,score-75), rel=b ? .5*w*(score-b.ema) : 0;
+  const R=rulesOf(S.league), sc=R.grade_scale;
+  const strong=sc*.18*w*Math.max(0,score-75), rel=b ? sc*.5*w*(score-b.ema) : 0;
   let run=0; if(score>=85){ for(const g of S.grades){ if(Number(g.score)<85) break; run++; } }
-  const bonus=score>=85 ? Math.min(2.5,.5*run) : 0;
-  const R=rulesOf(S.league), mine=S.events.filter(e=>e.player_id===S.me.id && /^(filing|baseline)$/.test(e.event) && e.counted!==false && Date.now()-e.t<864e5);
+  const bonus=score>=85 ? sc*Math.min(2.5,.5*run) : 0;
+  const mine=S.events.filter(e=>e.player_id===S.me.id && /^(filing|baseline)$/.test(e.event) && e.counted!==false && Date.now()-e.t<864e5);
   let mv=Math.max(-R.move_cap,Math.min(R.move_cap, rel+strong+bonus)), capped=false, overCount=mine.length>=R.filings_day;
   const up=mine.reduce((a,e)=>a+Math.max(0,Number(e.move_pct)),0);
   if(overCount){ mv=0; } else if(mv>0 && mv>R.daily_cap-up){ capped=true; mv=Math.max(0,R.daily_cap-up); }
@@ -1087,6 +1093,7 @@ function renderPreview(){
   if(!pv.first) parts.push(`${pct(pv.rel)} vs your ${pv.base.toFixed(1)}% usual`);
   if(pv.strong>0) parts.push(`${pct(pv.strong)} for a strong mark`);
   if(pv.bonus>0) parts.push(`${pct(pv.bonus)} streak bonus`);
+  if(parts.length && pv.R.grade_scale!==1) parts.push(`all at this league's ${scaleText(pv.R.grade_scale)} grade scaling`);
   box.innerHTML = `<div class="stat" style="margin:0"><div>Score<b>${pv.score.toFixed(1)}%</b></div>${pv.first?'':`<div>Your usual<b>${pv.base.toFixed(1)}%</b></div>`}<div>Move<b class="${cls(pv.move)}">${pct(pv.move)}</b></div></div>
       <p class="num" style="margin:6px 0 0">${money(S.me.price)} → <b>${money(pv.newPrice)}</b> in ${esc(S.league?.name||'')}</p>
       ${parts.length?`<p class="hint" style="margin-top:4px">${parts.join(', ')}.</p>`:''}
@@ -1255,7 +1262,7 @@ function viewLeague(){
    <div style="display:grid;gap:20px;align-content:start"><div class="panel"><h2>Invite friends</h2><p>${L.is_public?'Anyone can find this league under <b>All leagues</b>, or you can share the code.':'Share this code. Friends create an account, open <b>All leagues</b>, and enter it.'}</p>
     <div class="big" style="letter-spacing:.08em">${esc(L.code)}</div>
     <button class="btn primary" data-copy style="margin-top:14px">Copy invite code</button>
-    <p class="hint">Leagues hold up to 40 players. Only members can see the stocks in this league.${L.require_approval?' You approve everyone who joins.':''}</p>
+    <p class="hint">This league holds up to ${rulesOf(L).max_players} players (${S.players.length} now)${S.players.length>=rulesOf(L).max_players?', so it\'s full':''}. Only members can see the stocks in this league.${L.require_approval?' You approve everyone who joins.':''}</p>
     ${boss?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn" id="lSettings">League settings</button><button class="btn" id="lRules">House rules</button><button class="btn ghost" id="lCode">New invite code</button><button class="btn ghost" id="lManage" aria-pressed="${!!manage}">${manage?'Done managing':'Manage players'}</button></div>`:''}</div>
    ${(()=>{ const r=rulesOf(L), k=presetOf(r); return `<div class="panel"><h2 style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">House rules ${rulesBadge(r)}</h2>
      <p class="hint" style="margin-top:0">${k?PRESETS[k].blurb:'The commissioner has set custom limits for this league.'}</p>
@@ -1320,7 +1327,7 @@ function viewHub(){
   ${S.myRequests.length?`<section class="block"><h2>Waiting for approval</h2><ul class="list">${S.myRequests.map(r=>`<li><span class="grow">${lg(S.leagues[r.league_id]||{name:'A league',hue:0})}<br><span class="muted" style="font-size:13px">as ${esc(r.ticker)} · asked ${ago(r.created_at)}</span></span><button class="btn small ghost" data-cancelreq="${esc(r.league_id)}">Cancel request</button></li>`).join('')}</ul><p class="hint">The commissioner lets people in. You'll see the league in your list once they do.</p></section>`:''}
   <div class="grid2">
    <section class="block" style="margin-top:20px"><h2>Public leagues</h2>
-    ${pub.length?`<ul class="list">${pub.map(l=>`<li><span class="grow">${lg(l)}<br><span class="muted" style="font-size:14px">${esc(l.description||'No description')}</span></span><span class="tag">${l.members} player${l.members===1?'':'s'}</span><span class="tag">${money(l.start_cash)} start</span>${rulesBadge(rulesOf(l))}<button class="btn small primary" data-joinpub="${esc(l.id)}">Join</button></li>`).join('')}</ul>`
+    ${pub.length?`<ul class="list">${pub.map(l=>`<li><span class="grow">${lg(l)}<br><span class="muted" style="font-size:14px">${esc(l.description||'No description')}</span></span><span class="tag">${l.members} / ${rulesOf(l).max_players} players</span><span class="tag">${money(l.start_cash)} start</span>${rulesBadge(rulesOf(l))}${l.members>=rulesOf(l).max_players?'<button class="btn small" disabled>Full</button>':`<button class="btn small primary" data-joinpub="${esc(l.id)}">Join</button>`}</li>`).join('')}</ul>`
       :'<p class="muted">No public leagues to join right now. Start one and make it public.</p>'}</section>
    <div style="margin-top:20px;display:grid;gap:20px">
     <form class="panel" id="joinForm" novalidate><h2>Join with a code</h2>
@@ -1341,16 +1348,18 @@ function viewHub(){
 function rulesFields(r){
   return `<div class="tabs" role="tablist" style="margin-bottom:10px">${Object.entries(PRESETS).map(([k,v])=>`<button type="button" role="tab" data-preset="${k}" aria-selected="${presetOf(r)===k}">${v.name}</button>`).join('')}</div>
    <p class="hint" id="rBlurb" style="margin-top:0">${presetOf(r)?PRESETS[presetOf(r)].blurb:'Custom rules.'}</p>
-   <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 12px">${RULE_KEYS.map(k=>{ const I=RULE_INFO[k]; return `<div><label for="r-${k}">${I.label}</label><input type="number" id="r-${k}" data-rule="${k}" min="${I.min}" max="${I.max}" step="${I.step}" value="${r[k]}" inputmode="decimal"></div>`; }).join('')}</div>`;
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 12px">${RULE_KEYS.map(k=>{ const I=RULE_INFO[k]; return `<div><label for="r-${k}">${I.label}</label><input type="number" id="r-${k}" data-rule="${k}" min="${I.min}" max="${I.max}" step="${I.step}" value="${r[k]}" inputmode="decimal"></div>`; }).join('')}</div>
+   <p class="hint">Grade scaling multiplies every mark's move before the caps. Below 1× makes stocks steadier; above 1× makes them more volatile. Max players can be set below the current count: nobody is removed, but nobody new can join until there's room. Presets don't change max players.</p>`;
 }
 function bindRulesFields(){
   const sync=()=>{ const r=readRules(), k=presetOf(r); for(const b of document.querySelectorAll('[data-preset]')) b.setAttribute('aria-selected', b.dataset.preset===k); $('#rBlurb').textContent=k?PRESETS[k].blurb:'Custom rules.'; };
-  for(const b of document.querySelectorAll('[data-preset]')) b.onclick=()=>{ const P=PRESETS[b.dataset.preset]; for(const k of RULE_KEYS) $('#r-'+k).value=P[k]; sync(); };
+  for(const b of document.querySelectorAll('[data-preset]')) b.onclick=()=>{ const P=PRESETS[b.dataset.preset]; for(const k of PRESET_KEYS) $('#r-'+k).value=P[k]; sync(); };
   for(const i of document.querySelectorAll('[data-rule]')) i.oninput=sync;
 }
 function readRules(){ return Object.fromEntries(RULE_KEYS.map(k=>[k, Number($('#r-'+k).value)])); }
-function checkRules(r){ for(const k of RULE_KEYS){ const I=RULE_INFO[k]; if(!(r[k]>=I.min && r[k]<=I.max)) throw new Error(`${I.label} must be ${I.min} to ${I.max}${I.unit.trim()?I.unit.trim()==='h'?' hours':I.unit:''}.`); } }
-const rulesArgs = (L, r) => ({ p_league:L, p_filings_day:Math.round(r.filings_day), p_move_cap:r.move_cap, p_daily_cap:r.daily_cap, p_hold_hours:r.hold_hours, p_position_cap:Math.round(r.position_cap), p_dividend:r.dividend });
+function checkRules(r){ for(const k of RULE_KEYS){ const I=RULE_INFO[k]; if(!(r[k]>=I.min && r[k]<=I.max)) throw new Error(`${I.label} must be ${I.min} to ${I.max}${I.unit.trim()?I.unit.trim()==='h'?' hours':I.unit:''}.`); }
+  if(r.max_players!==Math.round(r.max_players)) throw new Error('Max players must be a whole number.'); }
+const rulesArgs = (L, r) => ({ p_league:L, p_filings_day:Math.round(r.filings_day), p_move_cap:r.move_cap, p_daily_cap:r.daily_cap, p_hold_hours:r.hold_hours, p_position_cap:Math.round(r.position_cap), p_dividend:r.dividend, p_grade_scale:r.grade_scale ?? 1, p_max_players:Math.round(r.max_players ?? 40) });
 function rulesDialog(L){
   dialog({ title:`House rules for ${L.name}`, ok:'Save rules',
     body:`<p>Pick a preset or tune each limit. Every change is posted to the league, so players always know the rules they're playing under.</p>${rulesFields(rulesOf(L))}`,
@@ -1445,7 +1454,7 @@ function viewRules(){
     ${Object.keys(KIND).map(k=>{ const w=WEIGHTS[k]; return `<tr><td>${KIND[k]}</td><td class="n">×${w}</td><td class="n up">${pct(Math.min(15,.5*w*10+.18*w*5))}</td><td class="n up">${pct(Math.min(15,.18*w*20))}</td></tr>`; }).join('')}
    </tbody></table>
    <h2 style="margin-top:26px">House rules</h2>
-   <p>Each league's commissioner sets its house rules: how many filings a day move prices, the biggest move from one filing, the biggest daily rise, how long you hold before selling, the most shares of one player, and the dividend rate. Presets make it quick: <b>Fair play</b> (the standard numbers on this page), <b>Strict</b> for serious study pacts, and <b>Chaos</b> for anything-goes leagues. Every league shows its rules on its League page and in the public list, and every change is posted to its members. One limit is the same everywhere: 30 filings per person per day.</p>
+   <p>Each league's commissioner sets its house rules: grade scaling (from 0.5×, where every mark is worth half as much and stocks stay steady, up to 2×, where every mark counts double and stocks swing hard), how many filings a day move prices, the biggest move from one filing, the biggest daily rise, how long you hold before selling, the most shares of one player, the dividend rate, and how many players the league holds (up to 100). Presets make it quick: <b>Fair play</b> (the standard numbers on this page), <b>Strict</b> for serious study pacts, and <b>Chaos</b> for anything-goes leagues. Every league shows its rules on its League page and in the public list, and every change is posted to its members. One limit is the same everywhere: 30 filings per person per day.</p>
    <h2 style="margin-top:26px">Leagues</h2>
    <p>You can be in up to 5 leagues at once: private ones with an invite code, and public ones anyone can join. Each league is its own economy with its own cash, prices and shareholders, so money never moves between leagues. Your grades belong to you, so one filing moves your stock in every league you're in. You can have a different name, colour, icon and motto in each.</p>
    <p>Whoever starts a league runs it as commissioner. They pick the starting cash (P$5,000, P$10,000 or P$25,000), can rename it, change its colour and description, make it public or private, and remove players. When a stock leaves a league, every outside shareholder is paid the current price, so nobody loses an investment.</p>
