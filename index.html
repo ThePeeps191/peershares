@@ -11,6 +11,10 @@
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Figtree:wght@400..800&family=Permanent+Marker&display=swap" rel="stylesheet">
+<script>/* settings: apply saved appearance before first paint */
+try{ const P=JSON.parse(localStorage.getItem('ps_prefs'))||{}, d=document.documentElement;
+  if(P.theme==='light'||P.theme==='dark') d.dataset.theme=P.theme;
+  if(P.text) d.dataset.text=P.text; if(P.motion==='reduce') d.dataset.motion='reduce'; if(P.tape===false) d.dataset.tape='off'; if(P.compact) d.dataset.density='compact'; }catch(e){}</script>
 <style>
 :root{color-scheme:light dark;--lh:222;
 --bg:light-dark(#f3f4f5,#000);--stripe:light-dark(#14161b0b,#ffffff0e);--slip:#f7da45;--slipink:#1d1a0c;--pen:light-dark(#c8281e,#ff7a6b);
@@ -187,6 +191,28 @@ input:focus,select:focus{outline:2.5px solid var(--accent);outline-offset:0}
  .brand{font-size:17px}.brand img{width:30px;height:30px}.brand .wm{display:none}.brand.nologo .mono{display:grid}.lobby .brand .wm{display:inline}.lobby .brand .mono{display:none}
  .lsel{flex:1 1 0;width:0;max-width:none}
 }
+:root[data-text=large]{font-size:112.5%}:root[data-text=larger]{font-size:125%}
+:root[data-text=large] body{font-size:1.125em}:root[data-text=larger] body{font-size:1.25em}
+:root[data-motion=reduce] *,:root[data-motion=reduce] *::before,:root[data-motion=reduce] *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+:root[data-tape=off] .tape{display:none}
+:root[data-density=compact] section.block{margin-top:20px}:root[data-density=compact] .panel{padding:14px 16px 16px}
+.set-grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));margin-top:20px}
+.set-grid .panel h2{margin:0 0 4px}
+.seg{display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--card2);flex-wrap:wrap}
+.seg label{flex:1;margin:0;min-width:70px}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg span{display:flex;align-items:center;justify-content:center;min-height:38px;padding:0 10px;border-radius:10px;font-weight:700;color:var(--mute);cursor:pointer}
+.seg input:checked+span{background:var(--card);color:var(--ink);box-shadow:0 1px 3px #0000001f}
+.seg input:focus-visible+span{outline:2.5px solid var(--accent)}
+.sw{display:flex;align-items:center;gap:14px;margin:14px 0 0;font-weight:600;cursor:pointer}
+.sw .t{flex:1}.sw .t small{display:block;font-weight:400;color:var(--mute);font-size:13px;margin-top:2px}
+.sw input{appearance:none;flex:none;width:46px;height:28px;border-radius:999px;background:var(--line);position:relative;cursor:pointer;margin:0;transition:background .2s}
+.sw input::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:transform .2s var(--ease)}
+.sw input:checked{background:var(--accent)}.sw input:checked::after{transform:translateX(18px)}
+.sw input:focus-visible{outline:2.5px solid var(--accent);outline-offset:2px}
+.set-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.set-err{color:var(--down);font-weight:600;font-size:14px;margin:8px 0 0;min-height:1em}
+.bar .setlink{display:none}.lobby .bar .setlink{display:inline-flex}
 </style>
 <div id="app" hidden>
  <header class="top">
@@ -194,6 +220,7 @@ input:focus,select:focus{outline:2.5px solid var(--accent);outline-offset:0}
    <a class="brand" href="#market" aria-label="PeerShares"><img src="PeerShares.jpg" alt="" onerror="this.parentNode.classList.add('nologo');this.remove()"><span class="wm">PeerShares</span><span class="mono" aria-hidden="true">P$</span></a>
    <select class="lsel" id="lsel" aria-label="Switch league"></select>
    <button class="btn small" id="hProfile" aria-label="Your profile, settings and log out"><span class="tk" id="hTk">YOU</span></button>
+   <a class="btn small ghost setlink" href="#settings">Settings</a>
    <button class="btn small ghost" data-logout>Log out</button>
   </div>
   <nav class="nav" aria-label="Sections"></nav>
@@ -450,7 +477,8 @@ const NAV = [['market','Market','<path d="M4 19V10M10 19V5M16 19v-7M22 19H2"/>']
   ['file','File','<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M12 11v6M9 14h6"/>'],['study','Study','<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>'],
   ['league','League','<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>'],
   ['leagues','All leagues','<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',1],
-  ['rules','How it works','<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',1]];
+  ['rules','How it works','<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',1],
+  ['settings','Settings','<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',1]];
 const icon = (k, c='ic') => `<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]||ICONS.star}</svg>`;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -484,6 +512,7 @@ function toast(msg, bad, o={}){ const t=document.createElement('div'); t.classNa
   const now=new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
   t.innerHTML=`<div><b>${esc(o.title||(bad?'Order rejected':'Confirmed'))}</b><span class="msg"></span>${bad?'':`<span class="scr">${esc(o.scrawl||SCRAWL[Math.floor(Math.random()*SCRAWL.length)])}</span>`}</div><span class="t">${esc(now)}</span>`; t.querySelector('.msg').textContent=msg; const box=$('#toasts'); box.append(t); try{ if(box.matches(':popover-open')) box.hidePopover(); box.showPopover(); }catch(e){}
   setTimeout(()=>{ t.remove(); if(!box.childElementCount){ try{ box.hidePopover(); }catch(e){} } }, 4800); }
+const feedToast = (...a) => { if(!(store.get('ps_prefs')||{}).quiet) toast(...a); };
 function show(id){ for(const s of ['auth','app','host']) $('#'+s).hidden = s!==id; $('#boot').hidden = true; }
 const tk = p => p ? `<span class="tk" style="--h:${Number(p.hue)||0}">${icon(p.icon)}${esc(p.ticker)}</span>` : '';
 const lg = l => l ? `<span class="lg" style="--h:${Number(l.hue)||0}"><i></i>${esc(l.name)}</span>` : '';
@@ -642,9 +671,9 @@ function subscribe(){
   S.chan = sb.channel('league-'+S.active)
     .on('postgres_changes',{event:'INSERT',schema:'public',table:'price_events',filter:f}, ({new:e})=>{
       const p=S.byId[e.player_id];
-      if(p && p.user_id!==S.uid && e.event==='filing') toast(`${p.ticker} ${pctT(Number(e.move_pct))} on ${e.assignment||('a '+e.subject+' '+String(e.kind||'').toLowerCase())}`, false, {title:'On the tape', scrawl: Number(e.move_pct)>3?'buy buy buy!':Number(e.move_pct)>0?'steady gains.':'ouch. buy the dip?'});
-      if(p && p.user_id!==S.uid && e.event==='study') toast(`${p.ticker} just studied for ${e.minutes} minutes`, false, {title:'On the tape', scrawl:'grinding.'});
-      if(!p && e.event==='ipo') toast('A new stock just listed in your league', false, {title:'Fresh IPO', scrawl:'get in early!'});
+      if(p && p.user_id!==S.uid && e.event==='filing') feedToast(`${p.ticker} ${pctT(Number(e.move_pct))} on ${e.assignment||('a '+e.subject+' '+String(e.kind||'').toLowerCase())}`, false, {title:'On the tape', scrawl: Number(e.move_pct)>3?'buy buy buy!':Number(e.move_pct)>0?'steady gains.':'ouch. buy the dip?'});
+      if(p && p.user_id!==S.uid && e.event==='study') feedToast(`${p.ticker} just studied for ${e.minutes} minutes`, false, {title:'On the tape', scrawl:'grinding.'});
+      if(!p && e.event==='ipo') feedToast('A new stock just listed in your league', false, {title:'Fresh IPO', scrawl:'get in early!'});
       queueReload(); })
     .on('postgres_changes',{event:'INSERT',schema:'public',table:'trades',filter:f}, ()=>queueReload())
     .on('postgres_changes',{event:'INSERT',schema:'public',table:'league_log',filter:f}, ({new:g})=>{ if(g.user_id!==S.uid) toast(`New rules: ${g.summary}.`, false, {title:'House rules changed', scrawl:'read the fine print.'}); queueReload(); })
@@ -720,7 +749,7 @@ function defaultProfile(){
 }
 $('#hProfile').onclick = () => {
   const me=S.me;
-  dialog({ title:`Your profile in ${S.league?.name||'this league'}`, ok:'Save changes', body: `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 6px"><a class="btn small" href="#leagues" data-close>All leagues</a><a class="btn small" href="#rules" data-close>How it works</a>${S.isAdmin?'<a class="btn small" href="#admin" data-close>Front office</a>':''}<button type="button" class="btn small" data-close data-subjects>My subjects</button><button type="button" class="btn ghost small" data-logout>Log out</button></div>` + profileFields(me) +
+  dialog({ title:`Your profile in ${S.league?.name||'this league'}`, ok:'Save changes', body: `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 6px"><a class="btn small" href="#leagues" data-close>All leagues</a><a class="btn small" href="#rules" data-close>How it works</a>${S.isAdmin?'<a class="btn small" href="#admin" data-close>Front office</a>':''}<button type="button" class="btn small" data-close data-subjects>My subjects</button><a class="btn small" href="#settings" data-close>Settings</a><button type="button" class="btn ghost small" data-logout>Log out</button></div>` + profileFields(me) +
       `<p class="hint">Each league has its own profile. Your ticker ${esc(me.ticker)} can't change.</p>`,
     onOpen: bindProfilePreview,
     onOk: async()=>{ const a=profileArgs(); if(!a.p_display_name) throw new Error('Add a display name.');
@@ -737,12 +766,12 @@ window.addEventListener('hashchange', ()=>{
 function render(){ renderChrome(); renderView(); }
 function renderView(){
   for(const o of S.observers) o.disconnect(); S.observers=[];
-  let r=route(); if(!S.me && r!=='rules' && r!=='admin') r='leagues';
+  let r=route(); if(!S.me && r!=='rules' && r!=='admin' && r!=='settings') r='leagues';
   const base=r.startsWith('stock-')?'market':r;
   for(const a of document.querySelectorAll('.nav a')){ if(a.getAttribute('href')==='#'+base) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); }
   const v=$('#view');
   if(r.startsWith('stock-')) v.innerHTML = viewStock(r.slice(6));
-  else v.innerHTML = ({market:viewMarket, portfolio:viewPortfolio, file:viewFile, study:viewStudy, league:viewLeague, leagues:viewHub, rules:viewRules, admin:viewAdmin}[r]||viewMarket)();
+  else v.innerHTML = ({market:viewMarket, portfolio:viewPortfolio, file:viewFile, study:viewStudy, league:viewLeague, leagues:viewHub, rules:viewRules, admin:viewAdmin, settings:viewSettings}[r]||viewMarket)();
   for(const t of v.querySelectorAll('table.stack')){ const hs=[...t.querySelectorAll('thead th')].map(th=>th.textContent); for(const tr of t.querySelectorAll('tbody tr')) [...tr.cells].forEach((c,i)=>c.dataset.l=hs[i]||''); }
   mountCharts(); bindView(r);
 }
@@ -1538,9 +1567,93 @@ function bindView(r){
   if(r==='league') bindLeague();
   if(r==='leagues') bindHub();
   if(r==='admin') bindAdmin();
+  if(r==='settings') bindSettings();
   for(const b of document.querySelectorAll('[data-copy]')) b.onclick=async()=>{ try{ await navigator.clipboard.writeText(S.league.code); toast('Invite code copied'); }catch{ toast('Copy failed. The code is '+S.league.code, true); } };
   study.renderBadge();
 }
+
+/* ---------- SETTINGS ---------- */
+const PREF_KEY='ps_prefs';
+const prefs = () => store.get(PREF_KEY) || {};
+function applyPrefs(P=prefs()){ const d=document.documentElement;
+  if(P.theme==='light'||P.theme==='dark') d.dataset.theme=P.theme; else delete d.dataset.theme;
+  if(P.text && P.text!=='normal') d.dataset.text=P.text; else delete d.dataset.text;
+  if(P.motion==='reduce') d.dataset.motion='reduce'; else delete d.dataset.motion;
+  if(P.tape===false) d.dataset.tape='off'; else delete d.dataset.tape;
+  if(P.compact) d.dataset.density='compact'; else delete d.dataset.density;
+  const dark = P.theme==='dark' || (P.theme!=='light' && matchMedia('(prefers-color-scheme: dark)').matches);
+  for(const m of document.querySelectorAll('meta[name=theme-color]')){ if(P.theme==='light'||P.theme==='dark'){ m.removeAttribute('media'); m.content=dark?'#000000':'#F3F4F5'; } }
+}
+function setPref(k,v){ const P=prefs(); P[k]=v; store.set(PREF_KEY,P); applyPrefs(P); }
+const segHTML = (name, cur, opts) => `<div class="seg" role="radiogroup">${opts.map(([v,l])=>`<label><input type="radio" name="${name}" value="${v}" ${v===cur?'checked':''}><span>${l}</span></label>`).join('')}</div>`;
+const swHTML = (id, on, title, sub) => `<label class="sw" for="${id}"><span class="t">${title}${sub?`<small>${sub}</small>`:''}</span><input type="checkbox" role="switch" id="${id}" ${on?'checked':''}></label>`;
+function viewSettings(){
+  const P=prefs(), u=S.session?.user, uname=u?.user_metadata?.username || (u?.email||'').split('@')[0];
+  return `<div class="head"><h1>Settings</h1><p>Appearance settings are saved on this device. Account changes apply everywhere you log in.</p></div>
+  <div class="set-grid">
+   <section class="panel"><h2>Account</h2>
+    <p class="hint" style="margin-top:0">Logged in as <b style="color:var(--ink)">${esc(uname)}</b>${u?.created_at?` · joined ${esc(dstr(u.created_at))}`:''}</p>
+    ${S.me?`<div class="set-row"><button type="button" class="btn small" id="stProfile">Edit league profile</button><button type="button" class="btn small" data-subjects>My subjects</button></div>`:''}
+    <form id="stPw" autocomplete="on" novalidate>
+     <input type="text" name="username" autocomplete="username" value="${esc(uname)}" hidden readonly>
+     <h3 style="margin:22px 0 0">Change password</h3>
+     <label for="stCur">Current password</label><input type="password" id="stCur" autocomplete="current-password" required>
+     <label for="stNew">New password</label><input type="password" id="stNew" autocomplete="new-password" minlength="8" required>
+     <label for="stNew2">Confirm new password</label><input type="password" id="stNew2" autocomplete="new-password" minlength="8" required>
+     <p class="hint">At least 8 characters. There's no email reset, so pick one you'll remember.</p>
+     <p class="set-err" id="stPwErr" role="alert"></p>
+     <button type="submit" class="btn primary" id="stPwBtn">Update password</button>
+    </form>
+   </section>
+   <section class="panel"><h2>Appearance</h2>
+    <label>Theme</label>${segHTML('stTheme', P.theme||'system', [['system','System'],['light','Light'],['dark','Dark']])}
+    <label>Text size</label>${segHTML('stText', P.text||'normal', [['normal','Normal'],['large','Large'],['larger','Larger']])}
+    ${swHTML('stCompact', !!P.compact, 'Compact layout', 'Less space between sections.')}
+    ${swHTML('stTape', P.tape!==false, 'Ticker tape', 'The scrolling prices under the menu.')}
+    ${swHTML('stMotion', P.motion==='reduce', 'Reduce motion', 'Turns off animations. Your device setting is always respected too.')}
+    <div class="set-row"><button type="button" class="btn small ghost" id="stReset">Reset appearance</button></div>
+   </section>
+   <section class="panel"><h2>Notifications</h2>
+    ${swHTML('stQuiet', !!P.quiet, 'Quiet league pop-ups', 'Hide pop-ups when other players file grades, study or list. Votes, rule changes and your own confirmations still show.')}
+   </section>
+   <section class="panel"><h2>Sessions</h2>
+    <p class="hint" style="margin-top:0">Logged in on a shared or school computer? Log out everywhere to end every session, including this one.</p>
+    <div class="set-row"><button type="button" class="btn small" data-logout>Log out</button><button type="button" class="btn small sell" id="stAll">Log out everywhere</button></div>
+   </section>
+  </div>`;
+}
+function bindSettings(){
+  const on=(n,f)=>{ for(const i of document.querySelectorAll(`input[name=${n}]`)) i.onchange=()=>f(i.value); };
+  on('stTheme', v=>setPref('theme', v==='system'?null:v));
+  on('stText', v=>setPref('text', v==='normal'?null:v));
+  $('#stCompact').onchange=e=>setPref('compact', e.target.checked||null);
+  $('#stTape').onchange=e=>setPref('tape', e.target.checked?null:false);
+  $('#stMotion').onchange=e=>setPref('motion', e.target.checked?'reduce':null);
+  $('#stQuiet').onchange=e=>setPref('quiet', e.target.checked||null);
+  $('#stReset').onclick=()=>{ const q=prefs().quiet; store.set(PREF_KEY, q?{quiet:true}:{}); applyPrefs(); renderView(); toast('Appearance reset'); };
+  if($('#stProfile')) $('#stProfile').onclick=()=>$('#hProfile').click();
+  $('#stAll').onclick=()=>dialog({ title:'Log out everywhere?', ok:'Log out everywhere', okClass:'sell',
+    body:'<p>Every device logged in to this account, including this one, will be signed out.</p>',
+    onOk: async()=>{ study.halt(); const { error } = await sb.auth.signOut({ scope:'global' }); if(error) throw error; } });
+  $('#stPw').onsubmit = async e => { e.preventDefault(); const err=$('#stPwErr'); err.textContent='';
+    const cur=$('#stCur').value, n1=$('#stNew').value, n2=$('#stNew2').value;
+    if(!cur) return err.textContent='Enter your current password.';
+    if(n1.length<8) return err.textContent='New passwords need at least 8 characters.';
+    if(n1!==n2) return err.textContent='The new passwords don\'t match.';
+    if(n1===cur) return err.textContent='That\'s the same as your current password.';
+    await busy($('#stPwBtn'), 'Updating…', async()=>{ try{
+      const email=S.session.user.email;
+      const chk=await sb.auth.signInWithPassword({ email, password:cur });
+      if(chk.error) throw new Error(/invalid/i.test(chk.error.message)?'Your current password is wrong.':chk.error.message);
+      const { error } = await sb.auth.updateUser({ password:n1 });
+      if(error) throw error;
+      for(const id of ['stCur','stNew','stNew2']) $('#'+id).value='';
+      toast('Password updated', false, {title:'Account', scrawl:'locked in.'});
+    }catch(x){ err.textContent=msgOf(x); } });
+  };
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', ()=>applyPrefs());
+applyPrefs();
 
 /* ---------- MARKET VIEW for the site admin (read only) ----------
    Opened at index.html#host, or from the Front office. Needs a logged-in admin account
