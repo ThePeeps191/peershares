@@ -807,14 +807,14 @@ function bindStock(ticker){
   const p=S.byTk[ticker]; if(!p) return;
   const q=$('#qty'), go=$('#tGo');
   const own=()=>holding(S.me.id,p.id)?.shares||0;
-  const fresh=()=>S.trades.filter(t=>t.player_id===S.me.id && t.stock_id===p.id && t.side==='buy' && Date.now()-new Date(t.created_at)<12*3600e3).reduce((a,t)=>a+t.shares,0);
+  const fresh=()=>S.trades.filter(t=>t.player_id===S.me.id && t.stock_id===p.id && t.side==='buy' && Date.now()-new Date(t.created_at)<6*3600e3).reduce((a,t)=>a+t.shares,0);
   const sellable=()=>Math.max(0, own()-fresh());
   const maxBuy=()=>Math.max(0,Math.min(1000, Math.floor(S.me.cash/p.price), 500-own()));
   const upd=()=>{ let n=Math.floor(Number(q.value)); const side=S.ui.side; S.ui.qty=n||1;
     const total=r2((n||0)*p.price); $('#tTotal').textContent=money(total);
     let msg='', ok=n>=1 && n<=1000;
     if(side==='buy'){ if(total>S.me.cash){ ok=false; msg=`You have ${money(S.me.cash)} cash.`; } else if(own()+n>500){ ok=false; msg='Limit: 500 shares of any one player.'; } else msg=`Cash after: ${money(S.me.cash-total)}`; }
-    else { if(n>own()){ ok=false; msg= own() ? `You own ${own()} shares.` : `You don't own any ${p.ticker}. PeerShares has no short selling.`; } else if(n>sellable()){ ok=false; msg=`Shares can be sold 12 hours after you buy them. You can sell ${sellable()} now.`; } else msg=`Cash after: ${money(S.me.cash+total)}`; }
+    else { if(n>own()){ ok=false; msg= own() ? `You own ${own()} shares.` : `You don't own any ${p.ticker}. PeerShares has no short selling.`; } else if(n>sellable()){ ok=false; msg=`Shares can be sold 6 hours after you buy them. You can sell ${sellable()} now.`; } else msg=`Cash after: ${money(S.me.cash+total)}`; }
     $('#tHint').textContent=msg; go.disabled=!ok; go.textContent=`${side==='buy'?'Buy':'Sell'} ${n||0} ${p.ticker}`; };
   q.addEventListener('input', upd);
   for(const b of document.querySelectorAll('[data-q]')) b.onclick=()=>{ const v=b.dataset.q; q.value = v==='max' ? (S.ui.side==='buy'?maxBuy():own()) || 1 : Math.max(1,(Math.floor(Number(q.value))||0)+Number(v)); upd(); };
@@ -1364,7 +1364,7 @@ function viewRules(){
    <p>You can be in up to 5 leagues at once: private ones with an invite code, and public ones anyone can join. Each league is its own economy with its own cash, prices and shareholders, so money never moves between leagues. Your grades belong to you, so one filing moves your stock in every league you're in. You can have a different name, colour, icon and motto in each.</p>
    <p>Whoever starts a league runs it as commissioner. They pick the starting cash (P$5,000, P$10,000 or P$25,000), can rename it, change its colour and description, make it public or private, and remove players. When a stock leaves a league, every outside shareholder is paid the current price, so nobody loses an investment.</p>
    <h2 style="margin-top:26px">Investing</h2>
-   <p>You start with your league's starting cash and 20 founder shares of yourself. Buy shares of anyone in the league, including yourself, up to 500 shares of any one player. You can sell shares 12 hours after you buy them, so the market rewards backing people, not flipping on news.</p>
+   <p>You start with your league's starting cash and 20 founder shares of yourself. Buy shares of anyone in the league, including yourself, up to 500 shares of any one player. You can sell shares 6 hours after you buy them, so the market rewards backing people, not flipping on news.</p>
    <p><b>There is no short selling.</b> Nobody can profit when a friend does badly. Everyone holding your stock is rooting for you.</p>
    <h2 style="margin-top:26px">Getting paid</h2>
    <p><b>Dividends:</b> when a stock rises, every shareholder is paid 5% of the gain per share, in cash. Helping a friend study pays you too.</p>
