@@ -205,6 +205,28 @@ input:focus,select:focus{outline:2.5px solid var(--accent);outline-offset:0}
  </main>
 </div>
 
+<!-- ===== ADMIN MARKET VIEW (read only; index.html#host, admins only) ===== -->
+<style>
+.hbadge{flex:none;font-size:13px;font-weight:700;padding:5px 11px;border-radius:999px;background:#ffffff26;color:#fff;white-space:nowrap}
+.hfilter{max-width:340px;margin:0 0 12px}
+code{font-size:.9em;background:var(--card2);padding:1px 6px;border-radius:6px}
+@media(max-width:720px){.hbadge{display:none}}
+</style>
+<div id="host" hidden>
+ <header class="top">
+  <div class="bar">
+   <a class="brand" href="#host" aria-label="PeerShares market view"><img src="PeerShares.jpg" alt="" onerror="this.parentNode.classList.add('nologo');this.remove()"><span class="wm">PeerShares</span><span class="mono" aria-hidden="true">P$</span></a>
+   <select class="lsel" id="hLsel" aria-label="Pick a league" hidden></select>
+   <span class="hbadge">Admin · read only</span>
+   <button class="btn small ghost" id="hRefresh" hidden>Refresh</button>
+   <button class="btn small ghost" id="hExit">Front office</button>
+  </div>
+  <nav class="nav" id="hNav" aria-label="Host sections" hidden></nav>
+  <div class="tape" id="hTapeWrap" aria-label="Ticker tape: prices and 7-day change" hidden><div id="hTape"></div></div>
+ </header>
+ <main class="wrap"><div id="hView" tabindex="-1"></div></main>
+</div>
+
 <!-- ===== LIVE ACTIVITY (signature) ===== -->
 <style>
 .live{position:sticky;top:10px;z-index:25;margin:14px auto 0;max-width:560px}
@@ -457,7 +479,7 @@ function toast(msg, bad, o={}){ const t=document.createElement('div'); t.classNa
   const now=new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
   t.innerHTML=`<div><b>${esc(o.title||(bad?'Order rejected':'Confirmed'))}</b><span class="msg"></span>${bad?'':`<span class="scr">${esc(o.scrawl||SCRAWL[Math.floor(Math.random()*SCRAWL.length)])}</span>`}</div><span class="t">${esc(now)}</span>`; t.querySelector('.msg').textContent=msg; const box=$('#toasts'); box.append(t); try{ if(box.matches(':popover-open')) box.hidePopover(); box.showPopover(); }catch(e){}
   setTimeout(()=>{ t.remove(); if(!box.childElementCount){ try{ box.hidePopover(); }catch(e){} } }, 4800); }
-function show(id){ for(const s of ['auth','app']) $('#'+s).hidden = s!==id; $('#boot').hidden = true; }
+function show(id){ for(const s of ['auth','app','host']) $('#'+s).hidden = s!==id; $('#boot').hidden = true; }
 const tk = p => p ? `<span class="tk" style="--h:${Number(p.hue)||0}">${icon(p.icon)}${esc(p.ticker)}</span>` : '';
 const lg = l => l ? `<span class="lg" style="--h:${Number(l.hue)||0}"><i></i>${esc(l.name)}</span>` : '';
 const startNW = l => Number(l?.start_cash ?? 10000) + 2000;
@@ -703,7 +725,10 @@ $('#hProfile').onclick = () => {
 
 /* ---------- routing ---------- */
 function route(){ const h=(location.hash||'').slice(1); return h || 'market'; }
-window.addEventListener('hashchange', ()=>{ if(S.uid && !$('#app').hidden){ renderView(); window.scrollTo(0,0); } });
+window.addEventListener('hashchange', ()=>{
+  if(isHostRoute()!==H.on){ location.reload(); return; } // switching between host view and player app starts fresh
+  if(H.on){ hostSync(); window.scrollTo(0,0); return; }
+  if(S.uid && !$('#app').hidden){ renderView(); window.scrollTo(0,0); } });
 function render(){ renderChrome(); renderView(); }
 function renderView(){
   for(const o of S.observers) o.disconnect(); S.observers=[];
@@ -1451,7 +1476,7 @@ function viewAdmin(){
   const A=S.admin;
   if(!A) return `<div class="head"><h1>Front office</h1><p class="muted">Opening the books…</p></div>`;
   const st=A.settings, m=adminMatches().filter(a=>!a.is_admin), q=(S.ui.adQ||'').trim();
-  return `<div class="head"><h1>Front office</h1><p>Site-wide controls for spam and abuse. Everything here is for the whole site, not one league.</p></div>
+  return `<div class="head"><h1>Front office</h1><p>Site-wide controls for spam and abuse. Everything here is for the whole site, not one league.</p><p><a class="btn small primary" href="#host">Market view: every league, read only</a></p></div>
   <div class="grid2">
    <div class="panel"><h2>Sign-ups</h2>
     <p><b>${A.signups_hour}</b> new account${A.signups_hour===1?'':'s'} in the last hour. The limits are ${st.signup_per_network_hour} per network and ${st.signup_global_hour} site-wide each hour.</p>
@@ -1508,9 +1533,208 @@ function bindView(r){
   study.renderBadge();
 }
 
+/* ---------- MARKET VIEW for the site admin (read only) ----------
+   Opened at index.html#host, or from the Front office. Needs a logged-in admin account
+   (am_i_admin). The admin doesn't have to be in any league, so players never see them.
+   The only server call is host_snapshot (supabase/host_view.sql), a STABLE read-only function,
+   and nothing here calls trade, file, study, join or settings RPCs: it can look but never act. */
+const H = { on:false, key:null, data:null, league:null, err:'', loading:false, q:'' };
+const isHostRoute = () => /^#host(\/|$)/.test(location.hash||'');
+const sameId = (a,b) => a!=null && b!=null && String(a)===String(b);
+const hostParts = () => { const [, lid='', sub='', arg=''] = (location.hash||'').slice(1).split('/').map(s=>{ try{ return decodeURIComponent(s); }catch{ return s; } }); return {lid, sub, arg}; };
+const hostHref = (lid, sub='', arg='') => '#host' + (lid!=null && lid!=='' ? '/'+encodeURIComponent(lid) + (sub ? '/'+sub + (arg ? '/'+encodeURIComponent(arg) : '') : '') : '');
+
+async function hostLoad(lid){
+  const { data, error } = await sb.rpc('host_snapshot', { p_league: lid ? String(lid) : null });
+  if(error){ if(/could not find the function|does not exist/i.test(error.message||'')) throw new Error("The market view isn't set up in Supabase yet. Run supabase/host_view.sql in the SQL editor first.");
+    if(/admins only/i.test(error.message||'')){ const e=new Error('This account is not a site admin.'); e.badKey=true; throw e; } throw error; }
+  if(!data){ throw new Error('Nothing came back. Try Refresh.'); }
+  H.data=data; H.league=data.league;
+  S.leagues={}; for(const l of data.leagues||[]) S.leagues[l.id]=l;
+  S.league=(data.leagues||[]).find(l=>sameId(l.id, data.league)) || null;
+  S.players=(data.players||[]).map(p=>({...p, price:Number(p.price), cash:Number(p.cash)})); S.byId={}; S.byTk={};
+  for(const p of S.players){ S.byId[p.id]=p; S.byTk[p.ticker]=p; }
+  S.holdings=(data.holdings||[]).filter(h=>S.byId[h.owner_id]).map(h=>({...h, shares:Number(h.shares), cost:Number(h.cost)}));
+  S.events=(data.events||[]).slice().reverse().map(e=>({...e, old_price:Number(e.old_price), new_price:Number(e.new_price), move_pct:Number(e.move_pct), t:new Date(e.created_at).getTime()}));
+  S.trades=(data.trades||[]).map(t=>({...t, price:Number(t.price), total:Number(t.total)}));
+  const sv={}; for(const s of data.standings||[]) sv[s.id]={cash:Number(s.cash), stock:Number(s.stock_value), nw:Number(s.net_worth)};
+  S.standings={};
+  for(const p of S.players){ // use the league_standings view, or work it out from holdings if it's missing
+    const stock=S.holdings.filter(h=>h.owner_id===p.id).reduce((a,h)=>a+h.shares*(S.byId[h.stock_id]?.price||0),0);
+    S.standings[p.id]=sv[p.id] || {cash:p.cash, stock:r2(stock), nw:r2(p.cash+stock)}; }
+  S.me=null; S.uid=null;
+}
+async function hostRefresh(lid=hostParts().lid){
+  if(H.loading || !H.key) return; H.loading=true; const b=$('#hRefresh'); if(b){ b.disabled=true; b.textContent='Refreshing…'; }
+  try{ await hostLoad(lid || H.league || null); H.err=''; }
+  catch(e){ H.err=msgOf(e); if(e.badKey){ H.key=null; H.data=null; } else if(H.data) toast(H.err, true, {title:"Couldn't refresh"}); }
+  finally{ H.loading=false; if(b){ b.disabled=false; b.textContent='Refresh'; } }
+  hostRender();
+}
+function hostSync(){ const {lid}=hostParts();
+  if(H.key && (!H.data || (lid && !sameId(lid, H.league)))) return hostRefresh(lid);
+  hostRender(); }
+const hostRanked = () => S.players.map(p=>({p, nw:S.standings[p.id]?.nw ?? p.cash})).sort((a,b)=>b.nw-a.nw);
+const hostLeagueHead = (L, crumb='') => `<div class="head"><p style="margin:0"><a href="#host">All leagues</a>${crumb}</p>
+  <h1 style="margin-top:8px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span class="lg" style="--h:${Number(L.hue)||0};font-size:inherit"><i style="width:.45em;height:.45em;border-radius:.12em"></i>${esc(L.name)}</span></h1>
+  ${L.description?`<p class="motto">${esc(L.description)}</p>`:''}`;
+
+function renderHostChrome(lid){
+  const L = lid ? S.league : null, lh=L?.hue ?? 222, ok=!!H.data;
+  document.documentElement.style.setProperty('--lh', lh); document.documentElement.style.setProperty('--bl', (lh>=35 && lh<=195) ? 29 : 41);
+  const sel=$('#hLsel'); sel.hidden=!ok; $('#hRefresh').hidden=!ok; $('#hNav').hidden=!ok;
+  if(ok) sel.innerHTML = `<option value="">All leagues</option>` + (H.data.leagues||[]).map(l=>`<option value="${esc(l.id)}" ${lid&&sameId(l.id,lid)?'selected':''}>${esc(l.name)} (${Number(l.members)||0})</option>`).join('');
+  const items=[[hostHref(''),'All leagues',NAV[5][2]]];
+  if(L) items.push([hostHref(L.id),'Market',NAV[0][2]],[hostHref(L.id,'standings'),'Standings',NAV[4][2]],[hostHref(L.id,'activity'),'Activity','<path d="M3 12h4l3-8 4 16 3-8h4"/>']);
+  const {sub}=hostParts(), here = !lid ? hostHref('') : sub==='standings'||sub==='activity' ? hostHref(L?.id, sub) : hostHref(L?.id);
+  $('#hNav').innerHTML = items.map(([h,l,ic])=>`<a href="${h}" ${h===here?'aria-current="page"':''}><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ic}</svg>${l}</a>`).join('');
+  const tape=$('#hTapeWrap'); tape.hidden = !(L && S.players.length);
+  if(!tape.hidden){ const news=S.events.filter(e=>e.event==='filing').slice(-3).reverse().map(e=>{ const p=S.byId[e.player_id]; return p?`<span class="news">On the tape: <b>${esc(p.ticker)}</b>${esc(e.assignment||e.subject)} <span class="${cls(e.move_pct)}">${pct(e.move_pct)}</span></span>`:''; }).join('');
+    const its=news+[...S.players].sort((a,b)=>a.ticker.localeCompare(b.ticker)).map(p=>{ const m=change7(p); return `<span><b>${esc(p.ticker)}</b>${money(p.price)} <span class="${cls(m)}">${pct(m)}</span></span>`; }).join('');
+    $('#hTape').innerHTML = its.repeat(Math.max(2, Math.ceil(12/Math.max(1,S.players.length)))*2); }
+}
+
+function hostGate(){
+  return `<div class="head"><h1>Market view</h1><p>${esc(H.err||'Log in with your site admin account to see every league, stock price and player. It\'s read only.')}</p>
+   <p><button class="btn primary" id="hLogin">${H.err?'Back to PeerShares':'Log in'}</button></p></div>`;
+}
+function bindHostGate(){ $('#hLogin').onclick=()=>{ location.hash=''; }; }
+
+function hostOverview(){
+  const D=H.data, ls=D.leagues||[], ap=(D.all_players||[]).map(p=>({...p, price:Number(p.price), cash:Number(p.cash)}));
+  const leagueOf=id=>ls.find(l=>sameId(l.id,id)), owner=l=>ap.find(p=>p.user_id===l.created_by && sameId(p.league_id,l.id));
+  const avg=ap.length ? ap.reduce((a,p)=>a+p.price,0)/ap.length : 100, top=[...ap].sort((a,b)=>b.price-a.price)[0];
+  const accounts=new Set(ap.map(p=>p.user_id)).size, pub=ls.filter(l=>l.is_public).length;
+  return `<div class="head"><h1>Every league, every stock</h1><p>Read only. Prices as of ${new Date(D.generated_at||Date.now()).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}; this page refreshes itself every minute.</p></div>
+  <div class="widgets">
+   <div class="w"><h3>Leagues</h3><div class="v">${ls.length}</div><div class="s muted">${pub} public · ${ls.length-pub} private</div></div>
+   <div class="w"><h3>Stocks listed</h3><div class="v">${ap.length}</div><div class="s muted">from ${accounts} player${accounts===1?'':'s'}</div></div>
+   <div class="w"><h3>Average price</h3><div class="v">${money(avg)}</div><div class="s ${cls(avg-100)}">${pct((avg/100-1)*100)} vs. listing</div></div>
+   <div class="w"><h3>Highest price</h3>${top?`<div class="v">${money(top.price)}</div><div class="s">${tk(top)} <span class="muted">${esc(leagueOf(top.league_id)?.name||'')}</span></div>`:'<p class="muted">No stocks yet.</p>'}</div>
+  </div>
+  <section class="block"><h2>Leagues</h2>${ls.length?`<div class="scroll"><table class="stack"><thead><tr><th>League</th><th class="n">Players</th><th>Type</th><th>Commissioner</th><th class="n">Start cash</th><th>Code</th><th>Started</th></tr></thead><tbody>
+   ${ls.map(l=>`<tr class="click" data-go="${esc(hostHref(l.id))}" tabindex="0"><td>${lg(l)}</td><td class="n">${Number(l.members)||0}</td><td>${l.is_public?'Public':'Private'}${l.require_approval?', approval':''}</td><td>${esc(owner(l)?.display_name||'–')}</td><td class="n">${money(l.start_cash)}</td><td><span class="muted">${esc(l.code||'')}</span></td><td>${l.created_at?ago(l.created_at):'–'}</td></tr>`).join('')}
+   </tbody></table></div>`:'<p class="muted">No leagues yet.</p>'}</section>
+  <section class="block"><h2>All players</h2>
+   <input type="search" class="hfilter" id="hQ" value="${esc(H.q)}" placeholder="Filter by name, ticker or league" aria-label="Filter players">
+   ${ap.length?`<div class="scroll"><table class="stack"><thead><tr><th>Player</th><th>League</th><th class="n">Price</th><th class="n">Since listing</th><th class="n">Cash</th><th>Listed</th></tr></thead><tbody>
+   ${[...ap].sort((a,b)=>b.price-a.price).map(p=>{ const L=leagueOf(p.league_id), ch=(p.price/100-1)*100;
+     return `<tr class="click" data-go="${esc(hostHref(p.league_id,'stock',p.ticker))}" data-q="${esc((p.display_name+' '+p.ticker+' '+(L?.name||'')).toLowerCase())}" tabindex="0"><td><div class="who">${tk(p)}<span class="nm">${esc(p.display_name)}</span></div></td><td>${L?lg(L):'–'}</td><td class="n price">${money(p.price)}</td><td class="n ${cls(ch)}">${pct(ch)}</td><td class="n">${money(p.cash)}</td><td>${p.created_at?ago(p.created_at):'–'}</td></tr>`; }).join('')}
+   </tbody></table></div>`:'<p class="muted">Nobody has listed yet.</p>'}
+   <p class="hint">Select a player to see their chart, holdings and trades. Raw grades are never shown, only price moves.</p></section>
+`;
+}
+
+function hostMarket(){
+  const L=S.league, ps=S.players.map(p=>({p, c:change7(p)}));
+  const cur={}, idx=[]; for(const e of evs()){ cur[e.player_id]=e.new_price; const vals=Object.values(cur); idx.push({t:e.t, v:r2(vals.reduce((a,b)=>a+b,0)/vals.length), label:'League index'}); }
+  const idxNow=ps.length ? r2(ps.reduce((a,x)=>a+x.p.price,0)/ps.length) : 100;
+  const wk=idx.filter(i=>i.t<=Date.now()-7*864e5), idxBase=wk.length?wk[wk.length-1].v:100, idxChg=(idxNow/idxBase-1)*100;
+  const movers=[...ps].sort((a,b)=>b.c-a.c), gl=[...movers.filter(x=>x.c>0.004).slice(0,3), ...movers.filter(x=>x.c<-0.004).reverse().slice(0,2)];
+  const lead=hostRanked()[0], held=id=>S.holdings.filter(h=>h.stock_id===id).reduce((a,h)=>a+(h.shares||0),0);
+  const wkTrades=S.trades.filter(t=>Date.now()-new Date(t.created_at)<7*864e5).length;
+  const rows=[...ps].sort((a,b)=>b.p.price-a.p.price).map(({p,c})=>`<tr class="click" data-go="${esc(hostHref(L.id,'stock',p.ticker))}" tabindex="0">
+    <td><div class="who">${tk(p)}<span class="nm">${esc(p.display_name)}</span></div></td><td class="hide-s">${spark(p.id, cls(c)==='flat'?'mute':cls(c))}</td>
+    <td class="n price">${money(p.price)}</td><td class="n ${cls(c)}">${pct(c)}</td><td class="n hide-s">${held(p.id)||'–'}</td><td class="n hide-s">${money(S.standings[p.id]?.nw)}</td></tr>`).join('');
+  return `${hostLeagueHead(L)}<p>${ps.length} stock${ps.length===1?'':'s'} · <span class="tag">${L.is_public?'Public':'Private'}</span> <span class="tag">${money(L.start_cash)} start</span></p></div>
+  <div class="widgets">
+   <div class="w"><h3>Leading by net worth</h3>${lead?`<div class="v">${money(lead.nw)}</div><div class="s">${tk(lead.p)} <span class="muted">${esc(lead.p.display_name)}</span></div>`:'<p class="muted">No players yet.</p>'}</div>
+   <div class="w"><h3>Trades this week</h3><div class="v">${wkTrades}</div><div class="s muted">in the last 7 days</div></div>
+   <div class="w wide"><h3>Movers this week</h3>${gl.length?`<ul class="list mv">${gl.map(({p,c})=>`<li><a href="${esc(hostHref(L.id,'stock',p.ticker))}" style="text-decoration:none;color:inherit" class="who">${tk(p)}<span class="nm">${esc(p.display_name)}</span></a><span class="pill ${cls(c)}" style="margin-left:auto">${pct(c)}</span></li>`).join('')}</ul>`:'<p class="hint">No movement yet.</p>'}</div>
+   <div class="w full"><h3>League index</h3><div style="display:flex;gap:14px;align-items:baseline;flex-wrap:wrap"><div class="v">${money(idxNow)}</div><div class="s ${cls(idxChg)}">${pct(idxChg)} this week</div></div>
+    ${idx.length>1 ? chartFig(idx, 150, 'League index over time') : '<p class="hint">The average price of every stock. It starts moving once someone files a grade.</p>'}</div>
+  </div>
+  <section class="block"><h2>All stocks</h2>${rows?`<div class="scroll"><table>
+   <thead><tr><th>Player</th><th class="hide-s">Trend</th><th class="n">Price</th><th class="n">7 days</th><th class="n hide-s">Shares held</th><th class="n hide-s">Net worth</th></tr></thead>
+   <tbody>${rows}</tbody></table></div><p class="hint">Select a stock to see its chart, holdings and trades.</p>`:'<p class="muted">Nobody has listed in this league yet.</p>'}</section>`;
+}
+
+function hostStock(ticker){
+  const L=S.league, p=S.byTk[ticker];
+  if(!p) return `<div class="head"><h1>No stock called ${esc(ticker)} in ${esc(L.name)}</h1><p><a href="${esc(hostHref(L.id))}">Back to the market</a></p></div>`;
+  const ev=S.events.filter(e=>e.player_id===p.id), c=change7(p), all=(p.price/100-1)*100;
+  const pts=ev.filter(e=>e.event!=='study').map(e=>({t:e.t, v:e.new_price, label:eventLabel(e), m:/^(filing|correction)$/.test(e.event)?e.move_pct:undefined}));
+  const holders=S.holdings.filter(h=>h.stock_id===p.id && h.shares>0).sort((a,b)=>b.shares-a.shares), totalSh=holders.reduce((a,h)=>a+h.shares,0);
+  const reports=[...ev].reverse().slice(0,25), ranked=hostRanked(), rank=ranked.findIndex(r=>r.p.id===p.id)+1;
+  const st=S.standings[p.id]||{cash:p.cash,stock:0,nw:p.cash}, ret=(st.nw/startNW(L)-1)*100;
+  const owns=S.holdings.filter(h=>h.owner_id===p.id && h.shares>0 && S.byId[h.stock_id]).map(h=>{ const s=S.byId[h.stock_id], val=h.shares*s.price; return {h,s,val,pl:val-h.cost}; }).sort((a,b)=>b.val-a.val);
+  const trades=S.trades.filter(t=>t.player_id===p.id).slice(0,15), link=s=>esc(hostHref(L.id,'stock',s.ticker));
+  return `<div class="head"><p style="margin:0"><a href="#host">All leagues</a> / <a href="${esc(hostHref(L.id))}">${esc(L.name)}</a> / ${esc(p.ticker)}</p>
+    <h1 style="margin-top:8px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">${tk(p)} ${esc(p.display_name)}</h1>
+    ${p.motto?`<p class="motto">“${esc(p.motto)}”</p>`:''}</div>
+  <div class="grid2">
+   <div><div class="stat"><div>Price<b>${money(p.price)}</b></div><div>7 days<b class="${cls(c)}">${pct(c)}</b></div><div>Since listing<b class="${cls(all)}">${pct(all)}</b></div><div>Shares held<b>${totalSh}</b></div></div>
+    ${chartFig(pts, 320, p.ticker+' price history')}
+    <p class="hint">Each dot is a filed grade: green pushed the price up, red pulled it down. Raw grades stay private.</p></div>
+   <div class="panel"><h2>${esc(p.display_name)}'s book</h2>
+    <div class="stat"><div>Net worth<b>${money(st.nw)}</b></div><div>Return<b class="${cls(ret)}">${pct(ret)}</b></div><div>Rank<b>${rank?ord(rank):'–'} of ${ranked.length}</b></div></div>
+    <div class="stat"><div>Cash<b>${money(st.cash)}</b></div><div>In stocks<b>${money(st.stock)}</b></div></div>
+    <h3 style="margin-top:14px">Holdings</h3>${owns.length?`<ul class="list">${owns.map(({h,s,val,pl})=>`<li><a href="${link(s)}" style="text-decoration:none;color:inherit" class="who">${tk(s)}</a><span class="num muted">${h.shares} sh</span><span class="num" style="margin-left:auto">${money(val)}</span><span class="pill ${cls(pl)}">${pl>=0?'+':'−'}${money(Math.abs(pl))}</span></li>`).join('')}</ul>`:'<p class="muted">Doesn\'t own any stocks.</p>'}</div>
+  </div>
+  <div class="grid2" style="margin-top:10px">
+   <section class="block"><h2>Earnings reports</h2>${reports.length?`<ul class="list">${reports.map(e=>`<li><span>${e.event==='correction'?`<b>${esc(e.assignment||e.subject)}</b> <span class="muted">corrected after a vote or fix</span>`:e.event==='filing'?(e.assignment?`<b>${esc(e.assignment)}</b> <span class="muted">${esc(e.subject)}</span>`:`<b>${esc(e.subject)}</b> ${esc(String(KIND[e.kind]||'').toLowerCase())}`):e.event==='baseline'?`<b>${esc(e.subject)}</b> baseline set`:e.event==='study'?`Studied for ${Number(e.minutes)} minutes`:'Listed at P$100.00'}</span>${/^(filing|correction)$/.test(e.event)?`<span class="pill ${cls(e.move_pct)}">${pct(e.move_pct)}</span><span class="num muted">${money(e.new_price)}</span>`:''}<span class="when">${ago(e.created_at)}</span></li>`).join('')}</ul>`:'<p class="muted">No reports yet.</p>'}</section>
+   <section class="block"><h2>Shareholders</h2>${holders.length?`<ul class="list">${holders.map(x=>{ const o=S.byId[x.owner_id]; return `<li><a href="${link(o)}" style="text-decoration:none;color:inherit" class="who">${tk(o)}<span>${esc(o?.display_name)}</span></a><span class="num" style="margin-left:auto">${x.shares} sh</span></li>`; }).join('')}</ul>`:'<p class="muted">Nobody owns this yet.</p>'}</section>
+  </div>
+  <section class="block"><h2>${esc(p.ticker)}'s trades</h2>${trades.length?`<ul class="list">${trades.map(t=>`<li class="trade"><div class="grow">${slipHTML(t)}</div></li>`).join('')}</ul>`:'<p class="muted">No trades yet.</p>'}</section>`;
+}
+
+function hostStandings(){
+  const L=S.league, rows=hostRanked(), boss=S.players.find(p=>p.user_id===L.created_by);
+  return `${hostLeagueHead(L, ` / ${esc(L.name)}`)}<p>Everyone started at ${money(startNW(L))}.</p></div>
+  <div class="grid2">
+   <section>${rows.length?`<div class="scroll"><table class="stack"><thead><tr><th class="n">Rank</th><th>Player</th><th class="n">Net worth</th><th class="n">Cash</th><th class="n">In stocks</th><th class="n">Return</th></tr></thead><tbody>
+    ${rows.map((r,i)=>{ const st=S.standings[r.p.id]||{}, ret=(r.nw/startNW(L)-1)*100; return `<tr class="click" data-go="${esc(hostHref(L.id,'stock',r.p.ticker))}" tabindex="0"><td class="n"><b>${i+1}</b></td><td><div class="who">${tk(r.p)}<span class="nm">${esc(r.p.display_name)}</span></div></td><td class="n">${money(r.nw)}</td><td class="n">${money(st.cash)}</td><td class="n">${money(st.stock)}</td><td class="n ${cls(ret)}">${pct(ret)}</td></tr>`; }).join('')}
+   </tbody></table></div>`:'<p class="muted">No players yet.</p>'}</section>
+   <div class="panel"><h2>League details</h2>
+    <p><span class="tag">${L.is_public?'Public':'Private'}</span> ${L.require_approval?'<span class="tag">Approval to join</span>':''} ${boss?`<span class="tag">Run by ${esc(boss.display_name)}</span>`:''}</p>
+    <h3 style="margin-top:14px">Invite code</h3><div class="big" style="letter-spacing:.08em">${esc(L.code||'–')}</div>
+    <p class="hint">Starting cash ${money(L.start_cash)}${L.created_at?` · started ${esc(dstr(L.created_at))}`:''}.</p></div>
+  </div>`;
+}
+
+function hostActivity(){
+  const L=S.league;
+  const feed=[...S.events.slice(-120).map(e=>({t:e.t, e})), ...S.trades.slice(0,120).map(t=>({t:new Date(t.created_at).getTime(), tr:t}))].sort((a,b)=>b.t-a.t).slice(0,100);
+  const items=feed.map(x=>{ let p, title, body;
+    if(x.e){ const e=x.e; p=S.byId[e.player_id]; if(!p) return '';
+      title = e.event==='ipo'?`${esc(p.display_name)} listed`:e.event==='baseline'?`${esc(p.display_name)} set a ${esc(e.subject)} baseline`:e.event==='study'?`${esc(p.display_name)} finished a study session`:e.event==='correction'?`${esc(p.display_name)}'s ${esc(e.assignment||e.subject)} was corrected`:`${esc(p.display_name)} filed ${esc(e.assignment||e.subject+' '+String(KIND[e.kind]||'').toLowerCase())}`;
+      body = e.event==='ipo'?'Opened at P$100.00':e.event==='baseline'?(e.assignment?esc(e.assignment):'First mark in this subject'):e.event==='study'?`${Number(e.minutes)} minutes of focus`:`<span class="${cls(e.move_pct)}">${pct(e.move_pct)}</span> · now ${money(e.new_price)}`;
+      return `<li>${tk(p)}<div class="grow"><b>${title}</b><span class="muted">${body}</span></div><span class="when">${ago(e.created_at)}</span></li>`; }
+    const t=x.tr, a=S.byId[t.player_id], s=S.byId[t.stock_id]; if(!a||!s) return '';
+    return `<li class="trade">${tk(a)}<div class="grow"><b>${esc(a.display_name)} ${t.side==='buy'?'bought':'sold'} ${esc(s.display_name)}</b>${slipHTML(t)}</div></li>`; }).join('');
+  return `${hostLeagueHead(L, ` / ${esc(L.name)}`)}<p>Filings, study sessions and trades, newest first.</p></div>
+  <section class="block" style="margin-top:18px">${items?`<ul class="list feed">${items}</ul>`:'<p class="muted">Nothing has happened yet.</p>'}</section>`;
+}
+
+function hostRender(){
+  const {lid, sub, arg}=hostParts(); renderHostChrome(lid);
+  for(const o of S.observers) o.disconnect(); S.observers=[];
+  const v=$('#hView');
+  if(!H.key || !H.data){ v.innerHTML=hostGate(); bindHostGate(); return; }
+  if(!lid) v.innerHTML=hostOverview();
+  else if(!S.league || !sameId(S.league.id, lid)) v.innerHTML=`<div class="head"><h1>That league isn't here anymore</h1><p><a href="#host">Back to all leagues</a></p></div>`;
+  else v.innerHTML = sub==='stock' ? hostStock(arg) : sub==='standings' ? hostStandings() : sub==='activity' ? hostActivity() : hostMarket();
+  for(const t of v.querySelectorAll('table.stack')){ const hs=[...t.querySelectorAll('thead th')].map(th=>th.textContent); for(const tr of t.querySelectorAll('tbody tr')) [...tr.cells].forEach((c,i)=>c.dataset.l=hs[i]||''); }
+  mountCharts();
+  for(const tr of v.querySelectorAll('[data-go]')){ tr.onclick=()=>location.hash=tr.dataset.go; tr.onkeydown=e=>{ if(e.key==='Enter') location.hash=tr.dataset.go; }; }
+  const q=$('#hQ'); if(q){ const apply=()=>{ const s=H.q.trim().toLowerCase(); for(const tr of v.querySelectorAll('tr[data-q]')) tr.hidden = !!s && !tr.dataset.q.includes(s); };
+    q.oninput=()=>{ H.q=q.value; apply(); }; apply(); }
+}
+async function hostStart(){
+  H.on=true; show('host'); document.title='PeerShares · Market view';
+  $('#hLsel').addEventListener('change', e=>{ location.hash = e.target.value ? hostHref(e.target.value) : '#host'; });
+  $('#hRefresh').onclick=()=>hostRefresh();
+  $('#hExit').onclick=()=>{ location.hash='#admin'; };
+  let session=null; try{ session=(await sb.auth.getSession()).data.session; }catch(e){}
+  H.key = session ? true : null;
+  if(H.key) hostRefresh(); else hostRender();
+  setInterval(()=>{ const a=document.activeElement; if(document.visibilityState==='visible' && H.key && H.data && !(a && /INPUT|SELECT/.test(a.tagName))) hostRefresh(); }, 60000);
+}
+
 /* ---------- start ---------- */
 if(sb){
-  sb.auth.onAuthStateChange((ev, session)=>{ if(ev==='INITIAL_SESSION' || ev==='SIGNED_IN' || ev==='SIGNED_OUT'){ if(ev==='SIGNED_IN' && S.session && session && S.session.user.id===session.user.id) return; setTimeout(()=>boot(session),0); } else if(session) S.session=session; });
+  if(isHostRoute()) hostStart();
+  else sb.auth.onAuthStateChange((ev, session)=>{ if(ev==='INITIAL_SESSION' || ev==='SIGNED_IN' || ev==='SIGNED_OUT'){ if(ev==='SIGNED_IN' && S.session && session && S.session.user.id===session.user.id) return; setTimeout(()=>boot(session),0); } else if(session) S.session=session; });
 }
 }
 </script>
