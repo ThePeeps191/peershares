@@ -11,10 +11,6 @@
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Figtree:wght@400..800&family=Permanent+Marker&display=swap" rel="stylesheet">
-<script>/* settings: apply saved appearance before first paint */
-try{ const P=JSON.parse(localStorage.getItem('ps_prefs'))||{}, d=document.documentElement;
-  if(P.theme==='light'||P.theme==='dark') d.dataset.theme=P.theme;
-  if(P.text) d.dataset.text=P.text; if(P.motion==='reduce') d.dataset.motion='reduce'; if(P.tape===false) d.dataset.tape='off'; if(P.compact) d.dataset.density='compact'; }catch(e){}</script>
 <style>
 :root{color-scheme:light dark;--lh:222;
 --bg:light-dark(#f3f4f5,#000);--stripe:light-dark(#14161b0b,#ffffff0e);--slip:#f7da45;--slipink:#1d1a0c;--pen:light-dark(#c8281e,#ff7a6b);
@@ -191,28 +187,6 @@ input:focus,select:focus{outline:2.5px solid var(--accent);outline-offset:0}
  .brand{font-size:17px}.brand img{width:30px;height:30px}.brand .wm{display:none}.brand.nologo .mono{display:grid}.lobby .brand .wm{display:inline}.lobby .brand .mono{display:none}
  .lsel{flex:1 1 0;width:0;max-width:none}
 }
-:root[data-text=large]{font-size:112.5%}:root[data-text=larger]{font-size:125%}
-:root[data-text=large] body{font-size:1.125em}:root[data-text=larger] body{font-size:1.25em}
-:root[data-motion=reduce] *,:root[data-motion=reduce] *::before,:root[data-motion=reduce] *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
-:root[data-tape=off] .tape{display:none}
-:root[data-density=compact] section.block{margin-top:20px}:root[data-density=compact] .panel{padding:14px 16px 16px}
-.set-grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));margin-top:20px}
-.set-grid .panel h2{margin:0 0 4px}
-.seg{display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--card2);flex-wrap:wrap}
-.seg label{flex:1;margin:0;min-width:70px}
-.seg input{position:absolute;opacity:0;pointer-events:none}
-.seg span{display:flex;align-items:center;justify-content:center;min-height:38px;padding:0 10px;border-radius:10px;font-weight:700;color:var(--mute);cursor:pointer}
-.seg input:checked+span{background:var(--card);color:var(--ink);box-shadow:0 1px 3px #0000001f}
-.seg input:focus-visible+span{outline:2.5px solid var(--accent)}
-.sw{display:flex;align-items:center;gap:14px;margin:14px 0 0;font-weight:600;cursor:pointer}
-.sw .t{flex:1}.sw .t small{display:block;font-weight:400;color:var(--mute);font-size:13px;margin-top:2px}
-.sw input{appearance:none;flex:none;width:46px;height:28px;border-radius:999px;background:var(--line);position:relative;cursor:pointer;margin:0;transition:background .2s}
-.sw input::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:transform .2s var(--ease)}
-.sw input:checked{background:var(--accent)}.sw input:checked::after{transform:translateX(18px)}
-.sw input:focus-visible{outline:2.5px solid var(--accent);outline-offset:2px}
-.set-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
-.set-err{color:var(--down);font-weight:600;font-size:14px;margin:8px 0 0;min-height:1em}
-.bar .setlink{display:none}.lobby .bar .setlink{display:inline-flex}
 </style>
 <div id="app" hidden>
  <header class="top">
@@ -220,7 +194,6 @@ input:focus,select:focus{outline:2.5px solid var(--accent);outline-offset:0}
    <a class="brand" href="#market" aria-label="PeerShares"><img src="PeerShares.jpg" alt="" onerror="this.parentNode.classList.add('nologo');this.remove()"><span class="wm">PeerShares</span><span class="mono" aria-hidden="true">P$</span></a>
    <select class="lsel" id="lsel" aria-label="Switch league"></select>
    <button class="btn small" id="hProfile" aria-label="Your profile, settings and log out"><span class="tk" id="hTk">YOU</span></button>
-   <a class="btn small ghost setlink" href="#settings">Settings</a>
    <button class="btn small ghost" data-logout>Log out</button>
   </div>
   <nav class="nav" aria-label="Sections"></nav>
@@ -477,8 +450,7 @@ const NAV = [['market','Market','<path d="M4 19V10M10 19V5M16 19v-7M22 19H2"/>']
   ['file','File','<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M12 11v6M9 14h6"/>'],['study','Study','<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>'],
   ['league','League','<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>'],
   ['leagues','All leagues','<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',1],
-  ['rules','How it works','<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',1],
-  ['settings','Settings','<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',1]];
+  ['rules','How it works','<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',1]];
 const icon = (k, c='ic') => `<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]||ICONS.star}</svg>`;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -512,7 +484,6 @@ function toast(msg, bad, o={}){ const t=document.createElement('div'); t.classNa
   const now=new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
   t.innerHTML=`<div><b>${esc(o.title||(bad?'Order rejected':'Confirmed'))}</b><span class="msg"></span>${bad?'':`<span class="scr">${esc(o.scrawl||SCRAWL[Math.floor(Math.random()*SCRAWL.length)])}</span>`}</div><span class="t">${esc(now)}</span>`; t.querySelector('.msg').textContent=msg; const box=$('#toasts'); box.append(t); try{ if(box.matches(':popover-open')) box.hidePopover(); box.showPopover(); }catch(e){}
   setTimeout(()=>{ t.remove(); if(!box.childElementCount){ try{ box.hidePopover(); }catch(e){} } }, 4800); }
-const feedToast = (...a) => { if(!(store.get('ps_prefs')||{}).quiet) toast(...a); };
 function show(id){ for(const s of ['auth','app','host']) $('#'+s).hidden = s!==id; $('#boot').hidden = true; }
 const tk = p => p ? `<span class="tk" style="--h:${Number(p.hue)||0}">${icon(p.icon)}${esc(p.ticker)}</span>` : '';
 const lg = l => l ? `<span class="lg" style="--h:${Number(l.hue)||0}"><i></i>${esc(l.name)}</span>` : '';
@@ -659,7 +630,7 @@ async function enterApp(){
   show('app'); subscribe(); study.restore(); render();
   if(S.me && !mySubjects().length && !sessionStorage.getItem('ps-subj-asked')){ sessionStorage.setItem('ps-subj-asked','1'); setTimeout(()=>subjectsDialog({first:true}), 600); }
 }
-async function switchLeague(id){ S.active=id; store.set('ps-active', id); S.ui.qty=1; await loadAll(); subscribe(); if(/^(stock-|leagues)/.test(route())) location.hash='#market'; render(); window.scrollTo(0,0); }
+async function switchLeague(id){ S.active=id; store.set('ps-active', id); S.ui.qty=1; S.ui.board.sel=null; S.ui.board.mode='view'; await loadAll(); subscribe(); if(/^(stock-|leagues)/.test(route())) location.hash='#market'; render(); window.scrollTo(0,0); }
 let reloadTimer=null, pendingView=false;
 function queueReload(){ clearTimeout(reloadTimer); reloadTimer=setTimeout(async()=>{ try{ await loadAll(); renderChrome();
   const a=document.activeElement; if(a && $('#view').contains(a) && /INPUT|SELECT|TEXTAREA/.test(a.tagName)) pendingView=true; else renderView(); }catch(e){} }, 400); }
@@ -671,9 +642,9 @@ function subscribe(){
   S.chan = sb.channel('league-'+S.active)
     .on('postgres_changes',{event:'INSERT',schema:'public',table:'price_events',filter:f}, ({new:e})=>{
       const p=S.byId[e.player_id];
-      if(p && p.user_id!==S.uid && e.event==='filing') feedToast(`${p.ticker} ${pctT(Number(e.move_pct))} on ${e.assignment||('a '+e.subject+' '+String(e.kind||'').toLowerCase())}`, false, {title:'On the tape', scrawl: Number(e.move_pct)>3?'buy buy buy!':Number(e.move_pct)>0?'steady gains.':'ouch. buy the dip?'});
-      if(p && p.user_id!==S.uid && e.event==='study') feedToast(`${p.ticker} just studied for ${e.minutes} minutes`, false, {title:'On the tape', scrawl:'grinding.'});
-      if(!p && e.event==='ipo') feedToast('A new stock just listed in your league', false, {title:'Fresh IPO', scrawl:'get in early!'});
+      if(p && p.user_id!==S.uid && e.event==='filing') toast(`${p.ticker} ${pctT(Number(e.move_pct))} on ${e.assignment||('a '+e.subject+' '+String(e.kind||'').toLowerCase())}`, false, {title:'On the tape', scrawl: Number(e.move_pct)>3?'buy buy buy!':Number(e.move_pct)>0?'steady gains.':'ouch. buy the dip?'});
+      if(p && p.user_id!==S.uid && e.event==='study') toast(`${p.ticker} just studied for ${e.minutes} minutes`, false, {title:'On the tape', scrawl:'grinding.'});
+      if(!p && e.event==='ipo') toast('A new stock just listed in your league', false, {title:'Fresh IPO', scrawl:'get in early!'});
       queueReload(); })
     .on('postgres_changes',{event:'INSERT',schema:'public',table:'trades',filter:f}, ()=>queueReload())
     .on('postgres_changes',{event:'INSERT',schema:'public',table:'league_log',filter:f}, ({new:g})=>{ if(g.user_id!==S.uid) toast(`New rules: ${g.summary}.`, false, {title:'House rules changed', scrawl:'read the fine print.'}); queueReload(); })
@@ -749,7 +720,7 @@ function defaultProfile(){
 }
 $('#hProfile').onclick = () => {
   const me=S.me;
-  dialog({ title:`Your profile in ${S.league?.name||'this league'}`, ok:'Save changes', body: `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 6px"><a class="btn small" href="#leagues" data-close>All leagues</a><a class="btn small" href="#rules" data-close>How it works</a>${S.isAdmin?'<a class="btn small" href="#admin" data-close>Front office</a>':''}<button type="button" class="btn small" data-close data-subjects>My subjects</button><a class="btn small" href="#settings" data-close>Settings</a><button type="button" class="btn ghost small" data-logout>Log out</button></div>` + profileFields(me) +
+  dialog({ title:`Your profile in ${S.league?.name||'this league'}`, ok:'Save changes', body: `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 6px"><a class="btn small" href="#leagues" data-close>All leagues</a><a class="btn small" href="#rules" data-close>How it works</a>${S.isAdmin?'<a class="btn small" href="#admin" data-close>Front office</a>':''}<button type="button" class="btn small" data-close data-subjects>My subjects</button><button type="button" class="btn ghost small" data-logout>Log out</button></div>` + profileFields(me) +
       `<p class="hint">Each league has its own profile. Your ticker ${esc(me.ticker)} can't change.</p>`,
     onOpen: bindProfilePreview,
     onOk: async()=>{ const a=profileArgs(); if(!a.p_display_name) throw new Error('Add a display name.');
@@ -766,13 +737,12 @@ window.addEventListener('hashchange', ()=>{
 function render(){ renderChrome(); renderView(); }
 function renderView(){
   for(const o of S.observers) o.disconnect(); S.observers=[];
-  let r=route(); if(!S.me && r!=='rules' && r!=='admin' && r!=='settings' && !r.startsWith('adm-')) r='leagues';
+  let r=route(); if(!S.me && r!=='rules' && r!=='admin') r='leagues';
   const base=r.startsWith('stock-')?'market':r;
   for(const a of document.querySelectorAll('.nav a')){ if(a.getAttribute('href')==='#'+base) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); }
   const v=$('#view');
   if(r.startsWith('stock-')) v.innerHTML = viewStock(r.slice(6));
-  else if(r.startsWith('adm-')) v.innerHTML = viewAdminLeague(r.slice(4));
-  else v.innerHTML = ({market:viewMarket, portfolio:viewPortfolio, file:viewFile, study:viewStudy, league:viewLeague, leagues:viewHub, rules:viewRules, admin:viewAdmin, settings:viewSettings}[r]||viewMarket)();
+  else v.innerHTML = ({market:viewMarket, portfolio:viewPortfolio, file:viewFile, study:viewStudy, league:viewLeague, leagues:viewHub, rules:viewRules, admin:viewAdmin}[r]||viewMarket)();
   for(const t of v.querySelectorAll('table.stack')){ const hs=[...t.querySelectorAll('thead th')].map(th=>th.textContent); for(const tr of t.querySelectorAll('tbody tr')) [...tr.cells].forEach((c,i)=>c.dataset.l=hs[i]||''); }
   mountCharts(); bindView(r);
 }
@@ -938,13 +908,14 @@ function viewPortfolio(){
 /* ---------- FILE A GRADE (assignments) ---------- */
 const normName = s => String(s||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
 const isOpen = a => new Date(a.closes_at).getTime() > Date.now();
+const here = a => a.league_id === S.active;
 const filedEntry = a => S.grades.find(g=>g.assignment_id===a.id);
 function closesText(a){ const ms=new Date(a.closes_at)-Date.now();
   if(ms<=0) return `closed ${dstr(a.closes_at)}`; const h=ms/3600e3;
   return h<1 ? 'closes within the hour' : h<24 ? `closes in ${Math.floor(h)} hour${Math.floor(h)===1?'':'s'}` : `closes in ${Math.ceil(h/24)} days`; }
 function similar(name){ const q=normName(name); if(q.length<3) return [];
   const qw=new Set(q.split(' ').filter(w=>w.length>1));
-  return S.assignments.filter(isOpen).map(a=>{ const n=normName(a.name); const aw=n.split(' ').filter(w=>w.length>1);
+  return S.assignments.filter(a=>here(a) && isOpen(a)).map(a=>{ const n=normName(a.name); const aw=n.split(' ').filter(w=>w.length>1);
       const shared=aw.filter(w=>qw.has(w)).length; const score = n.includes(q)||q.includes(n) ? 1 : shared/Math.max(qw.size, aw.length, 1);
       return {a, score}; }).filter(x=>x.score>=.5).sort((x,y)=>y.score-x.score).slice(0,4).map(x=>x.a); }
 function previewFiling(subject, kind, got, out){
@@ -963,7 +934,7 @@ function previewFiling(subject, kind, got, out){
   const np=Math.max(5,r2(price*(1+mv/100))); return {subj,score,first:!b,base:b?.ema,move:(np/price-1)*100,newPrice:np,capped,overCount,R,rel,strong,bonus,streak:score>=85?run+1:0};
 }
 const openPet = a => S.petitions.find(v=>v.assignment_id===a.id && v.status==='open' && new Date(v.closes_at)>Date.now());
-const waitingVotes = () => S.petitions.filter(v=>v.status==='open' && new Date(v.closes_at)>Date.now() && !(v.id in S.myVotes));
+const waitingVotes = () => S.petitions.filter(v=>v.league_id===S.active && v.status==='open' && new Date(v.closes_at)>Date.now() && !(v.id in S.myVotes));
 const nameOf = uid => uid===S.uid ? 'you' : (S.players.find(p=>p.user_id===uid)?.display_name || 'a league-mate');
 const PSTATUS = {passed:'passed', rejected:'voted down', expired:'ran out of time', withdrawn:'withdrawn', open:'open'};
 function neededText(leagueId){ if(leagueId!==S.active) return 'a majority of the league (never more than 3 yes votes)';
@@ -1028,15 +999,15 @@ function fixDialog(g){
 function boardRows(){
   const f=S.ui.board, q=normName(f.q);
   const limit=f.mineOnly && mySubjects().length;
-  let list=S.assignments.filter(a=>(f.closed||isOpen(a)) && (!limit || takes(a.subject) || filedEntry(a)) && (!f.subject||a.subject===f.subject) && (!f.kind||a.kind===f.kind) && (!q||normName(a.name+' '+a.subject).includes(q)));
+  let list=S.assignments.filter(a=>here(a) && (f.closed||isOpen(a)) && (!limit || takes(a.subject) || filedEntry(a)) && (!f.subject||a.subject===f.subject) && (!f.kind||a.kind===f.kind) && (!q||normName(a.name+' '+a.subject).includes(q)));
   const by={ closing:(a,b)=>(isOpen(b)-isOpen(a)) || new Date(a.closes_at)-new Date(b.closes_at), newest:(a,b)=>new Date(b.created_at)-new Date(a.created_at),
     filed:(a,b)=>b.filings-a.filings || new Date(b.created_at)-new Date(a.created_at), subject:(a,b)=>a.subject.localeCompare(b.subject)||a.name.localeCompare(b.name) };
   return list.sort(by[f.sort]||by.closing);
 }
 function viewFile(){
   const f=S.ui.board, today=S.grades.filter(g=>Date.now()-new Date(g.created_at)<864e5).length, n=S.mine.length;
-  const subjects=[...new Set(S.assignments.map(a=>a.subject))].sort();
-  return `<div class="head"><h1>File an earnings report</h1><p>Find the assignment your mark is for, or create it if nobody has yet. Classmates file under the same one, and each assignment stays open for 5 days.${n>1?` Filing once moves your stock in all ${n} of your leagues.`:''}</p></div>
+  const subjects=[...new Set(S.assignments.filter(here).map(a=>a.subject))].sort();
+  return `<div class="head"><h1>File an earnings report</h1><p>Find the assignment your mark is for, or create it if nobody in ${esc(S.league?.name||'this league')} has yet. Classmates file under the same one, and each assignment stays open for 5 days. Each league has its own list.${n>1?` Filing once moves your stock in all ${n} of your leagues.`:''}</p></div>
   <div class="grid2">
    <section>
     ${(w=>w.length?`<div class="motions"><p class="note sm">${w.length===1?'a vote is':`${w.length} votes are`} waiting on you</p>${w.map(v=>`<button type="button" class="btn small" data-asg="${v.assignment_id}">${v.action==='delete'?'Delete':'Change'} “${esc(v.assignment_name)}”?</button>`).join('')}</div>`:'')(waitingVotes())}
@@ -1070,9 +1041,9 @@ function viewFile(){
   </section>`;
 }
 function boardList(){
-  const rows=boardRows(), multi=S.mine.length>1, sel=S.ui.board.sel;
-  if(!rows.length && S.ui.board.mineOnly && mySubjects().length && S.assignments.some(isOpen)) return `<li class="empty" style="display:block">Nothing open in your classes yet. Got a mark back? Create the first one, or untick “My classes only” to see everything.</li>`;
-  if(!rows.length) return `<li class="empty" style="display:block">${S.assignments.some(isOpen)?'No assignments match. Try clearing the filters, or create a new one.':'No open assignments yet. Got a mark back? Create the first one.'}</li>`;
+  const rows=boardRows(), multi=false, sel=S.ui.board.sel;
+  if(!rows.length && S.ui.board.mineOnly && mySubjects().length && S.assignments.some(a=>here(a)&&isOpen(a))) return `<li class="empty" style="display:block">Nothing open in your classes yet. Got a mark back? Create the first one, or untick “My classes only” to see everything.</li>`;
+  if(!rows.length) return `<li class="empty" style="display:block">${S.assignments.some(a=>here(a)&&isOpen(a))?'No assignments match. Try clearing the filters, or create a new one.':'No open assignments yet. Got a mark back? Create the first one.'}</li>`;
   return rows.map(a=>{ const mine=filedEntry(a), open=isOpen(a);
     const other=mySubjects().length && !takes(a.subject) && !mine;
     return `<li><button type="button" class="asg ${sel===a.id?'on':''} ${other?'notmine':''}" data-asg="${a.id}" aria-pressed="${sel===a.id}">
@@ -1084,7 +1055,7 @@ function renderPanel(){
   const box=$('#filePanel'); if(!box) return; const ui=S.ui.board;
   if(!mySubjects().length){ box.innerHTML=`<h2>First, your classes</h2><p>Pick the 3 to 10 subjects you take. You can file grades, and create assignments, only in those.</p><button type="button" class="btn primary" data-subjects style="width:100%">Pick my subjects</button><p class="hint">This keeps the board to real classes and stops anyone inventing a subject to game their price.</p>`; return; }
   if(ui.mode==='new'){
-    const sims=similar(ui.newName), multi=S.mine.length>1;
+    const sims=similar(ui.newName), multi=false;
     box.innerHTML=`<h2>New assignment</h2>
      <label for="nA">Assignment name</label><input type="text" id="nA" maxlength="60" value="${esc(ui.newName)}" placeholder="WW1 Unit Test" autocomplete="off">
      <div id="nSims">${simsHTML(sims)}</div>
@@ -1151,7 +1122,7 @@ function bindPanel(){
       if(ui.newName.trim().length<3) return err.textContent='Give the assignment a name (3 or more characters).';
       if(initcap(ui.newSubject).length<2) return err.textContent='Add a subject.';
       if(!(Number(ui.newOut)>0)) return err.textContent='Enter what it was marked out of.';
-      const { data, error } = await busy($('#nGo'),'Creating…',()=>sb.rpc('create_assignment',{ p_league:ui.newLeague||S.active, p_name:ui.newName, p_subject:ui.newSubject, p_kind:ui.newKind, p_out_of:Number(ui.newOut) }));
+      const { data, error } = await busy($('#nGo'),'Creating…',()=>sb.rpc('create_assignment',{ p_league:S.active, p_name:ui.newName, p_subject:ui.newSubject, p_kind:ui.newKind, p_out_of:Number(ui.newOut) }));
       if(error) return err.textContent=msgOf(error);
       toast(`Created "${data.name}". Now file your mark.`);
       Object.assign(ui,{newName:'',newSubject:'',newOut:'100'}); await loadPersonal(); ui.sel=data.id; ui.mode='view'; renderView(); };
@@ -1357,12 +1328,12 @@ function viewHub(){
   ${S.myRequests.length?`<section class="block"><h2>Waiting for approval</h2><ul class="list">${S.myRequests.map(r=>`<li><span class="grow">${lg(S.leagues[r.league_id]||{name:'A league',hue:0})}<br><span class="muted" style="font-size:13px">as ${esc(r.ticker)} · asked ${ago(r.created_at)}</span></span><button class="btn small ghost" data-cancelreq="${esc(r.league_id)}">Cancel request</button></li>`).join('')}</ul><p class="hint">The commissioner lets people in. You'll see the league in your list once they do.</p></section>`:''}
   <div class="grid2">
    <section class="block" style="margin-top:20px"><h2>Public leagues</h2>
-    ${pub.length?`<ul class="list">${pub.map(l=>`<li><span class="grow">${lg(l)}<br><span class="muted" style="font-size:14px">${esc(l.description||'No description')}</span></span><span class="tag">${l.members} / ${rulesOf(l).max_players} players</span><span class="tag">${money(l.start_cash)} start</span>${rulesBadge(rulesOf(l))}${l.members>=rulesOf(l).max_players?'<button class="btn small" disabled>Full</button>':`<button class="btn small primary" data-joinpub="${esc(l.id)}">Join</button>`}${S.isAdmin?`<a class="btn small ghost" href="#adm-${esc(l.id)}">Join as admin</a>`:''}</li>`).join('')}</ul>`
+    ${pub.length?`<ul class="list">${pub.map(l=>`<li><span class="grow">${lg(l)}<br><span class="muted" style="font-size:14px">${esc(l.description||'No description')}</span></span><span class="tag">${l.members} / ${rulesOf(l).max_players} players</span><span class="tag">${money(l.start_cash)} start</span>${rulesBadge(rulesOf(l))}${l.members>=rulesOf(l).max_players?'<button class="btn small" disabled>Full</button>':`<button class="btn small primary" data-joinpub="${esc(l.id)}">Join</button>`}</li>`).join('')}</ul>`
       :'<p class="muted">No public leagues to join right now. Start one and make it public.</p>'}</section>
    <div style="margin-top:20px;display:grid;gap:20px">
     <form class="panel" id="joinForm" novalidate><h2>Join with a code</h2>
      <label for="jCode">Invite code</label><input type="text" id="jCode" maxlength="6" autocapitalize="characters" spellcheck="false" placeholder="ABC234">
-     <p class="err" id="jErr" role="alert"></p><button class="btn primary" style="width:100%">Find league</button>${S.isAdmin?'<button type="button" class="btn ghost" id="jAdmin" style="width:100%;margin-top:8px">Join as admin</button>':''}</form>
+     <p class="err" id="jErr" role="alert"></p><button class="btn primary" style="width:100%">Find league</button></form>
     <form class="panel" id="newForm" novalidate><h2>Start a league</h2>
      <label for="nName">League name</label><input type="text" id="nName" maxlength="40" placeholder="Grade 8 Bulls">
      <label for="nDesc">Description (optional)</label><input type="text" id="nDesc" maxlength="140" placeholder="Our homeroom's market">
@@ -1443,8 +1414,6 @@ async function bindHub(){
   $('#jCode').addEventListener('input', e=>{ e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,''); });
   if(!$('#jCode').value && store.get('ps-invite')) $('#jCode').value=store.get('ps-invite');
   for(const b of document.querySelectorAll('[data-cancelreq]')) b.onclick=async()=>{ const { error } = await busy(b,'Cancelling…',()=>sb.rpc('cancel_request',{ p_league:b.dataset.cancelreq })); if(error) return toast(msgOf(error), true); toast('Request cancelled'); await loadAll(); render(); };
-  $('#jAdmin')?.addEventListener('click', async()=>{ const code=$('#jCode').value.trim(); if(!code){ $('#jErr').textContent='Enter an invite code.'; return; }
-    const { data, error } = await sb.rpc('admin_find_league',{ p_code:code }); if(error){ $('#jErr').textContent=msgOf(error); return; } location.hash='#adm-'+data; });
   $('#joinForm').addEventListener('submit', e=>{ e.preventDefault(); const code=$('#jCode').value.trim();
     if(!/^[A-Z0-9]{6}$/.test(code)) return $('#jErr').textContent='Invite codes are 6 letters and numbers.';
     joinDialog('Join with code '+code, 'Set up your stock for this league. You can use a different name, colour and icon in every league.',
@@ -1530,7 +1499,7 @@ function viewAdmin(){
   <section class="block"><h2>Accounts</h2><p class="hint" style="margin-top:-4px">Newest first. Deleting an account removes the leagues it started and delists its stocks everywhere, paying shareholders out at the current price.</p>
    <div class="scroll"><table><thead><tr><th>Username</th><th>Joined</th><th class="n">Leagues</th><th class="n">Started</th><th class="n">Filings</th><th class="n">Trades</th><th class="n">Top cash</th><th></th></tr></thead><tbody id="adAcc">${adminRows()}</tbody></table></div></section>
   <section class="block"><h2>Leagues</h2><div class="scroll"><table><thead><tr><th>League</th><th>Commissioner</th><th class="n">Players</th><th>Type</th><th>Made</th><th></th></tr></thead><tbody>
-   ${A.leagues.map(l=>`<tr><td><b>${esc(l.name)}</b> <span class="muted">${esc(l.code)}</span></td><td>${esc(l.owner||'(gone)')}</td><td class="n">${l.members}</td><td>${l.is_public?'Public':'Private'}${l.require_approval?', approval':''}</td><td>${ago(l.created_at)}</td><td class="n"><a class="btn small" href="#adm-${esc(l.id)}">Join as admin</a> <button class="btn small ghost" data-delleague="${esc(l.id)}">Delete</button></td></tr>`).join('')}
+   ${A.leagues.map(l=>`<tr><td><b>${esc(l.name)}</b> <span class="muted">${esc(l.code)}</span></td><td>${esc(l.owner||'(gone)')}</td><td class="n">${l.members}</td><td>${l.is_public?'Public':'Private'}${l.require_approval?', approval':''}</td><td>${ago(l.created_at)}</td><td class="n"><button class="btn small ghost" data-delleague="${esc(l.id)}">Delete</button></td></tr>`).join('')}
    </tbody></table></div></section>`;
 }
 async function loadAdmin(){ const { data, error } = await sb.rpc('admin_overview'); if(error){ toast(msgOf(error), true); return; } S.admin=data; }
@@ -1562,146 +1531,17 @@ function bindAdminRows(){
 }
 
 /* ---------- per-view binding ---------- */
-
-/* ---------- ADMIN LEAGUE CONSOLE (join as admin: no player slot, nothing announced) ---------- */
-function viewAdminLeague(id){
-  if(!S.isAdmin) return `<div class="head"><h1>Staff only</h1><p>This is for the site admin. <a href="#leagues">Back to leagues</a>.</p></div>`;
-  const D=S.ui.admL;
-  if(!D || D.league.id!==id) return `<div class="head"><h1>Admin console</h1><p class="muted">Opening the league…</p></div>`;
-  const L=D.league, P=D.players, byId=Object.fromEntries(P.map(p=>[p.id,p])), byUser=Object.fromEntries(P.map(p=>[p.user_id,p]));
-  const who=id=>{ const p=byId[id]; return p?`<b>${esc(p.ticker)}</b> <span class="muted">${esc(p.username||'')}</span>`:'<span class="muted">(gone)</span>'; };
-  return `<div class="head"><h1>${esc(L.name)} <span class="tag">Admin</span></h1><p>You're in this league as admin: you don't take a player slot, nobody is told, and you don't appear in standings. Edits apply immediately. <span class="muted">Code ${esc(L.code)} · ${P.length} / ${L.rule_max_players} players</span></p>
-   <p><a class="btn small" href="#admin">Front office</a> <button class="btn small ghost" id="admReload">Refresh</button></p></div>
-  <section class="block"><h2>Players</h2><p class="hint" style="margin-top:-4px">Change cash or share price, then Save. A price change is logged on the stock's chart as "Price adjusted".</p>
-   <div class="scroll"><table><thead><tr><th>Stock</th><th>Account</th><th class="n">Net worth</th><th class="n">Cash</th><th class="n">Price</th><th></th></tr></thead><tbody>
-   ${P.map(p=>`<tr><td><b>${esc(p.ticker)}</b> ${esc(p.display_name)}</td><td>${esc(p.username||'')}</td><td class="n">${money(p.net_worth)}</td>
-     <td class="n"><input type="number" step="0.01" min="0" style="width:120px" data-acash="${esc(p.id)}" value="${Number(p.cash).toFixed(2)}"></td>
-     <td class="n"><input type="number" step="0.01" min="5" style="width:100px" data-aprice="${esc(p.id)}" value="${Number(p.price).toFixed(2)}"></td>
-     <td class="n"><button class="btn small primary" data-asave="${esc(p.id)}">Save</button></td></tr>`).join('')}</tbody></table></div></section>
-  <section class="block"><h2>Trades</h2><p class="hint" style="margin-top:-4px">Reversing a trade puts the cash and shares back as if it never happened, and removes it from the record. Newest 200.</p>
-   ${D.trades.length?`<div class="scroll"><table><thead><tr><th>When</th><th>Trader</th><th>Side</th><th>Stock</th><th class="n">Shares</th><th class="n">Price</th><th class="n">Total</th><th></th></tr></thead><tbody>
-   ${D.trades.map(t=>`<tr><td>${ago(t.created_at)}</td><td>${who(t.player_id)}</td><td>${t.side==='buy'?'Buy':'Sell'}</td><td>${who(t.stock_id)}</td><td class="n">${t.shares}</td><td class="n">${money(t.price)}</td><td class="n">${money(t.total)}</td>
-     <td class="n"><button class="btn small sell" data-arev="${t.id}">Reverse</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">No trades yet.</p>'}</section>
-  <section class="block"><h2>Filed grades</h2><p class="hint" style="margin-top:-4px">Voiding a grade deletes it and undoes its price move in every league that player is in. Use it for fake or bad imports. Newest 200 from this league's players.</p>
-   ${D.filings.length?`<div class="scroll"><table><thead><tr><th>When</th><th>Player</th><th>Subject</th><th>Title</th><th class="n">Score</th><th class="n">Move</th><th></th></tr></thead><tbody>
-   ${D.filings.map(g=>{ const p=byUser[g.user_id]; return `<tr><td>${ago(g.created_at)}</td><td>${p?`<b>${esc(p.ticker)}</b> <span class="muted">${esc(p.username||'')}</span>`:''}</td><td>${esc(g.subject)}</td><td>${esc(g.title||'')}</td>
-     <td class="n">${Number(g.score).toFixed(1)}%${g.got!=null?` <span class="muted">(${Number(g.got)}/${Number(g.out_of)})</span>`:''}</td><td class="n ${cls(g.move_pct)}">${pct(g.move_pct)}</td>
-     <td class="n"><button class="btn small sell" data-avoid="${g.id}">Void</button></td></tr>`; }).join('')}</tbody></table></div>`:'<p class="muted">No filings yet.</p>'}</section>`;
-}
-async function loadAdminLeague(id){ const { data, error } = await sb.rpc('admin_league_view',{ p_league:id }); if(error){ toast(msgOf(error), true); return false; } S.ui.admL=data; return true; }
-async function bindAdminLeague(id){
-  if(!S.isAdmin) return;
-  const again=async()=>{ if(await loadAdminLeague(id) && route()==='adm-'+id) renderView(); };
-  if(!S.ui.admL || S.ui.admL.league.id!==id) return again();
-  const D=S.ui.admL;
-  $('#admReload').onclick=again;
-  for(const b of document.querySelectorAll('[data-asave]')) b.onclick=async()=>{ const pid=b.dataset.asave, p=D.players.find(x=>x.id===pid);
-    const cash=Number(document.querySelector(`[data-acash="${pid}"]`).value), price=Number(document.querySelector(`[data-aprice="${pid}"]`).value);
-    const { error } = await busy(b,'Saving…',()=>sb.rpc('admin_set_player',{ p_player:pid, p_cash:cash, p_price:price }));
-    if(error) return toast(msgOf(error), true); toast(`${p.ticker} updated`); await again(); };
-  for(const b of document.querySelectorAll('[data-arev]')) b.onclick=()=>{ const t=D.trades.find(x=>x.id==b.dataset.arev);
-    dialog({ title:'Reverse this trade?', ok:'Reverse trade', okClass:'sell', body:`<p>${t.side==='buy'?'Bought':'Sold'} ${t.shares} shares for ${money(t.total)}. The cash and shares go back and the trade is erased. This can't be undone.</p>`,
-      onOk: async()=>{ const { error } = await sb.rpc('admin_reverse_trade',{ p_trade:t.id }); if(error) throw error; toast('Trade reversed'); await again(); } }); };
-  for(const b of document.querySelectorAll('[data-avoid]')) b.onclick=()=>{ const g=D.filings.find(x=>x.id==b.dataset.avoid);
-    dialog({ title:'Void this grade?', ok:'Void grade', okClass:'sell', body:`<p>${esc(g.subject)}${g.title?`: ${esc(g.title)}`:''}, ${Number(g.score).toFixed(1)}%. It's deleted and its price move is undone everywhere. This can't be undone.</p>`,
-      onOk: async()=>{ const { error } = await sb.rpc('admin_void_filing',{ p_entry:g.id }); if(error) throw error; toast('Grade voided'); await again(); } }); };
-}
 function bindView(r){
   for(const tr of document.querySelectorAll('[data-go]')){ tr.onclick=()=>location.hash=tr.dataset.go; tr.onkeydown=e=>{ if(e.key==='Enter') location.hash=tr.dataset.go; }; }
   if(r.startsWith('stock-')) bindStock(r.slice(6));
-  if(r.startsWith('adm-')) bindAdminLeague(r.slice(4));
   if(r==='file') bindFile();
   if(r==='study') bindStudy();
   if(r==='league') bindLeague();
   if(r==='leagues') bindHub();
   if(r==='admin') bindAdmin();
-  if(r==='settings') bindSettings();
   for(const b of document.querySelectorAll('[data-copy]')) b.onclick=async()=>{ try{ await navigator.clipboard.writeText(S.league.code); toast('Invite code copied'); }catch{ toast('Copy failed. The code is '+S.league.code, true); } };
   study.renderBadge();
 }
-
-/* ---------- SETTINGS ---------- */
-const PREF_KEY='ps_prefs';
-const prefs = () => store.get(PREF_KEY) || {};
-function applyPrefs(P=prefs()){ const d=document.documentElement;
-  if(P.theme==='light'||P.theme==='dark') d.dataset.theme=P.theme; else delete d.dataset.theme;
-  if(P.text && P.text!=='normal') d.dataset.text=P.text; else delete d.dataset.text;
-  if(P.motion==='reduce') d.dataset.motion='reduce'; else delete d.dataset.motion;
-  if(P.tape===false) d.dataset.tape='off'; else delete d.dataset.tape;
-  if(P.compact) d.dataset.density='compact'; else delete d.dataset.density;
-  const dark = P.theme==='dark' || (P.theme!=='light' && matchMedia('(prefers-color-scheme: dark)').matches);
-  for(const m of document.querySelectorAll('meta[name=theme-color]')){ if(P.theme==='light'||P.theme==='dark'){ m.removeAttribute('media'); m.content=dark?'#000000':'#F3F4F5'; } }
-}
-function setPref(k,v){ const P=prefs(); P[k]=v; store.set(PREF_KEY,P); applyPrefs(P); }
-const segHTML = (name, cur, opts) => `<div class="seg" role="radiogroup">${opts.map(([v,l])=>`<label><input type="radio" name="${name}" value="${v}" ${v===cur?'checked':''}><span>${l}</span></label>`).join('')}</div>`;
-const swHTML = (id, on, title, sub) => `<label class="sw" for="${id}"><span class="t">${title}${sub?`<small>${sub}</small>`:''}</span><input type="checkbox" role="switch" id="${id}" ${on?'checked':''}></label>`;
-function viewSettings(){
-  const P=prefs(), u=S.session?.user, uname=u?.user_metadata?.username || (u?.email||'').split('@')[0];
-  return `<div class="head"><h1>Settings</h1><p>Appearance settings are saved on this device. Account changes apply everywhere you log in.</p></div>
-  <div class="set-grid">
-   <section class="panel"><h2>Account</h2>
-    <p class="hint" style="margin-top:0">Logged in as <b style="color:var(--ink)">${esc(uname)}</b>${u?.created_at?` · joined ${esc(dstr(u.created_at))}`:''}</p>
-    ${S.me?`<div class="set-row"><button type="button" class="btn small" id="stProfile">Edit league profile</button><button type="button" class="btn small" data-subjects>My subjects</button></div>`:''}
-    <form id="stPw" autocomplete="on" novalidate>
-     <input type="text" name="username" autocomplete="username" value="${esc(uname)}" hidden readonly>
-     <h3 style="margin:22px 0 0">Change password</h3>
-     <label for="stCur">Current password</label><input type="password" id="stCur" autocomplete="current-password" required>
-     <label for="stNew">New password</label><input type="password" id="stNew" autocomplete="new-password" minlength="8" required>
-     <label for="stNew2">Confirm new password</label><input type="password" id="stNew2" autocomplete="new-password" minlength="8" required>
-     <p class="hint">At least 8 characters. There's no email reset, so pick one you'll remember.</p>
-     <p class="set-err" id="stPwErr" role="alert"></p>
-     <button type="submit" class="btn primary" id="stPwBtn">Update password</button>
-    </form>
-   </section>
-   <section class="panel"><h2>Appearance</h2>
-    <label>Theme</label>${segHTML('stTheme', P.theme||'system', [['system','System'],['light','Light'],['dark','Dark']])}
-    <label>Text size</label>${segHTML('stText', P.text||'normal', [['normal','Normal'],['large','Large'],['larger','Larger']])}
-    ${swHTML('stCompact', !!P.compact, 'Compact layout', 'Less space between sections.')}
-    ${swHTML('stTape', P.tape!==false, 'Ticker tape', 'The scrolling prices under the menu.')}
-    ${swHTML('stMotion', P.motion==='reduce', 'Reduce motion', 'Turns off animations. Your device setting is always respected too.')}
-    <div class="set-row"><button type="button" class="btn small ghost" id="stReset">Reset appearance</button></div>
-   </section>
-   <section class="panel"><h2>Notifications</h2>
-    ${swHTML('stQuiet', !!P.quiet, 'Quiet league pop-ups', 'Hide pop-ups when other players file grades, study or list. Votes, rule changes and your own confirmations still show.')}
-   </section>
-   <section class="panel"><h2>Sessions</h2>
-    <p class="hint" style="margin-top:0">Logged in on a shared or school computer? Log out everywhere to end every session, including this one.</p>
-    <div class="set-row"><button type="button" class="btn small" data-logout>Log out</button><button type="button" class="btn small sell" id="stAll">Log out everywhere</button></div>
-   </section>
-  </div>`;
-}
-function bindSettings(){
-  const on=(n,f)=>{ for(const i of document.querySelectorAll(`input[name=${n}]`)) i.onchange=()=>f(i.value); };
-  on('stTheme', v=>setPref('theme', v==='system'?null:v));
-  on('stText', v=>setPref('text', v==='normal'?null:v));
-  $('#stCompact').onchange=e=>setPref('compact', e.target.checked||null);
-  $('#stTape').onchange=e=>setPref('tape', e.target.checked?null:false);
-  $('#stMotion').onchange=e=>setPref('motion', e.target.checked?'reduce':null);
-  $('#stQuiet').onchange=e=>setPref('quiet', e.target.checked||null);
-  $('#stReset').onclick=()=>{ const q=prefs().quiet; store.set(PREF_KEY, q?{quiet:true}:{}); applyPrefs(); renderView(); toast('Appearance reset'); };
-  if($('#stProfile')) $('#stProfile').onclick=()=>$('#hProfile').click();
-  $('#stAll').onclick=()=>dialog({ title:'Log out everywhere?', ok:'Log out everywhere', okClass:'sell',
-    body:'<p>Every device logged in to this account, including this one, will be signed out.</p>',
-    onOk: async()=>{ study.halt(); const { error } = await sb.auth.signOut({ scope:'global' }); if(error) throw error; } });
-  $('#stPw').onsubmit = async e => { e.preventDefault(); const err=$('#stPwErr'); err.textContent='';
-    const cur=$('#stCur').value, n1=$('#stNew').value, n2=$('#stNew2').value;
-    if(!cur) return err.textContent='Enter your current password.';
-    if(n1.length<8) return err.textContent='New passwords need at least 8 characters.';
-    if(n1!==n2) return err.textContent='The new passwords don\'t match.';
-    if(n1===cur) return err.textContent='That\'s the same as your current password.';
-    await busy($('#stPwBtn'), 'Updating…', async()=>{ try{
-      const email=S.session.user.email;
-      const chk=await sb.auth.signInWithPassword({ email, password:cur });
-      if(chk.error) throw new Error(/invalid/i.test(chk.error.message)?'Your current password is wrong.':chk.error.message);
-      const { error } = await sb.auth.updateUser({ password:n1 });
-      if(error) throw error;
-      for(const id of ['stCur','stNew','stNew2']) $('#'+id).value='';
-      toast('Password updated', false, {title:'Account', scrawl:'locked in.'});
-    }catch(x){ err.textContent=msgOf(x); } });
-  };
-}
-matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', ()=>applyPrefs());
-applyPrefs();
 
 /* ---------- MARKET VIEW for the site admin (read only) ----------
    Opened at index.html#host, or from the Front office. Needs a logged-in admin account
