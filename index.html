@@ -104,7 +104,7 @@ input:focus,select:focus{outline:2.5px solid var(--accent);outline-offset:0}
  <div class="auth-l">
   <h1 class="wordmark"><img src="PeerShares.jpg" alt="" onerror="this.remove()">PeerShares</h1>
   <p class="tagline note" id="tagline">Your report card, but make it stonks.</p>
-  <p class="lede">You're the stock. Every mark you get back moves your price, and beating your own usual is what sends it up, so a comeback counts more than a perfect streak. Start a league with your friends, invest pretend money in each other, and get paid when they improve. Basically a study pact that keeps score.</p>
+  <p class="lede">You're the stock. Every mark you get back moves your price. Surprise the market and it can double overnight; string together top marks and the gains compound. Start a league with your friends, invest pretend money in each other, and get paid when they improve. Basically a study pact that keeps score.</p>
   <div class="wall" aria-label="Sample of PeerShares: the big board and two order slips">
    <span class="cap note">this could be you <svg viewBox="0 0 40 24" aria-hidden="true"><path d="M38 4C26 2 12 6 6 18M6 18l-1-8M6 18l8-3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
    <div class="clock">JUNE <button type="button" class="pump up" id="pump" title="Go on, tap it">P$152.28</button></div>
@@ -487,26 +487,41 @@ const WEIGHTS = {quiz:.5, assignment:.75, test:1.25, exam:2};
 const RULE_KEYS = ['grade_scale','filings_day','move_cap','daily_cap','hold_hours','position_cap','dividend','max_players'];
 const PRESET_KEYS = RULE_KEYS.filter(k=>k!=='max_players');
 const PRESETS = {
-  fair:  {name:'Fair play', blurb:'The standard rules. Steady, honest, hard to game.', grade_scale:1, filings_day:8, move_cap:15, daily_cap:15, hold_hours:6, position_cap:500, dividend:5},
-  strict:{name:'Strict', blurb:'For serious study pacts. Slow, careful, no flipping.', grade_scale:1, filings_day:4, move_cap:10, daily_cap:10, hold_hours:24, position_cap:300, dividend:5},
-  chaos: {name:'Chaos', blurb:'Anything goes. Huge swings, instant flips, fat dividends.', grade_scale:1, filings_day:30, move_cap:50, daily_cap:100, hold_hours:0, position_cap:5000, dividend:10},
+  fair:  {name:'Fair play', blurb:'The standard rules. Big swings, honest marks, hard to game.', grade_scale:1, filings_day:8, move_cap:200, daily_cap:300, hold_hours:6, position_cap:500, dividend:50},
+  strict:{name:'Strict', blurb:'For serious study pacts. Calmer prices, no flipping.', grade_scale:1, filings_day:4, move_cap:50, daily_cap:100, hold_hours:24, position_cap:300, dividend:50},
+  chaos: {name:'Chaos', blurb:'Anything goes. Five-baggers, instant flips, fat dividends.', grade_scale:1, filings_day:30, move_cap:400, daily_cap:900, hold_hours:0, position_cap:5000, dividend:80},
 };
+/* ---------- growth model (same numbers as private.grade_move in the database) ----------
+   surprise z = (score − usual) ÷ your usual swing (σ, at least 5 points)
+   move (log) = weight × 0.12 × sign(z)·|z|^1.5   (misses ×1.15, repeated real beats up to ×1.6)
+              + 0.0012 × weight × points above 80 (unless you missed by more than one swing)
+              + streak bonus: weight × 2% × 1.25^(n−1), capped at weight × 15%, for 95%+ on a 90%+ usual
+   then × grade scaling, soft-capped so one filing can at most multiply by (1 + cap) or divide by it. */
+const GM = { K:.12, P:1.5, MISS:1.15, SFLOOR:5, DRIFT:.0012, MOM:.15, OVER:.25 };
+function gradeMove(score, ref, sigma, momf, w, streak){ let z=0, core=0, drift=0, bonus=0;
+  if(ref!=null){ z=(score-ref)/Math.max(sigma??6, GM.SFLOOR); core=w*GM.K*Math.sign(z)*Math.abs(z)**GM.P; if(z<0) core*=GM.MISS; else if(z>0) core*=momf||1; }
+  if(z>-1) drift=GM.DRIFT*w*Math.max(0,score-80);
+  if(streak>0) bonus=Math.min(w*.02*1.25**(streak-1), w*.15);
+  return {z, core, drift, bonus, raw:core+drift+bonus}; }
+const cappedMove = (raw, scale, cap) => { const c=Math.log(1+cap/100); return c*Math.tanh(raw*scale/c); };
+const lpct = r => (Math.exp(r)-1)*100;
+const mult = r => { const m=Math.exp(r); return m>=1 ? '×'+m.toFixed(2) : '÷'+(1/m).toFixed(2); };
 const RULE_DEFAULTS = {...PRESETS.fair, max_players:40};
 const RULE_INFO = {
   grade_scale:{label:'Grade scaling', min:0.5, max:2, step:0.05, unit:'×'},
   filings_day:{label:'Filings that move prices, per day', min:1, max:30, step:1, unit:''},
-  move_cap:{label:'Biggest move from one filing', min:5, max:50, step:1, unit:'%'},
-  daily_cap:{label:'Biggest rise from grades, per day', min:5, max:100, step:1, unit:'%'},
+  move_cap:{label:'Biggest rise from one filing', min:50, max:400, step:10, unit:'%'},
+  daily_cap:{label:'Biggest rise from grades, per day', min:100, max:900, step:10, unit:'%'},
   hold_hours:{label:'Hold time before selling', min:0, max:48, step:1, unit:' h'},
   position_cap:{label:'Most shares of one player', min:50, max:5000, step:50, unit:''},
-  dividend:{label:'Dividend on each rise', min:0, max:10, step:0.5, unit:'%'},
+  dividend:{label:'Dividend payout (of earnings)', min:0, max:100, step:5, unit:'%'},
   max_players:{label:'Max players', min:1, max:100, step:1, unit:''},
 };
 const rulesOf = L => L ? ('rules' in L && L.rules ? Object.fromEntries(RULE_KEYS.map(k=>[k, Number(L.rules[k] ?? RULE_DEFAULTS[k])])) : Object.fromEntries(RULE_KEYS.map(k=>[k, Number(L['rule_'+k] ?? RULE_DEFAULTS[k])]))) : {...RULE_DEFAULTS};
 const presetOf = r => Object.keys(PRESETS).find(k=>PRESET_KEYS.every(x=>Number(PRESETS[k][x])===Number(r[x])));
 const scaleText = v => `${+Number(v).toFixed(2)}×`;
 const rulesBadge = r => { const k=presetOf(r); return `<span class="tag ${k==='chaos'?'vote':''}">${k?PRESETS[k].name:'Custom rules'}</span>`; };
-const ruleText = (k,v) => k==='grade_scale' ? (v===1 ? '1× (standard)' : `${scaleText(v)} ${v<1?'(steadier stocks)':'(wilder stocks)'}`) : k==='max_players' ? `${v} player${v===1?'':'s'}` : k==='hold_hours' ? (v ? `${v} hour${v===1?'':'s'}` : 'none') : k==='position_cap' ? `${v.toLocaleString()} shares` : k==='filings_day' ? `${v} a day` : `${v}%`;
+const ruleText = (k,v) => k==='grade_scale' ? (v===1 ? '1× (standard)' : `${scaleText(v)} ${v<1?'(steadier stocks)':'(wilder stocks)'}`) : k==='max_players' ? `${v} player${v===1?'':'s'}` : k==='hold_hours' ? (v ? `${v} hour${v===1?'':'s'}` : 'none') : k==='position_cap' ? `${v.toLocaleString()} shares` : k==='filings_day' ? `${v} a day` : k==='move_cap' ? `+${v}% (×${+(1+v/100).toFixed(2)}, or ÷${+(1+v/100).toFixed(2)} down)` : k==='daily_cap' ? `+${v}% (×${+(1+v/100).toFixed(2)})` : k==='dividend' ? `${v}% of earnings, weekly` : `${v}%`;
 const COMMON_SUBJECTS = ['Math','English','Science','Social Studies','Physics','Chemistry','Biology','French','Spanish','Phys Ed','Health','Computer Science','Art','Music','Drama','CTS'];
 const mySubjects = () => S.subj?.subjects || [];
 const takes = subject => mySubjects().includes(initcap(subject));
@@ -670,7 +685,7 @@ async function loadLeague(){
     sb.from('players').select('*').eq('league_id', L),
     sb.from('league_standings').select('*').eq('league_id', L),
     sb.from('holdings').select('*'),
-    sb.from('price_events').select('*').eq('league_id', L).order('created_at',{ascending:false}).limit(3000),
+    sb.from('price_events').select('*').eq('league_id', L).neq('event','tick').order('created_at',{ascending:false}).limit(3000),
     sb.from('trades').select('*').eq('league_id', L).order('created_at',{ascending:false}).limit(300),
     sb.from('payouts').select('*').eq('player_id', S.me.id).order('created_at',{ascending:false}).limit(150),
     S.league?.created_by===S.uid ? sb.from('join_requests').select('*').eq('league_id', L).order('created_at') : Promise.resolve({data:[]}),
@@ -679,8 +694,11 @@ async function loadLeague(){
     sb.from('index_events').select('factor,created_at,player_id').eq('league_id', L).order('created_at').limit(20000),
     sb.from('index_holdings').select('*'),
     sb.from('index_trades').select('*').eq('league_id', L).order('created_at',{ascending:false}).limit(300),
+    // the after-filing bounce: lots of small moves, so only the last 8 days, loaded apart from the real history
+    sb.from('price_events').select('id,player_id,league_id,event,old_price,new_price,move_pct,created_at,counted').eq('league_id', L).eq('event','tick').gte('created_at', new Date(Date.now()-8*864e5).toISOString()).order('created_at',{ascending:false}).limit(4000),
   ]);
   const bad = q.find(r=>r.error); if(bad) throw bad.error;
+  q[3].data = [...(q[3].data||[]), ...(q[12].data||[])].sort((a,b)=>b.created_at.localeCompare(a.created_at) || b.id-a.id);
   S.players = q[0].data||[]; S.byId={}; S.byTk={};
   for(const p of S.players){ p.price=Number(p.price); p.cash=Number(p.cash); S.byId[p.id]=p; S.byTk[p.ticker]=p; }
   S.me = S.byId[S.me.id] || S.me;
@@ -1103,7 +1121,7 @@ function ownershipHTML(p){ if(!feat('ownership')) return '';
     <p class="hint">Of the ${tot.toLocaleString()} shares held by players who show their holdings.</p></div></section>`; }
 function heatmapHTML(hrefOf){ if(!feat('heatmap') || !S.players.length) return '';
   const tiles=[...S.players].map(p=>({p,c:change7(p)})).sort((a,b)=>b.c-a.c);
-  const col=c=>{ const a=Math.min(1,Math.abs(c)/15); return c>0.004?`color-mix(in srgb,${PC.up} ${Math.round(25+a*65)}%,#000)`:c<-0.004?`color-mix(in srgb,${PC.down} ${Math.round(25+a*65)}%,#000)`:'#26282e'; };
+  const col=c=>{ const a=Math.min(1,Math.abs(c)/60); return c>0.004?`color-mix(in srgb,${PC.up} ${Math.round(25+a*65)}%,#000)`:c<-0.004?`color-mix(in srgb,${PC.down} ${Math.round(25+a*65)}%,#000)`:'#26282e'; };
   return `<section class="block"><h2>Heatmap</h2><div class="heat">${tiles.map(({p,c})=>`<a href="${hrefOf(p)}" style="background:${col(c)}"><b>${esc(p.ticker)}</b><span>${pctT(c)}</span><small>${money(p.price)}</small></a>`).join('')}</div><p class="hint">Coloured by the last 7 days. Brighter means a bigger move.</p></section>`; }
 function featuresDialog(L){
   const cur=L.chart_features||{};
@@ -1121,7 +1139,10 @@ function chartFig(pts, h=320, label='Price chart', ranges=true){ const iv=pcIv()
 function spark(pid, c){ const s=seriesOf(pid).map(e=>e.new_price); if(s.length<2) s.unshift(100); const lo=Math.min(...s), hi=Math.max(...s), n=s.length;
   const pts=s.map((v,i)=>`${(i/(n-1)*94+1).toFixed(1)},${(26-(hi===lo?.5:(v-lo)/(hi-lo))*24).toFixed(1)}`).join(' ');
   return `<svg class="spark" viewBox="0 0 96 28" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="var(--${c})" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`; }
-function eventLabel(e){ if(e.event==='ipo') return 'Listed'; if(e.event==='baseline') return `${e.subject} baseline set`; if(e.event==='study') return `Studied ${e.minutes} min`; if(e.event==='correction') return `${e.assignment||e.subject} correction ${pctT(e.move_pct)}`; return `${e.assignment||e.subject+' '+String(KIND[e.kind]||e.kind).toLowerCase()} ${pctT(e.move_pct)}`; }
+const isMarketEv = e => e.event==='tick';   // the bounce after a filing: on charts, not in feeds
+const divYield = e => `${Number(e.move_pct).toFixed(2)}% yield`;
+function reportHTML(e){ return `<li><span>${e.event==='correction'?`<b>${esc(e.assignment||e.subject)}</b> <span class="muted">corrected after a vote or fix</span>`:e.event==='filing'?(e.assignment?`<b>${esc(e.assignment)}</b> <span class="muted">${esc(e.subject)}</span>`:`<b>${esc(e.subject)}</b> ${esc(String(KIND[e.kind]||'').toLowerCase())}`):e.event==='baseline'?`<b>${esc(e.subject)}</b> baseline set`:e.event==='study'?`Studied for ${Number(e.minutes)} minutes`:e.event==='dividend'?`<b>Dividend paid</b> <span class="muted">${divYield(e)}, price goes ex-dividend</span>`:'Listed at P$100.00'}</span>${/^(filing|correction)$/.test(e.event)?`<span class="pill ${cls(e.move_pct)}">${pct(e.move_pct)}</span><span class="num muted">${money(e.new_price)}</span>`:''}<span class="when">${ago(e.created_at)}</span></li>`; }
+function eventLabel(e){ if(e.event==='ipo') return 'Listed'; if(e.event==='tick') return 'Market move'; if(e.event==='dividend') return `Ex-dividend, ${divYield(e)}`; if(e.event==='baseline') return `${e.subject} baseline set`; if(e.event==='study') return `Studied ${e.minutes} min`; if(e.event==='correction') return `${e.assignment||e.subject} correction ${pctT(e.move_pct)}`; return `${e.assignment||e.subject+' '+String(KIND[e.kind]||e.kind).toLowerCase()} ${pctT(e.move_pct)}`; }
 
 /* ---------- MARKET ---------- */
 function viewMarket(){
@@ -1172,7 +1193,7 @@ function viewStock(ticker){
   const holders=S.holdings.filter(h=>h.stock_id===p.id && h.shares>0).sort((a,b)=>b.shares-a.shares);
   const totalSh=holders.reduce((a,h)=>a+h.shares,0);
   const h=holding(S.me.id,p.id), own=h?h.shares:0;
-  const reports=[...ev].reverse().slice(0,25);
+  const reports=ev.filter(e=>!isMarketEv(e)).reverse().slice(0,25);
   return `<div class="head"><p style="margin:0"><a href="#market">Market</a> / ${esc(p.ticker)}</p>
     <h1 style="margin-top:8px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">${tk(p)} ${esc(p.display_name)} ${mine?'<span class="note lg">that\'s you. invest in yourself!</span>':''}</h1>
     ${p.motto?`<p class="motto">“${esc(p.motto)}”</p>`:''}
@@ -1194,7 +1215,7 @@ function viewStock(ticker){
   </div>
   ${quoteHTML(p)}
   <div class="grid2" style="margin-top:10px">
-    <section class="block"><h2>Earnings reports</h2>${reports.length?`<ul class="list">${reports.map(e=>`<li><span>${e.event==='correction'?`<b>${esc(e.assignment||e.subject)}</b> <span class="muted">corrected after a vote or fix</span>`:e.event==='filing'?(e.assignment?`<b>${esc(e.assignment)}</b> <span class="muted">${esc(e.subject)}</span>`:`<b>${esc(e.subject)}</b> ${esc(String(KIND[e.kind]||'').toLowerCase())}`):e.event==='baseline'?`<b>${esc(e.subject)}</b> baseline set`:e.event==='study'?`Studied for ${Number(e.minutes)} minutes`:'Listed at P$100.00'}</span>${/^(filing|correction)$/.test(e.event)?`<span class="pill ${cls(e.move_pct)}">${pct(e.move_pct)}</span><span class="num muted">${money(e.new_price)}</span>`:''}<span class="when">${ago(e.created_at)}</span></li>`).join('')}</ul>`:'<p class="muted">No reports yet.</p>'}</section>
+    <section class="block"><h2>Earnings reports</h2>${reports.length?`<ul class="list">${reports.map(reportHTML).join('')}</ul>`:'<p class="muted">No reports yet.</p>'}</section>
     <section class="block"><h2>Shareholders</h2>${holders.length?`<ul class="list">${holders.map(x=>{const o=S.byId[x.owner_id]; return `<li>${tk(o)}<span>${esc(o?.display_name)}</span><span class="num" style="margin-left:auto">${x.shares} sh</span></li>`;}).join('')}</ul>`:'<p class="muted">Nobody owns this yet. Be the first.</p>'}</section>
   </div>${ownershipHTML(p)}`;
 }
@@ -1295,7 +1316,7 @@ function viewPortfolio(){
     ${(f=>f?(()=>{ const val=f.shares*S.idxLevel, pl=val-f.cost; return `<tr class="click" data-go="#fund" tabindex="0"><td><div class="who">${FUND_TK}<span class="nm">Index fund</span></div></td><td class="n">${f.shares}</td><td class="n">${money(f.cost/f.shares)}</td><td class="n">${money(S.idxLevel)}</td><td class="n">${money(val)}</td><td class="n ${cls(pl)}">${pl>=0?'+':'−'}${money(Math.abs(pl))}</td></tr>`; })():'')(myFund())}
     </tbody></table></div>`:'<div class="empty">You don\'t own any stocks. Head to the <a href="#market">market</a> and back a friend.</div>'}</section>
   <div class="grid2">
-   <section class="block"><h2>Payouts</h2>${S.payouts.length?`<ul class="list">${S.payouts.slice(0,20).map(x=>`<li><span class="grow">${(PAYOUT[x.reason]||(()=>x.reason))(x)}</span><span class="pill up">+${money(x.amount)}</span><span class="when">${ago(x.created_at)}</span></li>`).join('')}</ul>`:'<p class="muted">When a stock you own rises, it pays you a dividend. Filing grades and finishing study sessions pay bonuses too.</p>'}</section>
+   <section class="block"><h2>Payouts</h2>${S.payouts.length?`<ul class="list">${S.payouts.slice(0,20).map(x=>`<li><span class="grow">${(PAYOUT[x.reason]||(()=>x.reason))(x)}</span><span class="pill up">+${money(x.amount)}</span><span class="when">${ago(x.created_at)}</span></li>`).join('')}</ul>`:'<p class="muted">Every Friday at the closing bell, stocks pay dividends to everyone who held them since Thursday. Strong students pay the most. Filing grades and finishing study sessions pay bonuses too.</p>'}</section>
    <section class="block"><h2>Your trades</h2>${myTrades.length?`<ul class="list">${myTrades.map(t=>`<li class="trade"><div class="grow">${t.fund?fundSlip(t):slipHTML(t)}</div></li>`).join('')}</ul>`:'<p class="muted">No trades yet. The floor is waiting.</p>'}</section>
   </div>`;
 }
@@ -1317,16 +1338,21 @@ function previewFiling(subject, kind, got, out){
   const subj=initcap(subject), w=WEIGHTS[kind]; out=Number(out)||0;
   if(got==='' || got==null || !(out>0)) return null;
   const score=r2(Number(got)/out*100); if(isNaN(score)||score<0||score>110) return {bad:'Scores must work out to between 0% and 110%.'};
-  const b=S.baselines.find(x=>x.subject===subj); const price=S.me.price;
+  const b=S.baselines.find(x=>x.subject===subj), me=S.me, fair=Number(me.fair ?? me.price);
   const R=rulesOf(S.league), sc=R.grade_scale;
-  const strong=sc*.18*w*Math.max(0,score-75), rel=b ? sc*.5*w*(score-b.ema) : 0;
-  let run=0; if(score>=85){ for(const g of S.grades){ if(Number(g.score)<85) break; run++; } }
-  const bonus=score>=85 ? sc*Math.min(2.5,.5*run) : 0;
-  const mine=S.events.filter(e=>e.player_id===S.me.id && /^(filing|baseline)$/.test(e.event) && e.counted!==false && Date.now()-e.t<864e5);
-  let mv=Math.max(-R.move_cap,Math.min(R.move_cap, rel+strong+bonus)), capped=false, overCount=mine.length>=R.filings_day;
-  const up=mine.reduce((a,e)=>a+Math.max(0,Number(e.move_pct)),0);
-  if(overCount){ mv=0; } else if(mv>0 && mv>R.daily_cap-up){ capped=true; mv=Math.max(0,R.daily_cap-up); }
-  const np=Math.max(5,r2(price*(1+mv/100))); return {subj,score,first:!b,base:b?.ema,move:(np/price-1)*100,newPrice:np,capped,overCount,R,rel,strong,bonus,streak:score>=85?run+1:0};
+  let sigma=null, momf=1, streak=0;
+  if(b){ sigma=Math.max(Math.sqrt(Math.max(Number(b.var ?? 36),0)), GM.SFLOOR); const z=(score-b.ema)/sigma; let mom=Number(b.mom)||0;
+    if(z>.5) mom++; else if(z<0) mom=0; if(z>0) momf=1+GM.MOM*Math.min(Math.max(mom-1,0),4);
+    if(score>=95 && b.ema>=90) streak=(Number(S.grades[0]?.hi_streak)||0)+1; }
+  const m=gradeMove(score, b?b.ema:null, sigma, momf, w, streak);
+  const mine=S.events.filter(e=>e.player_id===me.id && /^(filing|baseline)$/.test(e.event) && e.counted!==false && Date.now()-e.t<864e5);
+  const overCount=mine.length>=R.filings_day; let r=0, capped=false, softCapped=false;
+  if(!overCount){ r=cappedMove(m.raw, sc, R.move_cap); softCapped=Math.abs(m.raw*sc)>Math.log(1+R.move_cap/100);
+    const up=mine.reduce((a,e)=>a+Math.log(1+Math.max(0,Number(e.move_pct))/100),0), room=Math.max(0, Math.log(1+R.daily_cap/100)-up);
+    if(r>0 && r>room){ r=room; capped=true; } }
+  const newFair=Math.max(5, r2(fair*Math.exp(r))), dev=Math.max(-.4, Math.min(.4, (Number(me.dev)||0)+GM.OVER*r));
+  const newPrice=r ? Math.max(5, r2(newFair*Math.exp(dev))) : me.price;
+  return {subj, score, first:!b, base:b?.ema, sigma, z:m.z, move:(newFair/fair-1)*100, r, newFair, newPrice, capped, softCapped, overCount, R, sc, parts:m, streak, momf};
 }
 const openPet = a => S.petitions.find(v=>v.assignment_id===a.id && v.status==='open' && new Date(v.closes_at)>Date.now());
 const waitingVotes = () => S.petitions.filter(v=>v.league_id===S.active && v.status==='open' && new Date(v.closes_at)>Date.now() && !(v.id in S.myVotes));
@@ -1422,7 +1448,7 @@ function viewFile(){
   </div>
   <section class="block"><h2>Your filings</h2><p class="hint" style="margin-top:-4px">Only you can see your actual scores. League-mates see the assignment, how many people filed it, and your price move. ${(()=>{ const R=rulesOf(S.league), here=S.events.filter(e=>e.player_id===S.me.id && /^(filing|baseline)$/.test(e.event) && e.counted!==false && Date.now()-e.t<864e5).length; return `${here}/${R.filings_day} price-moving filings used in ${esc(S.league?.name||'this league')} today, ${today}/30 site-wide.`; })()}</p>
    ${S.grades.length?`<ul class="list">${S.grades.slice(0,40).map(g=>`<li class="two"><div class="grow"><b>${esc(g.title||g.subject)}</b><span class="muted">${esc(g.subject)} ${esc(KIND[g.kind].toLowerCase())} · ${dstr(g.created_at)}${g.fixed_at?' · fixed':''}</span>${canFix(g)?`<span style="display:block;margin-top:6px"><button type="button" class="btn ghost small" data-fix="${g.id}">Fix a typo</button></span>`:''}</div>
-     <div class="r"><b class="num">${Number(g.score).toFixed(1)}%</b><span class="${g.baseline==null&&!Number(g.move_pct)?'muted':cls(g.move_pct)}">${g.baseline==null?(Number(g.move_pct)?`${pct(g.move_pct)} <span class="muted">· first mark</span>`:'first mark'):`${pct(g.move_pct)} <span class="muted">· usual ${Number(g.baseline).toFixed(1)}%</span>`}${Number(g.streak_bonus)>0?' <span class="muted">· streak</span>':''}</span></div></li>`).join('')}</ul>`:'<div class="empty">No filings yet. Your first mark in each subject sets your baseline, and later marks move your price.</div>'}
+     <div class="r"><b class="num">${Number(g.score).toFixed(1)}%</b><span class="${g.baseline==null&&!Number(g.move_pct)?'muted':cls(g.move_pct)}">${g.baseline==null?(Number(g.move_pct)?`${pct(g.move_pct)} <span class="muted">· first mark</span>`:'first mark'):`${pct(g.move_pct)} <span class="muted">· usual ${Number(g.baseline).toFixed(1)}%</span>`}${Number(g.hi_streak)>1?` <span class="muted">· ${g.hi_streak} in a row</span>`:Number(g.streak_bonus)>0?' <span class="muted">· streak</span>':''}</span></div></li>`).join('')}</ul>`:'<div class="empty">No filings yet. Your first mark in each subject sets your baseline, and later marks move your price.</div>'}
   </section>
   <section class="block"><h2>Your subjects</h2>
    ${mySubjects().length?`<div class="chips">${mySubjects().map(x=>`<span class="tag">${esc(x)}</span>`).join(' ')}</div>`:'<p class="muted">Not picked yet.</p>'}
@@ -1485,18 +1511,20 @@ function renderPreview(){
   const pv=previewFiling(a.subject, a.kind, S.ui.board.got, S.ui.board.out ?? a.out_of);
   if(!pv){ box.innerHTML=`<p class="hint">Enter your score to see how your stock would move.</p>`; return; }
   if(pv.bad){ box.innerHTML=`<p class="err">${esc(pv.bad)}</p>`; return; }
-  const parts=[];
-  if(!pv.first) parts.push(`${pct(pv.rel)} vs your ${pv.base.toFixed(1)}% usual`);
-  if(pv.strong>0) parts.push(`${pct(pv.strong)} for a strong mark`);
-  if(pv.bonus>0) parts.push(`${pct(pv.bonus)} streak bonus`);
-  if(parts.length && pv.R.grade_scale!==1) parts.push(`all at this league's ${scaleText(pv.R.grade_scale)} grade scaling`);
+  const parts=[], P=pv.parts, sp=r=>pctT(lpct(r*pv.sc));
+  if(!pv.first) parts.push(`${sp(P.core)} for ${Math.abs(pv.z)<.5?'landing about where you usually do':pv.z>0?`beating your ${pv.base.toFixed(1)}% usual by ${Math.abs(pv.z).toFixed(1)} of your normal swings`:`missing your ${pv.base.toFixed(1)}% usual by ${Math.abs(pv.z).toFixed(1)} of your normal swings`}${pv.momf>1?` (momentum ×${pv.momf.toFixed(2)})`:''}`);
+  if(P.drift>0) parts.push(`${sp(P.drift)} steady-performer drift`);
+  if(P.bonus>0) parts.push(`${sp(P.bonus)} streak bonus, ${ord(pv.streak)} in a row`);
+  if(parts.length && pv.sc!==1) parts.push(`all at this league's ${scaleText(pv.sc)} grade scaling`);
   box.innerHTML = `<div class="stat" style="margin:0"><div>Score<b>${pv.score.toFixed(1)}%</b></div>${pv.first?'':`<div>Your usual<b>${pv.base.toFixed(1)}%</b></div>`}<div>Move<b class="${cls(pv.move)}">${pct(pv.move)}</b></div></div>
-      <p class="num" style="margin:6px 0 0">${money(S.me.price)} → <b>${money(pv.newPrice)}</b> in ${esc(S.league?.name||'')}</p>
+      <p class="num" style="margin:6px 0 0">${money(S.me.price)} → <b>${money(pv.newPrice)}</b> right away, settling near <b>${money(pv.newFair)}</b> in ${esc(S.league?.name||'')}</p>
       ${parts.length?`<p class="hint" style="margin-top:4px">${parts.join(', ')}.</p>`:''}
-      ${pv.capped?`<p class="hint">In ${esc(S.league?.name||'this league')}, grades can lift a stock at most ${pv.R.daily_cap}% in 24 hours, so this one is capped. Nice streak, though.</p>`:''}
+      ${pv.r?`<p class="hint">The market overreacts first, then bounces around for a day or so before it settles.</p>`:''}
+      ${pv.softCapped&&!pv.capped?`<p class="hint">In ${esc(S.league?.name||'this league')}, one filing can move a stock at most ×${+(1+pv.R.move_cap/100).toFixed(2)} (or ÷${+(1+pv.R.move_cap/100).toFixed(2)}), so this one is trimmed.</p>`:''}
+      ${pv.capped?`<p class="hint">In ${esc(S.league?.name||'this league')}, grades can lift a stock at most +${pv.R.daily_cap}% in 24 hours, so this one is capped. Nice run, though.</p>`:''}
       ${pv.overCount?`<p class="hint">You've used this league's ${pv.R.filings_day} price-moving filings for today, so this one won't move your price here. It still counts in your other leagues if their limits allow.</p>`:''}
       ${pv.first?`<p class="hint">First ${esc(pv.subj)} mark: it sets your usual for this subject.</p>`:''}
-      <p class="note" style="margin-top:8px">${pv.streak>=3?`${pv.streak} in a row at 85%+. Bull run!`:pv.move>5?'Big move!':pv.move>0?'Up it goes. Nice.':pv.move===0?'Holding steady.':pv.move>-3?'A little below your usual. It happens.':'Rough one. Your shareholders know a comeback when they see one.'}</p>`;
+      <p class="note" style="margin-top:8px">${pv.streak>=3?`${pv.streak} in a row at 95%+. It's compounding!`:pv.move>=100?'Rocket ship. Your stock could double!':pv.move>20?'Huge move!':pv.move>5?'Big move!':pv.move>0?'Up it goes. Nice.':pv.move===0?'Holding steady.':pv.move>-10?'A little below your usual. It happens.':'Rough one. Your shareholders know a comeback when they see one.'}</p>`;
 }
 function selectAsg(id){ const ui=S.ui.board; ui.sel=id; ui.mode='view'; ui.got=''; ui.out=null;
   $('#board').innerHTML=boardList(); bindBoard(); renderPanel(); bindPanel();
@@ -1647,7 +1675,7 @@ function bindStudy(){
 /* ---------- LEAGUE ---------- */
 function viewLeague(){
   const L=S.league, rows=[...S.players].map(p=>({p, nw:S.standings[p.id]?.nw ?? p.cash})).sort((a,b)=>b.nw-a.nw);
-  const feedAll=[...S.events.slice(-80).map(e=>({t:e.t, e})), ...S.trades.slice(0,60).map(t=>({t:new Date(t.created_at).getTime(), tr:t})), ...S.idxTrades.slice(0,30).map(t=>({t:new Date(t.created_at).getTime(), tr:{...t, fund:true}}))].sort((a,b)=>b.t-a.t).slice(0,50), feed=S.ui.feedAll?feedAll:feedAll.slice(0,15);
+  const feedAll=[...S.events.filter(e=>!isMarketEv(e)).slice(-80).map(e=>({t:e.t, e})), ...S.trades.slice(0,60).map(t=>({t:new Date(t.created_at).getTime(), tr:t})), ...S.idxTrades.slice(0,30).map(t=>({t:new Date(t.created_at).getTime(), tr:{...t, fund:true}}))].sort((a,b)=>b.t-a.t).slice(0,50), feed=S.ui.feedAll?feedAll:feedAll.slice(0,15);
   const myRank=rows.findIndex(r=>r.p.id===S.me.id)+1, boss=isCommish(), manage=boss&&S.ui.manage, commish=S.players.find(p=>p.user_id===L.created_by);
   return `<div class="head"><h1 style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span class="lg" style="--h:${Number(L.hue)||0};font-size:inherit"><i style="width:.45em;height:.45em;border-radius:.12em"></i>${esc(L.name)}</span></h1>
     ${L.description?`<p class="motto">${esc(L.description)}</p>`:''}
@@ -1671,8 +1699,8 @@ function viewLeague(){
   ${boss&&S.bans.length?`<section class="block"><h2>Removed players</h2><p class="hint" style="margin-top:-4px">They can't rejoin, even with the invite code, unless you let them back.</p><ul class="list">${S.bans.map(b=>`<li><span class="grow"><b>${esc(b.display_name||'Player')}</b> <span class="muted">${esc(b.ticker||'')} · removed ${ago(b.created_at)}</span></span><button class="btn small ghost" data-unban="${esc(b.user_id)}">Allow back</button></li>`).join('')}</ul></section>`:''}
   <section class="block"><h2>Trading floor</h2>${feed.length?`<ul class="list feed">${feed.map(x=>{ let p, title, body;
       if(x.e){ const e=x.e; p=S.byId[e.player_id]; if(!p) return '';
-        title = e.event==='ipo'?`${esc(p.display_name)} listed`:e.event==='baseline'?`${esc(p.display_name)} set a ${esc(e.subject)} baseline`:e.event==='study'?`${esc(p.display_name)} finished a study session`:e.event==='correction'?`${esc(p.display_name)}'s ${esc(e.assignment||e.subject)} was corrected`:`${esc(p.display_name)} filed ${esc(e.assignment||e.subject+' '+String(KIND[e.kind]||'').toLowerCase())}`;
-        body = e.event==='ipo'?'Opened at P$100.00':e.event==='baseline'?(e.assignment?esc(e.assignment):'First mark in this subject'):e.event==='study'?`${Number(e.minutes)} minutes of focus`:`<span class="${cls(e.move_pct)}">${pct(e.move_pct)}</span> · now ${money(e.new_price)}`; }
+        title = e.event==='ipo'?`${esc(p.display_name)} listed`:e.event==='baseline'?`${esc(p.display_name)} set a ${esc(e.subject)} baseline`:e.event==='study'?`${esc(p.display_name)} finished a study session`:e.event==='correction'?`${esc(p.display_name)}'s ${esc(e.assignment||e.subject)} was corrected`:e.event==='dividend'?`${esc(p.display_name)} paid a dividend`:`${esc(p.display_name)} filed ${esc(e.assignment||e.subject+' '+String(KIND[e.kind]||'').toLowerCase())}`;
+        body = e.event==='ipo'?'Opened at P$100.00':e.event==='baseline'?(e.assignment?esc(e.assignment):'First mark in this subject'):e.event==='study'?`${Number(e.minutes)} minutes of focus`:e.event==='dividend'?`${divYield(e)} to shareholders · now ${money(e.new_price)}`:`<span class="${cls(e.move_pct)}">${pct(e.move_pct)}</span> · now ${money(e.new_price)}`; }
       else if(x.tr.fund){ const t=x.tr, a=S.byId[t.player_id]; if(!a) return ''; p=a; title=`${esc(a.display_name)} ${t.side==='buy'?'bought':'sold'} the index fund`; body=fundSlip(t); }
       else { const t=x.tr, a=S.byId[t.player_id], st=S.byId[t.stock_id]; if(!a||!st) return ''; p=a;
         title=`${esc(a.display_name)} ${t.side==='buy'?'bought':'sold'} ${esc(st.display_name)}`; body=slipHTML(t); }
@@ -1754,7 +1782,7 @@ function rulesFields(r){
   return `<div class="tabs" role="tablist" style="margin-bottom:10px">${Object.entries(PRESETS).map(([k,v])=>`<button type="button" role="tab" data-preset="${k}" aria-selected="${presetOf(r)===k}">${v.name}</button>`).join('')}</div>
    <p class="hint" id="rBlurb" style="margin-top:0">${presetOf(r)?PRESETS[presetOf(r)].blurb:'Custom rules.'}</p>
    <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 12px">${RULE_KEYS.map(k=>{ const I=RULE_INFO[k]; return `<div><label for="r-${k}">${I.label}</label><input type="number" id="r-${k}" data-rule="${k}" min="${I.min}" max="${I.max}" step="${I.step}" value="${r[k]}" inputmode="decimal"></div>`; }).join('')}</div>
-   <p class="hint">Grade scaling multiplies every mark's move before the caps. Below 1× makes stocks steadier; above 1× makes them more volatile. Max players can be set below the current count: nobody is removed, but nobody new can join until there's room. Presets don't change max players.</p>`;
+   <p class="hint">Biggest rise from one filing: +200% means a stock can at most triple on one mark, and at most lose two thirds. Dividend payout is the share of each student's hidden weekly earnings paid to shareholders every Friday. Grade scaling multiplies every mark's move before the caps. Below 1× makes stocks steadier; above 1× makes them more volatile. Max players can be set below the current count: nobody is removed, but nobody new can join until there's room. Presets don't change max players.</p>`;
 }
 function bindRulesFields(){
   const sync=()=>{ const r=readRules(), k=presetOf(r); for(const b of document.querySelectorAll('[data-preset]')) b.setAttribute('aria-selected', b.dataset.preset===k); $('#rBlurb').textContent=k?PRESETS[k].blurb:'Custom rules.'; };
@@ -1853,20 +1881,24 @@ function viewRules(){
   return `<div class="head"><h1>The prospectus</h1><p>Your grades are your stock. The game rewards getting better, not being the smartest person in class.</p></div>
   <div class="grid2"><div style="max-width:66ch">
    <h2 style="margin-top:10px">Your price</h2>
-   <p>Everyone lists at P$100.00. Each mark you file moves your price in three ways:</p>
-   <p><b>Beat your usual.</b> Your mark is compared to your usual score in that subject, a running average of your recent marks. Above it pushes your price up, below it pulls it down. A student going from 55% to 68% climbs fast.</p>
-   <p><b>Strong marks always count.</b> Every point above 75% adds a little on top, so a student who keeps getting 95% keeps climbing instead of standing still.</p>
-   <p><b>Streaks.</b> Each mark at 85% or better right after another adds a bonus: +0.5% for the second in a row, up to +2.5%. One mark under 85% resets it.</p>
+   <p>Everyone lists at P$100.00. Like a real stock, your price reacts to <b>surprises</b>, not to how smart you are. Each mark you file moves it in four ways:</p>
+   <p><b>Surprise the market.</b> Your mark is compared to your usual in that subject (a running average of your recent marks), measured in your normal swings. A student who usually bounces around 75% and gets 100% is a huge surprise, and the stock can double. Landing near your usual barely moves it: 90% on an 88% usual is about +5%. Small surprises shrink and big ones explode. Misses hit 15% harder than beats, so a steady 98% student who gets 82% can lose half their value.</p>
+   <p><b>Momentum.</b> Beat your usual for real twice or more in a row in a subject and each beat is worth more, up to 60% extra. Comebacks snowball.</p>
+   <p><b>Steady-performer drift.</b> Marks above 80% add a small, slow gain, like a blue-chip company growing a little every quarter. Getting 100% on a 99% usual is no surprise, so it's mostly this drift: about +3% on a test.</p>
+   <p><b>Streaks that compound.</b> A mark of 95% or better when your usual is already 90%+ starts a streak. The bonus grows 25% with every one in a row: +2.5% on a test for the first, then +3.1%, +3.9%, +4.9%… up to +18.75% a test. Any mark under 95% resets it, and that slip usually costs a lot, because the market expected perfection.</p>
+   <p><b>The market overreacts.</b> Every stock has a fair value that only grades move. Right after a filing, the price overshoots, then bounces around the fair value for a day or so before it settles. Buy the dip, or sell the spike.</p>
    <p><b>Your subjects.</b> When you start, you pick the 3 to 10 classes you take and your current average in each, which becomes your starting usual, so your very first mark counts. You can only file grades, and create assignments, in those. Change them freely on your first day, then once every 30 days for a new semester.</p>
    <p>Marks are filed under assignments that everyone in the league shares. Find your assignment in the list, or create it if nobody has yet. Each assignment stays open for 5 days, and you can file on it once. League-mates can see how many people filed it, but never anyone's score.</p>
    <p><b>Mistakes happen.</b> Typed your mark wrong? You get one fix within an hour of filing. Wrong “out of”, a typo in the name, or a joke assignment? Anyone in the league can propose a fix. It's open for 48 hours and passes with 3 yes votes (or a majority in leagues under 6 people), as long as yes beats no. When it passes, every filing on that assignment is re-scored and the stocks get a correction on the tape. Deleting an assignment reverses the price moves its filings caused.</p>
-   <p>Your first mark in a subject sets your usual for it, and only the strong-mark part counts that time. Under the standard “Fair play” rules, a single filing can move your price by at most 15%, grades can lift it at most 15% in any 24 hours, and no price falls below P$5. A starting mark below 50% counts as 50%, so a bad first mark can't be used to set up an easy jump.</p>
+   <p>Your first mark in a subject sets your usual for it, and only the drift counts that time. Under the standard “Fair play” rules, one filing can at most triple your price or cut it to a third, grades can lift it at most +300% (×4) in any 24 hours, and no price falls below P$5. A starting mark below 50% counts as 50%, so a bad first mark can't be used to set up an easy jump.</p>
    <h2 style="margin-top:26px">Bigger tests move more</h2>
-   <table class="nosort" style="max-width:520px"><thead><tr><th>Type</th><th class="n">Weight</th><th class="n">70% → 80%</th><th class="n">95% again</th></tr></thead><tbody>
-    ${Object.keys(KIND).map(k=>{ const w=WEIGHTS[k]; return `<tr><td>${KIND[k]}</td><td class="n">×${w}</td><td class="n up">${pct(Math.min(15,.5*w*10+.18*w*5))}</td><td class="n up">${pct(Math.min(15,.18*w*20))}</td></tr>`; }).join('')}
+   <table class="nosort" style="max-width:620px"><thead><tr><th>Type</th><th class="n">Weight</th><th class="n">100% on a 75% usual</th><th class="n">90% on an 88% usual</th><th class="n">82% on a 98% usual</th><th class="n">5th 100% in a row</th></tr></thead><tbody>
+    ${Object.keys(KIND).map(k=>{ const w=WEIGHTS[k], cell=g=>{ const r=cappedMove(g.raw,1,200); return `<td class="n ${cls(r)}">${mult(r)}</td>`; };
+      return `<tr><td>${KIND[k]}</td><td class="n">×${w}</td>${cell(gradeMove(100,75,8,1,w,0))}${cell(gradeMove(90,88,5,1,w,0))}${cell(gradeMove(82,98,5,1,w,0))}${cell(gradeMove(100,99.7,5,1,w,5))}</tr>`; }).join('')}
    </tbody></table>
+   <p class="hint">Fair-play rules, before the bounce. “Usual swing” here is 8 points for the 75% student and 5 for the others.</p>
    <h2 style="margin-top:26px">House rules</h2>
-   <p>Each league's commissioner sets its house rules: grade scaling (from 0.5×, where every mark is worth half as much and stocks stay steady, up to 2×, where every mark counts double and stocks swing hard), how many filings a day move prices, the biggest move from one filing, the biggest daily rise, how long you hold before selling, the most shares of one player, the dividend rate, and how many players the league holds (up to 100). Presets make it quick: <b>Fair play</b> (the standard numbers on this page), <b>Strict</b> for serious study pacts, and <b>Chaos</b> for anything-goes leagues. Every league shows its rules on its League page and in the public list, and every change is posted to its members. One limit is the same everywhere: 30 filings per person per day.</p>
+   <p>Each league's commissioner sets its house rules: grade scaling (from 0.5×, where every mark is worth half as much and stocks stay steady, up to 2×, where every mark counts double and stocks swing hard), how many filings a day move prices, the biggest rise from one filing (+50% to +400%, and drops are limited the same way: ×3 up means ÷3 down), the biggest rise from grades in a day, how long you hold before selling, the most shares of one player, how much of a student's earnings are paid out as dividends, and how many players the league holds (up to 100). Presets make it quick: <b>Fair play</b> (the standard numbers on this page), <b>Strict</b> for serious study pacts, and <b>Chaos</b> for anything-goes leagues. Every league shows its rules on its League page and in the public list, and every change is posted to its members. One limit is the same everywhere: 30 filings per person per day.</p>
    <h2 style="margin-top:26px">Leagues</h2>
    <p>You can be in up to 5 leagues at once: private ones with an invite code, and public ones anyone can join. Each league is its own economy with its own cash, prices and shareholders, so money never moves between leagues. Your grades belong to you, so one filing moves your stock in every league you're in. You can have a different name, colour, icon and motto in each.</p>
    <p>Whoever starts a league runs it as commissioner. They pick the starting cash (any amount from P$1,000 to P$1,000,000), can rename it, change its colour and description, make it public or private, limit it to players who sign in with Google, and remove players. When a stock leaves a league, every outside shareholder is paid the current price, so nobody loses an investment.</p>
@@ -1876,16 +1908,21 @@ function viewRules(){
    <p>You start with your league's starting cash and 20 founder shares of yourself. Buy shares of anyone in the league, including yourself, up to 500 shares of any one player under Fair play. You can sell shares 6 hours after you buy them (or whatever your league's house rules say), so the market rewards backing people, not flipping on news.</p>
    <p><b>There is no short selling.</b> Nobody can profit when a friend does badly. Everyone holding your stock is rooting for you.</p>
    <h2 style="margin-top:26px">Getting paid</h2>
-   <p><b>Dividends:</b> when a stock rises, every shareholder is paid 5% of the gain per share in cash (your league may set this from 0% to 10%). Helping a friend study pays you too.</p>
+   <p><b>Dividends:</b> every Friday at the closing bell, each stock pays its shareholders out of its earnings. Earnings are hidden, and they grow with how strong the student is across all their classes, so a student on 100s pays far more per share than one on 70s. You only ever see dividends as a <b>yield</b>: the payout as a share of the price. If a stock's price runs far ahead of the student's marks, its yield drops; if a strong student's price crashes, its yield jumps, and that's a bargain. You're paid on shares you've held since Thursday's close, and the price drops by the dividend after it's paid, like a real ex-dividend date. Under Fair play, half of earnings are paid out; your league can set 0% to 100%.</p>
    <p><b>Honesty bonus:</b> every filing earns P$20, even a bad mark. Hiding bad grades doesn't pay.</p>
    <p><b>Study bonus:</b> finish a 15, 25 or 45-minute study session to earn P$${STUDY_RATE} a minute in each of your leagues, up to ${STUDY_CAP} minutes a day. The timer only runs while the PeerShares tab is open and in front.</p>
    <h2 style="margin-top:26px">Privacy and fair play</h2>
    <p>Your actual scores are visible only to you. In Settings you can also hide your trades, holdings, classes and study sessions from other players; they'll see which of these you've hidden, but never the details. League-mates see the subject, the type and how much your price moved. You can file up to 30 marks in 24 hours; each league decides how many of those move its prices (8 under Fair play). You get one typo fix per filing within the hour, so enter real marks. It's an honour system, and the whole league is trusting your numbers.</p>
    <p>Sign up with a username and password, with no email or school info, or continue with Google. If you use Google, PeerShares keeps your Google email for signing in, but other players only ever see the username you pick. Names, mottos and league names are checked for rude words. PeerShares money is pretend and can't be bought or cashed out.</p>
   </div>
-  <div class="panel"><h2>Example</h2><p>Your usual Science mark is <b>90%</b>. You get <b>94%</b> on a test, your third mark in a row at 85% or better.</p>
-   <p>Beat your usual: 4 points × 0.5 × 1.25 = <b class="up">${pct(2.5)}</b><br>Strong mark: 19 points over 75 × 0.18 × 1.25 = <b class="up">${pct(4.28)}</b><br>Streak bonus, third in a row: <b class="up">${pct(1)}</b></p>
-   <p>Total <b class="up">${pct(7.78)}</b>. If you were at P$100.00, you're now <b>P$107.78</b>. A friend holding 30 of your shares is paid <b>P$11.67</b> in dividends, and their shares are worth P$233 more.</p></div></div>`;
+  ${(()=>{ const a=gradeMove(100,75,8,1,1.25,0), ra=cappedMove(a.raw,1,200), fa=r2(100*Math.exp(ra)), pk=r2(fa*Math.exp(GM.OVER*ra));
+     const s=[1,2,3,4,5,6,7,8,9,10].map(n=>{ const g=gradeMove(100,99.7,5,1,1.25,n); return cappedMove(g.raw,1,200); }), tot=Math.exp(s.reduce((x,y)=>x+y,0));
+     return `<div class="panel"><h2>Example: the comeback</h2><p>Your usual Science mark is <b>75%</b> and you normally swing about 8 points either way. You get <b>100%</b> on a test.</p>
+   <p>That's 25 points above your usual, ${(25/8).toFixed(1)} of your normal swings: a big surprise.<br>Surprise: <b class="up">${pctT(lpct(a.core))}</b><br>Drift for a mark above 80%: <b class="up">${pctT(lpct(a.drift))}</b><br>Together that's ${pctT(lpct(a.raw))}, which the Fair play ×3 limit smooths to <b class="up">${pctT(lpct(ra))}</b>.</p>
+   <p>Your fair value goes from P$100.00 to about <b>${money(fa)}</b>. The market overshoots first, to around ${money(pk)} or higher in the next few hours, then bounces back down and settles near ${money(fa)} within a day or so.</p>
+   <h2 style="margin-top:22px">Example: the streak</h2><p>Your usual is <b>99.7%</b> and you get <b>100%</b> on ten tests in a row.</p>
+   <p>Each one is barely a surprise, but the streak bonus compounds: the 1st adds ${pctT(lpct(s[0]))}, the 5th ${pctT(lpct(s[4]))}, the 10th ${pctT(lpct(s[9]))}. Together that's <b class="up">×${tot.toFixed(2)}</b>. One 88% in the middle resets the streak and drops the stock by about 40%.</p>
+   <h2 style="margin-top:22px">Example: dividends</h2><p>A top student and an average one each pay a dividend on Friday. The top student's earnings are about 5 times bigger. If both stocks cost the same, the top student's yield is 5 times higher. If the top student's price has already run up 5 times, both yields are the same.</p></div></div>`; })()}`;
 }
 
 /* ---------- ADMIN (front office) ---------- */
@@ -2028,8 +2065,8 @@ function qData(p){
   const holds=S.holdings.filter(h=>h.stock_id===pid && h.shares>0), out=holds.reduce((a,h)=>a+Number(h.shares),0);
   const fil=ev.filter(e=>/^(filing|correction)$/.test(e.event)), filM=fil.map(e=>Number(e.move_pct));
   let streak=0; for(let i=fil.length-1;i>=0;i--){ if(Number(fil[i].move_pct)>0.004) streak++; else break; }
-  const R=rulesOf(S.league), rises30=ev.filter(e=>e.t>=now-30*D && e.new_price>(e.old_price||e.new_price));
-  const div30=rises30.reduce((a,e)=>a+(e.new_price-e.old_price)*R.dividend/100,0);
+  const R=rulesOf(S.league), divs30=ev.filter(e=>e.event==='dividend' && e.t>=now-30*D), lastDiv=[...ev].reverse().find(e=>e.event==='dividend');
+  const div30=divs30.reduce((a,e)=>a+Number(e.move_pct),0);   // yields add up: % of the price at each payday
   const avgNow=S.players.length?S.players.reduce((a,x)=>a+x.price,0)/S.players.length:p.price;
   const perf=from=>{ const a=at(from), la=leagueAvgAt(from); return {me:a?(p.price/a-1)*100:null, lg:la?(avgNow/la-1)*100:null}; };
   // daily closes over the last 30 days, for beta and up days
@@ -2040,7 +2077,7 @@ function qData(p){
   let peak=0, mdd=0; for(const e of ev){ peak=Math.max(peak,e.new_price, e.old_price||0); if(peak) mdd=Math.max(mdd,(peak-e.new_price)/peak); }
   const moved=rs.filter(r=>Math.abs(r)>1e-9);
   const co={}; for(const h of holds){ for(const o of S.holdings.filter(x=>x.owner_id===h.owner_id && x.stock_id!==pid && x.shares>0)) co[o.stock_id]=(co[o.stock_id]||0)+1; }
-  return { pid, now, d0, at, range, tr, sh, holds, out, fil, filM, streak, R, div30, rises30, perf, beta: rs.length>=4&&varL>0 ? cov/varL : null, mdd, moved, rs, avgNow,
+  return { pid, now, d0, at, range, tr, sh, holds, out, fil, filM, streak, R, div30, divs30, lastDiv, perf, beta: rs.length>=4&&varL>0 ? cov/varL : null, mdd, moved, rs, avgNow,
     study7: all.filter(e=>e.event==='study' && e.t>=now-7*D).reduce((a,e)=>a+(Number(e.minutes)||0),0), studyHidden:(p.hidden||[]).includes('study'),
     peers:[...S.players].filter(x=>x.id!==pid).sort((a,b)=>Math.abs(a.price-p.price)-Math.abs(b.price-p.price)).slice(0,4),
     alsoHeld:Object.entries(co).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([id,n])=>({p:S.byId[id], n})).filter(x=>x.p) };
@@ -2071,10 +2108,10 @@ const QBOX = {
   beat:{t:'Beat rate', v:q=>q.filM.length?Math.round(q.filM.filter(m=>m>0.004).length/q.filM.length*100)+'%':'–', h:'Share of grades that beat their usual.'},
   streak:{t:'Win streak', v:q=>q.streak?`${q.streak} in a row`:'–', h:'Grades in a row that moved the price up.'},
   study7:{t:'Study (7 days)', v:q=>q.studyHidden&&!S.isAdmin?'Hidden':`${q.study7} min`},
-  divrate:{t:'Dividend rate', v:q=>`${q.R.dividend}% of each rise`, h:"This league's house rule."},
-  div30:{t:'Paid per share (30 days)', v:q=>money(q.div30), h:'Takes the place of the forward dividend.'},
-  yield:{t:'Dividend yield (30 days)', v:q=>{ const p=S.byId[q.pid]; return p.price?(q.div30/p.price*100).toFixed(2)+'%':'–'; }},
-  lastdiv:{t:'Last dividend', v:q=>q.rises30.length?esc(dstr(q.rises30[q.rises30.length-1].t)):'–', h:'Takes the place of the ex-dividend date.'},
+  divrate:{t:'Dividend payout', v:q=>q.R.dividend?`${q.R.dividend}% of earnings`:'None', h:"This league's house rule. Earnings come from how strong the student is overall, so top students pay the most."},
+  div30:{t:'Yield, last 30 days', v:q=>q.divs30.length?q.div30.toFixed(2)+'%':'–', h:'Every dividend paid in the last 30 days, as a share of the price on payday.'},
+  yield:{t:'Dividend yield (weekly)', v:q=>{ const p=S.byId[q.pid], d=Number(p.dps)||0; return d>0&&p.price?(d/p.price*100).toFixed(2)+'%':'–'; }, h:"Last week's dividend ÷ today's price. A price drop raises the yield; a price spike lowers it."},
+  lastdiv:{t:'Ex-dividend date', v:q=>q.lastDiv?esc(dstr(q.lastDiv.t)):'Fridays', h:'Paid Fridays at the closing bell on shares held since Thursday. The price drops by the dividend after.'},
   sigma:{t:'Volatility (σ)', v:q=>q.filM.length>1?stdev(q.filM).toFixed(2)+'% a grade':'–'},
   beta:{t:'Beta vs. league (30 days)', v:q=>q.beta==null?'–':q.beta.toFixed(2), h:'Over 1 swings harder than the league average, under 1 is steadier.'},
   mdd:{t:'Max drawdown', v:q=>q.mdd?`<span class="down">−${(q.mdd*100).toFixed(2)}%</span>`:'0.00%', h:'Biggest drop from a high.'},
@@ -2430,7 +2467,7 @@ function hostStock(ticker){
   const ev=S.events.filter(e=>e.player_id===p.id), c=change7(p), all=(p.price/100-1)*100;
   const pts=ev.filter(e=>e.event!=='study').map(e=>({t:e.t, v:e.new_price, label:eventLabel(e), m:/^(filing|correction)$/.test(e.event)?e.move_pct:undefined}));
   const holders=S.holdings.filter(h=>h.stock_id===p.id && h.shares>0).sort((a,b)=>b.shares-a.shares), totalSh=holders.reduce((a,h)=>a+h.shares,0);
-  const reports=[...ev].reverse().slice(0,25), ranked=hostRanked(), rank=ranked.findIndex(r=>r.p.id===p.id)+1;
+  const reports=ev.filter(e=>!isMarketEv(e)).reverse().slice(0,25), ranked=hostRanked(), rank=ranked.findIndex(r=>r.p.id===p.id)+1;
   const st=S.standings[p.id]||{cash:p.cash,stock:0,nw:p.cash}, ret=(st.nw/startNW(L)-1)*100;
   const owns=S.holdings.filter(h=>h.owner_id===p.id && h.shares>0 && S.byId[h.stock_id]).map(h=>{ const s=S.byId[h.stock_id], val=h.shares*s.price; return {h,s,val,pl:val-h.cost}; }).sort((a,b)=>b.val-a.val);
   const trades=S.trades.filter(t=>t.player_id===p.id).slice(0,15), link=s=>esc(hostHref(L.id,'stock',s.ticker));
@@ -2449,7 +2486,7 @@ function hostStock(ticker){
   </div>
   ${quoteHTML(p)}
   <div class="grid2" style="margin-top:10px">
-   <section class="block"><h2>Earnings reports</h2>${reports.length?`<ul class="list">${reports.map(e=>`<li><span>${e.event==='correction'?`<b>${esc(e.assignment||e.subject)}</b> <span class="muted">corrected after a vote or fix</span>`:e.event==='filing'?(e.assignment?`<b>${esc(e.assignment)}</b> <span class="muted">${esc(e.subject)}</span>`:`<b>${esc(e.subject)}</b> ${esc(String(KIND[e.kind]||'').toLowerCase())}`):e.event==='baseline'?`<b>${esc(e.subject)}</b> baseline set`:e.event==='study'?`Studied for ${Number(e.minutes)} minutes`:'Listed at P$100.00'}</span>${/^(filing|correction)$/.test(e.event)?`<span class="pill ${cls(e.move_pct)}">${pct(e.move_pct)}</span><span class="num muted">${money(e.new_price)}</span>`:''}<span class="when">${ago(e.created_at)}</span></li>`).join('')}</ul>`:'<p class="muted">No reports yet.</p>'}</section>
+   <section class="block"><h2>Earnings reports</h2>${reports.length?`<ul class="list">${reports.map(reportHTML).join('')}</ul>`:'<p class="muted">No reports yet.</p>'}</section>
    <section class="block"><h2>Shareholders</h2>${holders.length?`<ul class="list">${holders.map(x=>{ const o=S.byId[x.owner_id]; return `<li><a href="${link(o)}" style="text-decoration:none;color:inherit" class="who">${tk(o)}<span>${esc(o?.display_name)}</span></a><span class="num" style="margin-left:auto">${x.shares} sh</span></li>`; }).join('')}</ul>`:'<p class="muted">Nobody owns this yet.</p>'}</section>
   </div>
   ${ownershipHTML(p)}
@@ -2472,11 +2509,11 @@ function hostStandings(){
 
 function hostActivity(){
   const L=S.league;
-  const feed=[...S.events.slice(-120).map(e=>({t:e.t, e})), ...S.trades.slice(0,120).map(t=>({t:new Date(t.created_at).getTime(), tr:t}))].sort((a,b)=>b.t-a.t).slice(0,100);
+  const feed=[...S.events.filter(e=>!isMarketEv(e)).slice(-120).map(e=>({t:e.t, e})), ...S.trades.slice(0,120).map(t=>({t:new Date(t.created_at).getTime(), tr:t}))].sort((a,b)=>b.t-a.t).slice(0,100);
   const items=feed.map(x=>{ let p, title, body;
     if(x.e){ const e=x.e; p=S.byId[e.player_id]; if(!p) return '';
-      title = e.event==='ipo'?`${esc(p.display_name)} listed`:e.event==='baseline'?`${esc(p.display_name)} set a ${esc(e.subject)} baseline`:e.event==='study'?`${esc(p.display_name)} finished a study session`:e.event==='correction'?`${esc(p.display_name)}'s ${esc(e.assignment||e.subject)} was corrected`:`${esc(p.display_name)} filed ${esc(e.assignment||e.subject+' '+String(KIND[e.kind]||'').toLowerCase())}`;
-      body = e.event==='ipo'?'Opened at P$100.00':e.event==='baseline'?(e.assignment?esc(e.assignment):'First mark in this subject'):e.event==='study'?`${Number(e.minutes)} minutes of focus`:`<span class="${cls(e.move_pct)}">${pct(e.move_pct)}</span> · now ${money(e.new_price)}`;
+      title = e.event==='ipo'?`${esc(p.display_name)} listed`:e.event==='baseline'?`${esc(p.display_name)} set a ${esc(e.subject)} baseline`:e.event==='study'?`${esc(p.display_name)} finished a study session`:e.event==='correction'?`${esc(p.display_name)}'s ${esc(e.assignment||e.subject)} was corrected`:e.event==='dividend'?`${esc(p.display_name)} paid a dividend`:`${esc(p.display_name)} filed ${esc(e.assignment||e.subject+' '+String(KIND[e.kind]||'').toLowerCase())}`;
+      body = e.event==='ipo'?'Opened at P$100.00':e.event==='baseline'?(e.assignment?esc(e.assignment):'First mark in this subject'):e.event==='study'?`${Number(e.minutes)} minutes of focus`:e.event==='dividend'?`${divYield(e)} to shareholders · now ${money(e.new_price)}`:`<span class="${cls(e.move_pct)}">${pct(e.move_pct)}</span> · now ${money(e.new_price)}`;
       return `<li>${tk(p)}<div class="grow"><b>${title}</b><span class="muted">${body}</span></div><span class="when">${ago(e.created_at)}</span></li>`; }
     const t=x.tr, a=S.byId[t.player_id], s=S.byId[t.stock_id]; if(!a||!s) return '';
     return `<li class="trade">${tk(a)}<div class="grow"><b>${esc(a.display_name)} ${t.side==='buy'?'bought':'sold'} ${esc(s.display_name)}</b>${slipHTML(t)}</div></li>`; }).join('');
