@@ -165,6 +165,7 @@ input:focus,select:focus{outline:2.5px solid var(--accent);outline-offset:0}
 .nav a:hover{background:#ffffff1a;color:#fff}
 .nav a[aria-current=page]{background:#fff;color:#14161b}
 .nav .ic{width:18px;height:18px;margin:0}
+.nav a[data-mobile]{display:none}
 .tape{overflow:hidden;background:#0b0b0c;color:#e9ece4;font-family:var(--cond);font-size:17px;font-weight:700;letter-spacing:.02em;white-space:nowrap;border-top:1px solid #ffffff1f}
 .tape div{display:inline-flex;gap:30px;padding:7px 0 7px 30px;animation:tape 45s linear infinite}
 .tape span b{color:#fff;margin-right:7px}.tape .news{color:#f7da45}.tape .news b{margin-left:6px}.tape .up{color:#45e08f}.tape .down{color:#ff7d70}.tape .flat{color:#9aa0a6}
@@ -182,6 +183,7 @@ input:focus,select:focus{outline:2.5px solid var(--accent);outline-offset:0}
  .nav a[aria-current=page]{background:none;color:var(--accent)}
  .nav .ic{width:24px;height:24px}
  .nav a[data-more]{display:none}
+ .nav a[data-mobile]{display:flex}
  .wrap{padding-bottom:110px}
  .bar [data-logout]{display:none}.lobby .bar [data-logout]{display:inline-flex}
  .brand{font-size:17px}.brand img{width:30px;height:30px}.brand .wm{display:none}.brand.nologo .mono{display:grid}.lobby .brand .wm{display:inline}.lobby .brand .mono{display:none}
@@ -238,6 +240,7 @@ code{font-size:.9em;background:var(--card2);padding:1px 6px;border-radius:6px}
 .lv-p,.lv-c{flex:none}
 .lv-p{font-family:var(--cond);font-size:24px;font-weight:800;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
 .lv-c{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.lv-wk{font-size:13px;font-weight:600;color:var(--mute);margin-left:4px}
 .lv-s{margin-left:auto;width:140px;height:30px;flex:0 1 140px;min-width:36px}
 .lv-x{display:grid;grid-template-rows:0fr;transition:grid-template-rows .45s var(--ease),opacity .3s;opacity:0}
 .lv-x>div{overflow:hidden}
@@ -273,7 +276,10 @@ code{font-size:.9em;background:var(--card2);padding:1px 6px;border-radius:6px}
 .fig{position:relative;min-height:280px;background:var(--card);border-radius:var(--r);overflow:hidden;box-shadow:var(--lift)}
 .w .fig,.panel .fig{box-shadow:none;border-radius:14px;margin:6px -6px -6px}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%}
-.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;line-height:1.35;padding:6px 10px;border-radius:10px;white-space:nowrap;transform:translate(-50%,-115%)}
+.ranges{position:absolute;top:8px;right:10px;z-index:1;display:flex;gap:2px;padding:3px;border-radius:10px;background:var(--card2)}
+.ranges button{border:0;background:none;font:inherit;font-size:12px;font-weight:700;color:var(--mute);padding:3px 9px;border-radius:7px;cursor:pointer;min-height:26px}
+.ranges button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px #0000001f}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;line-height:1.35;padding:6px 10px;border-radius:10px;white-space:nowrap;transform:translate(-50%,-115%);z-index:2}
 .stat{display:flex;gap:10px clamp(16px,2.6vw,32px);flex-wrap:wrap;margin:14px 0}
 .stat div{font-size:13px;font-weight:600;color:var(--mute)}
 .stat b{font-family:var(--cond);display:block;font-size:clamp(20px,2.6vw,26px);font-weight:800;color:var(--ink);letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -345,6 +351,10 @@ dl.rules dt{color:var(--mute)} dl.rules dd{margin:0;font-weight:700;font-variant
 .motions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 14px}
 .motions .note{margin:0 6px 0 0}
 .tag.vote{background:var(--slip);color:var(--slipink)}
+#filePanel{container-type:inline-size}
+@container (max-width:380px){.kinds{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kinds button{overflow-wrap:anywhere;padding:4px 2px}
+.tk.idx{background:light-dark(#fff3c4,#3d3413);color:light-dark(#6b4f00,#f7da45)}
 @media(min-width:861px){#filePanel{position:sticky;top:96px}}
 @media(max-width:480px){.kinds{grid-template-columns:repeat(2,minmax(0,1fr))}.icons{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:600px){table{font-size:14px}td{padding:0 6px}th{padding:10px 6px 8px}.hide-s{display:none}.spark{width:64px}
@@ -388,7 +398,7 @@ dialog h2{margin-bottom:8px}
 .list li.trade{flex-wrap:nowrap;align-items:flex-start}
 @media(min-width:721px){.toasts{inset:14px 16px auto auto;transform:none;width:min(380px,calc(100vw - 32px))}}
 .btn .ic{width:18px;height:18px;flex:none}
-.oslip b{white-space:nowrap}.oslip>div{min-width:0}.list li.trade>.tk{flex:none;width:86px;justify-content:center}.list li.trade .grow{min-width:0}.toast.bad .t{color:#8f1d16;border-color:#8f1d16}
+.oslip b{white-space:nowrap}@media(max-width:600px){.oslip b{white-space:normal}.oslip .t{align-self:flex-start}}.oslip>div{min-width:0}.list li.trade>.tk{flex:none;width:86px;justify-content:center}.list li.trade .grow{min-width:0}.toast.bad .t{color:#8f1d16;border-color:#8f1d16}
 @keyframes drop{from{transform:translateY(-120%);opacity:0}}
 .boot{padding:80px 20px;color:var(--mute);font-size:19px;text-align:center}
 </style>
@@ -450,7 +460,8 @@ const NAV = [['market','Market','<path d="M4 19V10M10 19V5M16 19v-7M22 19H2"/>']
   ['file','File','<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M12 11v6M9 14h6"/>'],['study','Study','<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>'],
   ['league','League','<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>'],
   ['leagues','All leagues','<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',1],
-  ['rules','How it works','<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',1]];
+  ['rules','How it works','<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',1],
+  ['more','More','<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',2]];
 const icon = (k, c='ic') => `<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]||ICONS.star}</svg>`;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -472,7 +483,7 @@ catch(e){ $('#boot').textContent = 'Could not load PeerShares. Check your intern
 
 const S = { session:null, uid:null, mine:[], leagues:{}, myStand:{}, active:null, me:null, league:null,
   players:[], requests:[], bans:[], leagueLog:[], myRequests:[], isAdmin:false, subj:{subjects:[], suggested:[]}, mateSubjects:{}, admin:null, byId:{}, byTk:{}, standings:{}, holdings:[], events:[], trades:[], payouts:[], grades:[], baselines:[], sessions:[], assignments:[], petitions:[], myVotes:{}, publicLeagues:[],
-  ui:{ side:'buy', qty:1, board:{q:'',subject:'',kind:'',sort:'closing',closed:false,mineOnly:true,sel:null,mode:'view',got:'',out:null,newName:'',newSubject:'',newKind:'test',newOut:'100',newLeague:null}, studyMin:25 }, chan:null, observers:[] };
+  ui:{ range:(()=>{ try{ return JSON.parse(localStorage.getItem('ps-range'))||'1W'; }catch{ return '1W'; } })(), side:'buy', qty:1, board:{q:'',subject:'',kind:'',sort:'closing',closed:false,mineOnly:true,sel:null,mode:'view',got:'',out:null,newName:'',newSubject:'',newKind:'test',newOut:'100',newLeague:null}, studyMin:25 }, chan:null, observers:[] };
 
 /* ---------- small UI helpers ---------- */
 async function busy(btn, label, fn){ const t=btn.textContent; btn.disabled=true; btn.textContent=label; try{ return await fn(); } finally{ if(btn.isConnected){ btn.textContent=t; btn.disabled=false; } } }
@@ -579,6 +590,9 @@ async function loadLeague(){
     S.league?.created_by===S.uid ? sb.from('join_requests').select('*').eq('league_id', L).order('created_at') : Promise.resolve({data:[]}),
     S.league?.created_by===S.uid ? sb.from('league_bans').select('*').eq('league_id', L).order('created_at',{ascending:false}) : Promise.resolve({data:[]}),
     sb.from('league_log').select('*').eq('league_id', L).order('created_at',{ascending:false}).limit(10),
+    sb.from('index_events').select('factor,created_at,player_id').eq('league_id', L).order('created_at').limit(20000),
+    sb.from('index_holdings').select('*'),
+    sb.from('index_trades').select('*').eq('league_id', L).order('created_at',{ascending:false}).limit(300),
   ]);
   const bad = q.find(r=>r.error); if(bad) throw bad.error;
   S.players = q[0].data||[]; S.byId={}; S.byTk={};
@@ -590,7 +604,20 @@ async function loadLeague(){
   S.trades = (q[4].data||[]).map(t=>({...t, price:Number(t.price), total:Number(t.total)}));
   S.payouts = (q[5].data||[]).map(p=>({...p, amount:Number(p.amount)}));
   S.requests = q[6].data||[]; S.bans = q[7].data||[]; S.leagueLog = q[8].data||[];
+  // index fund: level = 100 × product of every recorded move (same rule as the database)
+  let lv=100; S.idxSeries=[];
+  for(const e of q[9].data||[]){ lv*=Number(e.factor); S.idxSeries.push({t:new Date(e.created_at).getTime(), v:r2(lv), pid:e.player_id}); }
+  if(!S.idxSeries.length) S.idxSeries=[{t:new Date(S.league?.created_at||Date.now()).getTime(), v:100}];
+  S.idxLevel = r2(lv);
+  S.idxHold = (q[10].data||[]).filter(h=>S.byId[h.owner_id]).map(h=>({...h, shares:Number(h.shares), cost:Number(h.cost)}));
+  S.idxTrades = (q[11].data||[]).map(t=>({...t, price:Number(t.price), total:Number(t.total), shares:Number(t.shares)}));
 }
+const FUND_TK = '<span class="tk idx"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V10M10 19V5M16 19v-7M22 19H2"/></svg>INDEX</span>';
+const fundName = L => `${L?.name||'League'} index`;
+const fundOn = () => S.league?.rule_index_fund !== false;
+const myFund = () => S.idxHold.find(h=>h.owner_id===S.me?.id);
+function fundChange7(){ const cut=Date.now()-7*864e5; let base=S.idxSeries[0]?.v ?? 100; for(const p of S.idxSeries){ if(p.t>cut) break; base=p.v; } return (S.idxLevel/base-1)*100; }
+function fundPts(){ let prev=null; return S.idxSeries.map(p=>{ const who=S.byId[p.pid], m=prev==null?0:(p.v/prev-1)*100; prev=p.v; return {t:p.t, v:p.v, label: who ? `${who.ticker} moved the fund ${pctT(m)}` : (p.pid?'A player who left':'Fund opened'), m: p.pid ? m : undefined}; }); }
 async function loadPersonal(){
   const q = await Promise.all([
     sb.from('grade_entries').select('*').order('created_at',{ascending:false}).limit(300),
@@ -647,6 +674,7 @@ function subscribe(){
       if(!p && e.event==='ipo') toast('A new stock just listed in your league', false, {title:'Fresh IPO', scrawl:'get in early!'});
       queueReload(); })
     .on('postgres_changes',{event:'INSERT',schema:'public',table:'trades',filter:f}, ()=>queueReload())
+    .on('postgres_changes',{event:'INSERT',schema:'public',table:'index_trades',filter:f}, ()=>queueReload())
     .on('postgres_changes',{event:'INSERT',schema:'public',table:'league_log',filter:f}, ({new:g})=>{ if(g.user_id!==S.uid) toast(`New rules: ${g.summary}.`, false, {title:'House rules changed', scrawl:'read the fine print.'}); queueReload(); })
     .on('postgres_changes',{event:'INSERT',schema:'public',table:'join_requests',filter:f}, ({new:r})=>{ if(isCommish()) toast(`${r.display_name} (${r.ticker}) wants to join`, false, {title:'At the door', scrawl:'let them in?'}); queueReload(); })
     .on('postgres_changes',{event:'*',schema:'public',table:'assignments',filter:f}, ()=>queueReload())
@@ -663,10 +691,10 @@ function renderChrome(){
   const lh=S.league?.hue ?? 222; document.documentElement.style.setProperty('--lh', lh);
   document.documentElement.style.setProperty('--bl', (lh>=35 && lh<=195) ? 29 : 41); // keeps white text on the band at 4.5:1 or better
   $('#lsel').innerHTML = S.mine.map(p=>`<option value="${esc(p.league_id)}" ${p.league_id===S.active?'selected':''}>${esc(S.leagues[p.league_id]?.name||'League')}</option>`).join('') + `<option value="__hub">Join or start a league…</option>`;
-  if(!$('.nav').childElementCount) $('.nav').innerHTML = NAV.map(([h,l,ic,more])=>`<a href="#${h}" ${more?'data-more':''}><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ic}</svg>${l}</a>`).join('');
+  if(!$('.nav').childElementCount) $('.nav').innerHTML = NAV.map(([h,l,ic,more])=>`<a href="#${h}" ${more===1?'data-more':more===2?'data-mobile':''}><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ic}</svg>${l}</a>`).join('');
   if(S.me){ $('#hTk').innerHTML = icon(S.me.icon)+esc(S.me.ticker); $('#hTk').style.setProperty('--h', S.me.hue); }
   if(S.me){ const news=S.events.filter(e=>e.event==='filing').slice(-3).reverse().map(e=>{ const p=S.byId[e.player_id]; return p?`<span class="news">On the tape: <b>${esc(p.ticker)}</b>${esc(e.assignment||e.subject)} <span class="${cls(e.move_pct)}">${pct(e.move_pct)}</span></span>`:''; }).join('');
-    const items=news+[...S.players].sort((a,b)=>a.ticker.localeCompare(b.ticker)).map(p=>{ const m=change7(p); return `<span><b>${esc(p.ticker)}</b>${money(p.price)} <span class="${cls(m)}">${pct(m)}</span></span>`; }).join('');
+    const items=news+`<span><b>INDEX</b>${money(S.idxLevel)} <span class="${cls(fundChange7())}">${pct(fundChange7())}</span></span>`+[...S.players].sort((a,b)=>a.ticker.localeCompare(b.ticker)).map(p=>{ const m=change7(p); return `<span><b>${esc(p.ticker)}</b>${money(p.price)} <span class="${cls(m)}">${pct(m)}</span></span>`; }).join('');
     $('#tape').innerHTML = items.repeat(Math.max(2, Math.ceil(12/Math.max(1,S.players.length)))*2); }
   renderLive(true);
 }
@@ -687,7 +715,7 @@ function renderLive(full){
   if(!full && box.querySelector('.lv:not(.study)')) return;
   const me=S.me, c=change7(me), st=S.myStand[S.active]||{}, open=!!S.ui.liveOpen, nw=S.standings[me.id]?.nw ?? st.nw;
   box.innerHTML=`<div class="lv" data-open="${open}">
-    <button type="button" class="lv-row" id="lvBtn" aria-expanded="${open}" aria-controls="lvX">${tk(me)}<span class="lv-name muted">You</span><span class="lv-p">${money(me.price)}</span><span class="lv-c ${cls(c)}">${pct(c)}<span class="sr"> this week</span></span>${bigSpark(me.id)}</button>
+    <button type="button" class="lv-row" id="lvBtn" aria-expanded="${open}" aria-controls="lvX">${tk(me)}<span class="lv-name muted">You</span><span class="lv-p">${money(me.price)}</span><span class="lv-c ${cls(c)}">${pct(c)}<span class="lv-wk">this week</span></span>${bigSpark(me.id)}</button>
     <div class="lv-x" id="lvX"><div>
       <div style="padding-top:12px">${chartFig(seriesOf(me.id).map(e=>({t:e.t, v:e.new_price, label:eventLabel(e), m:/^(filing|correction)$/.test(e.event)?e.move_pct:undefined})), 130, 'Your price history')}</div>
       <div class="lv-act"><a class="btn primary small" href="#file">File a grade</a><a class="btn small" href="#study">Start studying</a><a class="btn small" href="#stock-${esc(me.ticker)}">My stock</a></div>
@@ -696,6 +724,7 @@ function renderLive(full){
   $('#lvBtn').onclick=()=>{ S.ui.liveOpen=!S.ui.liveOpen; const l=box.querySelector('.lv'); l.dataset.open=S.ui.liveOpen; $('#lvBtn').setAttribute('aria-expanded', S.ui.liveOpen); };
   for(const a of box.querySelectorAll('.lv-act a')) a.addEventListener('click', ()=>{ S.ui.liveOpen=false; });
 }
+$('.nav').addEventListener('click', e=>{ const a=e.target.closest('a[data-mobile]'); if(a){ e.preventDefault(); $('#hProfile').click(); } });
 $('#lsel').addEventListener('change', e=>{ const v=e.target.value; if(v==='__hub'){ e.target.value=S.active; location.hash='#leagues'; } else switchLeague(v); });
 
 function profileFields(cur={}){
@@ -738,11 +767,11 @@ function render(){ renderChrome(); renderView(); }
 function renderView(){
   for(const o of S.observers) o.disconnect(); S.observers=[];
   let r=route(); if(!S.me && r!=='rules' && r!=='admin') r='leagues';
-  const base=r.startsWith('stock-')?'market':r;
+  const base=r.startsWith('stock-')||r==='fund'?'market':r;
   for(const a of document.querySelectorAll('.nav a')){ if(a.getAttribute('href')==='#'+base) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); }
   const v=$('#view');
   if(r.startsWith('stock-')) v.innerHTML = viewStock(r.slice(6));
-  else v.innerHTML = ({market:viewMarket, portfolio:viewPortfolio, file:viewFile, study:viewStudy, league:viewLeague, leagues:viewHub, rules:viewRules, admin:viewAdmin}[r]||viewMarket)();
+  else v.innerHTML = ({market:viewMarket, portfolio:viewPortfolio, file:viewFile, study:viewStudy, league:viewLeague, leagues:viewHub, rules:viewRules, admin:viewAdmin, fund:viewFund}[r]||viewMarket)();
   for(const t of v.querySelectorAll('table.stack')){ const hs=[...t.querySelectorAll('thead th')].map(th=>th.textContent); for(const tr of t.querySelectorAll('tbody tr')) [...tr.cells].forEach((c,i)=>c.dataset.l=hs[i]||''); }
   mountCharts(); bindView(r);
 }
@@ -751,35 +780,46 @@ function renderView(){
 function stepPath(pts, x, y, xEnd){ if(!pts.length) return ''; let d=`M${x(pts[0].t).toFixed(1)} ${y(pts[0].v).toFixed(1)}`; for(let i=1;i<pts.length;i++){ d+=`H${x(pts[i].t).toFixed(1)}V${y(pts[i].v).toFixed(1)}`; } return d+`H${xEnd.toFixed(1)}`; }
 function niceTicks(lo, hi, n){ const span=hi-lo||1, step0=span/n, mag=10**Math.floor(Math.log10(step0)), step=[1,2,2.5,5,10].map(m=>m*mag).find(s=>span/s<=n)||mag*10; const out=[]; for(let v=Math.ceil(lo/step)*step; v<=hi+1e-9; v+=step) out.push(r2(v)); return out; }
 function drawChart(fig, obs=S.observers){
-  const svg=fig.querySelector('svg'), tip=fig.querySelector('.tip'); const pts=JSON.parse(fig.dataset.pts||'[]');
+  const svg=fig.querySelector('svg'), tip=fig.querySelector('.tip'); const all=JSON.parse(fig.dataset.pts||'[]');
   const draw=()=>{
     const W=svg.clientWidth, H=svg.clientHeight; if(!W||!H) return;
-    if(pts.length<1){ svg.innerHTML=''; return; }
-    const small=W<520, L=small?44:58, R=16, T=18, B=30;
-    const now=Date.now(), t0=pts[0].t, t1=Math.max(now, pts[pts.length-1].t+1);
+    if(all.length<1){ svg.innerHTML=''; return; }
+    const small=W<520, L=small?44:58, R=16, T=fig.dataset.ranges?46:18, B=30;
+    const rg=S.ui.range||'1W', now=Date.now(), span={'1D':864e5,'1W':7*864e5}[rg];
+    let pts=all; if(span){ const from=Math.max(all[0].t, now-span), before=all.filter(p=>p.t<=from), after=all.filter(p=>p.t>from);
+      pts=[{...(before.length?before[before.length-1]:all[0]), t:from, m:undefined, start:true}, ...after]; }
+    const t0=pts[0].t, t1=Math.max(now, pts[pts.length-1].t+1);
     let lo=Math.min(...pts.map(p=>p.v)), hi=Math.max(...pts.map(p=>p.v)); const pad=Math.max((hi-lo)*.15, hi*.04, 2); lo=Math.max(0,lo-pad); hi=hi+pad;
     const x=t=>L+(t-t0)/(t1-t0||1)*(W-L-R), y=v=>T+(1-(v-lo)/(hi-lo))*(H-T-B);
     const ticks=niceTicks(lo,hi,small?3:4);
+    const groups=[]; for(const p of pts){ const g=groups[groups.length-1]; if(g && x(p.t)-x(g.items[g.items.length-1].t)<12) g.items.push(p); else groups.push({items:[p]}); }
+    for(const g of groups) g.marks=g.items.filter(p=>p.m!==undefined);
     const line=stepPath(pts,x,y,x(t1)); const area=line+`V${H-B}H${x(t0)}Z`; const col=pts[pts.length-1].v>=pts[0].v?'var(--up)':'var(--down)';
     svg.innerHTML = `
       ${ticks.map(v=>`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${small?Math.round(v):'P$'+(v>=1000?Math.round(v).toLocaleString():v.toFixed(0))}</text>`).join('')}
       <path d="${area}" fill="${col}" opacity=".1"/>
       <path d="${line}" fill="none" stroke="${col}" stroke-width="2.6" stroke-linejoin="round"/>
-      ${pts.map(p=>p.m===undefined?'':`<circle cx="${x(p.t)}" cy="${y(p.v)}" r="${small?3.5:4.5}" fill="var(--card)" stroke="var(--${p.m>0.004?'up':p.m<-0.004?'down':'mute'})" stroke-width="2.5"/>`).join('')}
-      <text x="${L}" y="${H-9}" font-size="12" fill="var(--mute)">${dstr(t0)}</text><text x="${W-R}" y="${H-9}" font-size="12" fill="var(--mute)" text-anchor="end">Now</text>
+      ${groups.filter(g=>g.marks.length).map(g=>{ const p=g.marks[g.marks.length-1], m=g.marks.reduce((a,q)=>a*(1+q.m/100),1)-1, c=m>0.00004?'up':m<-0.00004?'down':'mute';
+        return `<circle cx="${x(p.t)}" cy="${y(p.v)}" r="${small?3.5:4.5}" fill="var(--card)" stroke="var(--${c})" stroke-width="2.5"/>${g.marks.length>1?`<text x="${x(p.t)>W-R-24?x(p.t)-8:x(p.t)+7}" y="${y(p.v)-8}" ${x(p.t)>W-R-24?'text-anchor="end"':''} font-size="11" font-weight="700" fill="var(--${c})">×${g.marks.length}</text>`:''}`; }).join('')}
+      <text x="${L}" y="${H-9}" font-size="12" fill="var(--mute)">${rg==='1D'?new Date(t0).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):dstr(t0)}</text><text x="${W-R}" y="${H-9}" font-size="12" fill="var(--mute)" text-anchor="end">Now</text>
       <line id="hx" x1="0" x2="0" y1="${T}" y2="${H-B}" stroke="var(--ink)" stroke-dasharray="3 3" opacity="0"/>`;
-    svg.onpointermove = ev => { const r=svg.getBoundingClientRect(), mx=ev.clientX-r.left; let best=null, bd=1e9;
-      for(const p of pts){ const dd=Math.abs(x(p.t)-mx); if(dd<bd){bd=dd;best=p;} }
-      if(!best || bd>60){ tip.hidden=true; svg.querySelector('#hx').setAttribute('opacity',0); return; }
+    svg.onpointermove = ev => { const r=svg.getBoundingClientRect(), mx=ev.clientX-r.left; let bestG=null, bd=1e9;
+      for(const g of groups){ const p=g.items[g.items.length-1]; if(p.start && groups.length>1) continue; const dd=Math.abs(x(p.t)-mx); if(dd<bd){bd=dd;bestG=g;} }
+      if(!bestG || bd>60){ tip.hidden=true; svg.querySelector('#hx').setAttribute('opacity',0); return; }
+      const best=bestG.items[bestG.items.length-1], list=(bestG.marks.length?bestG.marks:[best]);
       const hx=svg.querySelector('#hx'); hx.setAttribute('x1',x(best.t)); hx.setAttribute('x2',x(best.t)); hx.setAttribute('opacity',.5);
-      tip.hidden=false; tip.textContent = `${dstr(best.t)} · ${best.label} · ${money(best.v)}`;
+      tip.hidden=false; tip.innerHTML = list.slice(-4).map(p=>`${esc(dstr(p.t))} · ${esc(p.label)}`).join('<br>') + (list.length>4?`<br>+${list.length-4} more`:'') + ` · ${esc(money(best.v))}`;
       tip.style.left=Math.min(Math.max(x(best.t),90),W-90)+'px'; tip.style.top=y(best.v)+'px'; };
     svg.onpointerleave = ()=>{ tip.hidden=true; svg.querySelector('#hx')?.setAttribute('opacity',0); };
   };
-  const ro=new ResizeObserver(draw); ro.observe(svg); obs.push(ro);
+  fig._draw=draw; const ro=new ResizeObserver(draw); ro.observe(svg); obs.push(ro);
 }
+const RANGES=['1D','1W','All'];
+document.addEventListener('click', e=>{ const b=e.target.closest('.ranges button'); if(!b) return; e.stopPropagation(); S.ui.range=b.dataset.range; store.set('ps-range', S.ui.range);
+  for(const x of document.querySelectorAll('.ranges button')) x.setAttribute('aria-pressed', x.dataset.range===S.ui.range);
+  for(const f of document.querySelectorAll('.fig[data-pts]')) f._draw?.(); });
 function mountCharts(){ for(const f of document.querySelectorAll('.fig[data-pts]')) drawChart(f); }
-function chartFig(pts, h=320, label='Price chart'){ return `<div class="fig" style="min-height:${h}px" data-pts='${esc(JSON.stringify(pts))}'><svg role="img" aria-label="${esc(label)}"></svg><div class="tip" hidden></div></div>`; }
+function chartFig(pts, h=320, label='Price chart', ranges=true){ const rg=S.ui.range||'1W'; return `<div class="fig" style="min-height:${h+(ranges?28:0)}px" ${ranges?'data-ranges="1"':''} data-pts='${esc(JSON.stringify(pts))}'>${ranges?`<div class="ranges" role="group" aria-label="Chart range">${RANGES.map(r=>`<button type="button" data-range="${r}" aria-pressed="${r===rg}">${r}</button>`).join('')}</div>`:''}<svg role="img" aria-label="${esc(label)}"></svg><div class="tip" hidden></div></div>`; }
 function spark(pid, c){ const s=seriesOf(pid).map(e=>e.new_price); if(s.length<2) s.unshift(100); const lo=Math.min(...s), hi=Math.max(...s), n=s.length;
   const pts=s.map((v,i)=>`${(i/(n-1)*94+1).toFixed(1)},${(26-(hi===lo?.5:(v-lo)/(hi-lo))*24).toFixed(1)}`).join(' ');
   return `<svg class="spark" viewBox="0 0 96 28" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="var(--${c})" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`; }
@@ -790,8 +830,6 @@ function viewMarket(){
   const ps=[...S.players].map(p=>({p, c:change7(p)}));
   const cur={}; const idx=[];
   for(const e of evs()){ cur[e.player_id]=e.new_price; const vals=Object.values(cur); idx.push({t:e.t, v:r2(vals.reduce((a,b)=>a+b,0)/vals.length), label:'League index'}); }
-  const idxNow = ps.length ? r2(ps.reduce((a,x)=>a+x.p.price,0)/ps.length) : 100;
-  const wk = idx.filter(i=>i.t<=Date.now()-7*864e5); const idxBase = wk.length ? wk[wk.length-1].v : 100; const idxChg=(idxNow/idxBase-1)*100;
   const movers=[...ps].sort((a,b)=>b.c-a.c);
   const top=movers[0];
   const title = ps.length<2 ? 'The floor is open. Bring in some traders.' : !top || Math.abs(top.c)<0.01 ? 'Quiet in the pit. The first good grade moves the market.'
@@ -815,8 +853,11 @@ function viewMarket(){
       <a class="btn small" href="#league" style="margin-top:12px">Standings</a></div>
     ${ps.length<2 ? `<div class="w wide"><h3>Bring in your friends</h3><div class="v" style="letter-spacing:.06em">${esc(S.league?.code)}</div><div class="s muted">Friends open All leagues and enter this code.</div><button class="btn primary small" data-copy style="margin-top:10px">Copy invite code</button></div>`
       : `<div class="w wide"><h3>Movers this week</h3>${gl.length?`<ul class="list mv">${gl.map(({p,c},i)=>`<li><a href="#stock-${esc(p.ticker)}" style="text-decoration:none;color:inherit" class="who">${tk(p)}<span class="nm">${esc(p.display_name)}</span></a>${i===0&&c>5?'<span class="note sm">on fire!</span>':''}${c<-0.004?'<span class="note sm">buy low?</span>':''}<span class="pill ${cls(c)}" style="margin-left:auto">${pct(c)}</span></li>`).join('')}</ul>`:'<p class="hint">No movement yet. The first good grade moves the market.</p>'}</div>`}
-    <div class="w full"><h3>League index</h3><div style="display:flex;gap:14px;align-items:baseline;flex-wrap:wrap"><div class="v">${money(idxNow)}</div><div class="s ${cls(idxChg)}">${pct(idxChg)} this week</div></div>
-      ${idx.length>1 ? chartFig(idx, 150, 'League index over time') : `<p class="hint">The average price of every stock. It starts moving once someone files a grade.</p>`}</div>
+    <div class="w full"><h3 style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${FUND_TK} ${esc(fundName(S.league))} fund ${fundOn()?'':'<span class="tag off">Closed to new buys</span>'}</h3>
+      <div style="display:flex;gap:14px;align-items:baseline;flex-wrap:wrap"><div class="v">${money(S.idxLevel)}</div><div class="s ${cls(fundChange7())}">${pct(fundChange7())} this week</div>
+      <span class="s muted" style="margin-left:auto">${myFund()?`You own ${myFund().shares}`:'Bet on the whole league at once'}</span><a class="btn small ${fundOn()?'primary':''}" href="#fund">${myFund()||!fundOn()?'Open the fund':'Buy the index'}</a></div>
+      ${chartFig(fundPts(), 150, 'Index fund price over time')}
+      <p class="hint" style="margin-top:8px">Moves with the whole league: when anyone's stock moves, the fund moves by that much divided by the number of players.</p></div>
   </div>
   <section class="block"><h2>All stocks</h2><div class="scroll"><table>
     <thead><tr><th>Player</th><th class="hide-s">Trend</th><th class="n">Price</th><th class="n">7 days</th><th class="n hide-s">You own</th></tr></thead>
@@ -862,7 +903,7 @@ function bindStock(ticker){
   const own=()=>holding(S.me.id,p.id)?.shares||0;
   const fresh=()=>S.trades.filter(t=>t.player_id===S.me.id && t.stock_id===p.id && t.side==='buy' && Date.now()-new Date(t.created_at)<rulesOf(S.league).hold_hours*3600e3).reduce((a,t)=>a+t.shares,0);
   const sellable=()=>Math.max(0, own()-fresh());
-  const maxBuy=()=>Math.max(0,Math.min(1000, Math.floor(S.me.cash/p.price), 500-own()));
+  const maxBuy=()=>Math.max(0,Math.min(1000, Math.floor(S.me.cash/p.price), rulesOf(S.league).position_cap-own()));
   const upd=()=>{ let n=Math.floor(Number(q.value)); const side=S.ui.side; S.ui.qty=n||1;
     const total=r2((n||0)*p.price); $('#tTotal').textContent=money(total);
     let msg='', ok=n>=1 && n<=1000;
@@ -880,6 +921,58 @@ function bindStock(ticker){
   upd();
 }
 
+/* ---------- INDEX FUND ---------- */
+function viewFund(){
+  const L=S.league, c=fundChange7(), all=(S.idxLevel/100-1)*100, h=myFund(), own=h?.shares||0;
+  const holders=S.idxHold.filter(x=>x.shares>0).sort((a,b)=>b.shares-a.shares), tot=holders.reduce((a,x)=>a+x.shares,0);
+  const recent=S.idxTrades.slice(0,20);
+  return `<div class="head"><p style="margin:0"><a href="#market">Market</a> / Index fund</p>
+    <h1 style="margin-top:8px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">${FUND_TK} ${esc(fundName(L))} fund</h1>
+    <p>One share follows the whole league. Whenever anyone's stock moves, the fund moves by that move divided by the ${S.players.length} players here. New players joining or leaving don't move it. It pays no dividends: it's the steady option.</p></div>
+  <div class="grid2">
+    <div><div class="stat"><div>Price<b>${money(S.idxLevel)}</b></div><div>7 days<b class="${cls(c)}">${pct(c)}</b></div><div>Since it opened<b class="${cls(all)}">${pct(all)}</b></div><div>Shares held<b>${tot}</b></div></div>
+      ${chartFig(fundPts(), 320, 'Index fund price history')}
+      <p class="hint">Each step is a stock in the league moving. Hover to see whose.</p></div>
+    <div class="panel">
+      <h2>Trade the index</h2>
+      ${fundOn()?'':'<p class="hint" style="margin-top:4px">The commissioner has closed the fund to new buys. You can still sell what you own.</p>'}
+      <div class="tabs" role="tablist" style="margin-top:8px"><button type="button" role="tab" data-fside="buy" aria-selected="${S.ui.side==='buy'}" ${fundOn()?'':'disabled'}>Buy</button><button type="button" role="tab" data-fside="sell" aria-selected="${S.ui.side==='sell'}">Sell</button></div>
+      <label for="fqty">Shares</label>
+      <div style="display:flex;gap:8px"><button type="button" class="btn ghost" data-fq="-1" aria-label="One fewer"><svg class="ic" viewBox="0 0 24 24" style="margin:0"><path d="M5 12h14"/></svg></button><input type="number" id="fqty" min="1" max="1000" step="1" value="${S.ui.qty}" inputmode="numeric"><button type="button" class="btn ghost" data-fq="1" aria-label="One more"><svg class="ic" viewBox="0 0 24 24" style="margin:0"><path d="M5 12h14M12 5v14"/></svg></button><button type="button" class="btn ghost" data-fq="max">Max</button></div>
+      <div class="stat" style="margin:16px 0 4px"><div>Total<b id="fTotal">–</b></div><div>You own<b>${own}</b></div>${h?`<div>Your gain<b class="${cls(own*S.idxLevel-h.cost)}">${own*S.idxLevel-h.cost>=0?'+':'−'}${money(Math.abs(own*S.idxLevel-h.cost))}</b></div>`:''}</div>
+      <p class="hint" id="fHint"></p>
+      <button class="btn buy" id="fGoTrade" style="width:100%;margin-top:10px"></button>
+    </div>
+  </div>
+  <div class="grid2" style="margin-top:10px">
+    <section class="block"><h2>Recent fund trades</h2>${recent.length?`<ul class="list">${recent.map(t=>`<li class="trade">${tk(S.byId[t.player_id])}<div class="grow">${fundSlip(t)}</div></li>`).join('')}</ul>`:'<p class="muted">Nobody has traded the fund yet.</p>'}</section>
+    <section class="block"><h2>Who holds it</h2>${holders.length?`<ul class="list">${holders.map(x=>{ const o=S.byId[x.owner_id]; return `<li>${tk(o)}<span>${esc(o?.display_name)}</span><span class="num" style="margin-left:auto">${x.shares} sh</span></li>`; }).join('')}</ul>`:'<p class="muted">Nobody owns it yet. Be the first.</p>'}</section>
+  </div>`;
+}
+function fundSlip(t){ const list=TRADE_SCRAWL[t.side]; return `<div class="oslip"><div><b>${t.side==='buy'?'BUY':'SELL'} ${t.shares} INDEX @ ${Number(t.price).toFixed(2)}</b><span class="scr">${t.side==='buy'?'whole market, baby.':list[Number(t.id)%list.length]}</span></div><span class="t">${esc(stampTime(t.created_at))}</span></div>`; }
+function bindFund(){
+  if(!fundOn() && S.ui.side==='buy') S.ui.side='sell';
+  const q=$('#fqty'), go=$('#fGoTrade'), R=rulesOf(S.league), price=S.idxLevel;
+  const own=()=>myFund()?.shares||0;
+  const fresh=()=>S.idxTrades.filter(t=>t.player_id===S.me.id && t.side==='buy' && Date.now()-new Date(t.created_at)<R.hold_hours*3600e3).reduce((a,t)=>a+t.shares,0);
+  const sellable=()=>Math.max(0, own()-fresh());
+  const maxBuy=()=>Math.max(0,Math.min(1000, Math.floor(S.me.cash/price), R.position_cap-own()));
+  const upd=()=>{ const n=Math.floor(Number(q.value)), side=S.ui.side; S.ui.qty=n||1; const total=r2((n||0)*price); $('#fTotal').textContent=money(total);
+    let msg='', ok=n>=1 && n<=1000;
+    if(side==='buy'){ if(!fundOn()){ ok=false; msg='The fund is closed to new buys in this league.'; } else if(total>S.me.cash){ ok=false; msg=`You have ${money(S.me.cash)} cash.`; } else if(own()+n>R.position_cap){ ok=false; msg=`This league's limit: ${R.position_cap.toLocaleString()} shares of the fund.`; } else msg=`Cash after: ${money(S.me.cash-total)}`; }
+    else { if(n>own()){ ok=false; msg= own()?`You own ${own()} shares.`:"You don't own any of the fund yet."; } else if(n>sellable()){ ok=false; msg=`In this league, shares can be sold ${R.hold_hours} hours after you buy them. You can sell ${sellable()} now.`; } else msg=`Cash after: ${money(S.me.cash+total)}`; }
+    $('#fHint').textContent=msg; go.disabled=!ok; go.className='btn '+side; go.textContent=`${side==='buy'?'Buy':'Sell'} ${n||0} INDEX`; };
+  q.addEventListener('input', upd);
+  for(const b of document.querySelectorAll('[data-fq]')) b.onclick=()=>{ const v=b.dataset.fq; q.value = v==='max' ? (S.ui.side==='buy'?maxBuy():sellable()) || 1 : Math.max(1,(Math.floor(Number(q.value))||0)+Number(v)); upd(); };
+  for(const b of document.querySelectorAll('[data-fside]')) b.onclick=()=>{ S.ui.side=b.dataset.fside; renderView(); };
+  go.onclick = async ()=>{ const n=Math.floor(Number(q.value));
+    const { data, error } = await busy(go, S.ui.side==='buy'?'Buying…':'Selling…', ()=>sb.rpc('trade_index',{ p_league:S.active, p_side:S.ui.side, p_shares:n }));
+    if(error){ toast(msgOf(error), true); upd(); return; }
+    toast(`${S.ui.side==='buy'?'Bought':'Sold'} ${n} INDEX at ${money(data.price)}`, false, {title:'Order filled', scrawl: S.ui.side==='buy'?'whole market, baby.':'cashed out!'}); S.ui.qty=1;
+    await loadAll(); render(); };
+  upd();
+}
+
 /* ---------- PORTFOLIO ---------- */
 const PAYOUT = { dividend:x=>`Dividend from ${tk(S.byId[x.stock_id])}`, honesty:()=>'Honesty bonus', study:()=>'Study bonus', buyout:()=>'Buyout: a player left and paid out their shareholders' };
 function viewPortfolio(){
@@ -887,7 +980,7 @@ function viewPortfolio(){
   const hs=S.holdings.filter(h=>h.owner_id===me.id && h.shares>0 && S.byId[h.stock_id]).map(h=>{ const p=S.byId[h.stock_id]; const val=h.shares*p.price; return {h,p,val,pl:val-h.cost}; }).sort((a,b)=>b.val-a.val);
   const sum = r => S.payouts.filter(x=>x.reason===r).reduce((a,x)=>a+x.amount,0);
   const cashPct = st.nw ? st.cash/st.nw*100 : 100;
-  const myTrades=S.trades.filter(t=>t.player_id===me.id).slice(0,15);
+  const myTrades=[...S.trades.filter(t=>t.player_id===me.id), ...S.idxTrades.filter(t=>t.player_id===me.id).map(t=>({...t, fund:true}))].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).slice(0,15);
   return `<div class="head"><h1>Your book is ${ret>=0?'up':'down'} ${Math.abs(ret).toFixed(2)}% since you listed${ret>=10?'. Greed is good.':ret<0?'. Hold the line.':''}</h1></div>
   <div class="widgets">
    <div class="w wide"><h3>Net worth</h3><div class="big">${money(st.nw)}</div>
@@ -896,12 +989,13 @@ function viewPortfolio(){
    <div class="w"><h3>Cash</h3><div class="v">${money(st.cash)}</div><h3 style="margin-top:16px">In stocks</h3><div class="v">${money(st.stock)}</div></div>
    <div class="w"><h3>Earned from bonuses</h3><ul class="list mv"><li>Dividends<b class="pill up" style="margin-left:auto">${money(sum('dividend'))}</b></li><li>Honesty<b class="pill" style="margin-left:auto">${money(sum('honesty'))}</b></li><li>Study<b class="pill" style="margin-left:auto">${money(sum('study'))}</b></li></ul></div>
   </div>
-  <section class="block"><h2>Holdings</h2>${hs.length?`<div class="scroll"><table class="stack"><thead><tr><th>Stock</th><th class="n">Shares</th><th class="n">Avg cost</th><th class="n">Price</th><th class="n">Value</th><th class="n">Gain</th></tr></thead><tbody>
+  <section class="block"><h2>Holdings</h2>${hs.length||myFund()?`<div class="scroll"><table class="stack"><thead><tr><th>Stock</th><th class="n">Shares</th><th class="n">Avg cost</th><th class="n">Price</th><th class="n">Value</th><th class="n">Gain</th></tr></thead><tbody>
     ${hs.map(({h,p,val,pl})=>`<tr class="click ${p.id===me.id?'me':''}" data-go="#stock-${esc(p.ticker)}" tabindex="0"><td><div class="who">${tk(p)}<span class="nm">${esc(p.display_name)}</span></div></td><td class="n">${h.shares}</td><td class="n">${money(h.cost/h.shares)}</td><td class="n">${money(p.price)}</td><td class="n">${money(val)}</td><td class="n ${cls(pl)}">${pl>=0?'+':'−'}${money(Math.abs(pl))}</td></tr>`).join('')}
+    ${(f=>f?(()=>{ const val=f.shares*S.idxLevel, pl=val-f.cost; return `<tr class="click" data-go="#fund" tabindex="0"><td><div class="who">${FUND_TK}<span class="nm">Index fund</span></div></td><td class="n">${f.shares}</td><td class="n">${money(f.cost/f.shares)}</td><td class="n">${money(S.idxLevel)}</td><td class="n">${money(val)}</td><td class="n ${cls(pl)}">${pl>=0?'+':'−'}${money(Math.abs(pl))}</td></tr>`; })():'')(myFund())}
     </tbody></table></div>`:'<div class="empty">You don\'t own any stocks. Head to the <a href="#market">market</a> and back a friend.</div>'}</section>
   <div class="grid2">
    <section class="block"><h2>Payouts</h2>${S.payouts.length?`<ul class="list">${S.payouts.slice(0,20).map(x=>`<li><span class="grow">${(PAYOUT[x.reason]||(()=>x.reason))(x)}</span><span class="pill up">+${money(x.amount)}</span><span class="when">${ago(x.created_at)}</span></li>`).join('')}</ul>`:'<p class="muted">When a stock you own rises, it pays you a dividend. Filing grades and finishing study sessions pay bonuses too.</p>'}</section>
-   <section class="block"><h2>Your trades</h2>${myTrades.length?`<ul class="list">${myTrades.map(t=>`<li class="trade"><div class="grow">${slipHTML(t)}</div></li>`).join('')}</ul>`:'<p class="muted">No trades yet. The floor is waiting.</p>'}</section>
+   <section class="block"><h2>Your trades</h2>${myTrades.length?`<ul class="list">${myTrades.map(t=>`<li class="trade"><div class="grow">${t.fund?fundSlip(t):slipHTML(t)}</div></li>`).join('')}</ul>`:'<p class="muted">No trades yet. The floor is waiting.</p>'}</section>
   </div>`;
 }
 
@@ -1025,7 +1119,7 @@ function viewFile(){
    </section>
    <div class="panel" id="filePanel"></div>
   </div>
-  <section class="block"><h2>Your filings</h2><p class="hint" style="margin-top:-4px">Only you can see your actual scores. League-mates see the assignment, how many people filed it, and your price move. ${today}/8 filings used in the last 24 hours.</p>
+  <section class="block"><h2>Your filings</h2><p class="hint" style="margin-top:-4px">Only you can see your actual scores. League-mates see the assignment, how many people filed it, and your price move. ${(()=>{ const R=rulesOf(S.league), here=S.events.filter(e=>e.player_id===S.me.id && /^(filing|baseline)$/.test(e.event) && e.counted!==false && Date.now()-e.t<864e5).length; return `${here}/${R.filings_day} price-moving filings used in ${esc(S.league?.name||'this league')} today, ${today}/30 site-wide.`; })()}</p>
    ${S.grades.length?`<ul class="list">${S.grades.slice(0,40).map(g=>`<li class="two"><div class="grow"><b>${esc(g.title||g.subject)}</b><span class="muted">${esc(g.subject)} ${esc(KIND[g.kind].toLowerCase())} · ${dstr(g.created_at)}${g.fixed_at?' · fixed':''}</span>${canFix(g)?`<span style="display:block;margin-top:6px"><button type="button" class="btn ghost small" data-fix="${g.id}">Fix a typo</button></span>`:''}</div>
      <div class="r"><b class="num">${Number(g.score).toFixed(1)}%</b><span class="${g.baseline==null&&!Number(g.move_pct)?'muted':cls(g.move_pct)}">${g.baseline==null?(Number(g.move_pct)?`${pct(g.move_pct)} <span class="muted">· first mark</span>`:'first mark'):`${pct(g.move_pct)} <span class="muted">· usual ${Number(g.baseline).toFixed(1)}%</span>`}${Number(g.streak_bonus)>0?' <span class="muted">· streak</span>':''}</span></div></li>`).join('')}</ul>`:'<div class="empty">No filings yet. Your first mark in each subject sets your baseline, and later marks move your price.</div>'}
   </section>
@@ -1154,7 +1248,8 @@ function bindPanel(){
         if(error) throw error;
         const here=(data.leagues||[]).find(x=>x.league_id===S.active)||{};
         const mvp=Number(here.move_pct ?? data.move_pct);
-        toast(data.event==='baseline' ? `${data.subject} baseline set. +P$20 honesty bonus.` : `${S.me.ticker} ${pctT(mvp)}. +P$20 honesty bonus${Number(here.dividends_paid)>0?`, ${money(here.dividends_paid)} paid in dividends`:''}.`, false, {title:'Earnings filed', scrawl: data.event==='baseline'?'on the books.':mvp>3?'beat expectations!':mvp>0?'solid quarter.':'shake it off.'});
+        const elsewhere=(data.leagues||[]).filter(x=>x.league_id!==S.active).map(x=>`${pctT(Number(x.move_pct))} in ${S.leagues[x.league_id]?.name||'another league'}${x.limited?' (capped)':''}`);
+        toast(data.event==='baseline' ? `${data.subject} baseline set. +P$20 honesty bonus.` : `${S.me.ticker} ${pctT(mvp)} here${here.limited?' (capped)':''}${elsewhere.length?`, ${elsewhere.join(', ')}`:''}. +P$20 honesty bonus${Number(here.dividends_paid)>0?`, ${money(here.dividends_paid)} paid in dividends`:''}.`, false, {title:'Earnings filed', scrawl: data.event==='baseline'?'on the books.':mvp>3?'beat expectations!':mvp>0?'solid quarter.':'shake it off.'});
         ui.got=''; ui.out=null; await loadAll(); render(); } });
   };
 }
@@ -1251,7 +1346,7 @@ function bindStudy(){
 /* ---------- LEAGUE ---------- */
 function viewLeague(){
   const L=S.league, rows=[...S.players].map(p=>({p, nw:S.standings[p.id]?.nw ?? p.cash})).sort((a,b)=>b.nw-a.nw);
-  const feedAll=[...S.events.slice(-80).map(e=>({t:e.t, e})), ...S.trades.slice(0,60).map(t=>({t:new Date(t.created_at).getTime(), tr:t}))].sort((a,b)=>b.t-a.t).slice(0,50), feed=S.ui.feedAll?feedAll:feedAll.slice(0,15);
+  const feedAll=[...S.events.slice(-80).map(e=>({t:e.t, e})), ...S.trades.slice(0,60).map(t=>({t:new Date(t.created_at).getTime(), tr:t})), ...S.idxTrades.slice(0,30).map(t=>({t:new Date(t.created_at).getTime(), tr:{...t, fund:true}}))].sort((a,b)=>b.t-a.t).slice(0,50), feed=S.ui.feedAll?feedAll:feedAll.slice(0,15);
   const myRank=rows.findIndex(r=>r.p.id===S.me.id)+1, boss=isCommish(), manage=boss&&S.ui.manage, commish=S.players.find(p=>p.user_id===L.created_by);
   return `<div class="head"><h1 style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span class="lg" style="--h:${Number(L.hue)||0};font-size:inherit"><i style="width:.45em;height:.45em;border-radius:.12em"></i>${esc(L.name)}</span></h1>
     ${L.description?`<p class="motto">${esc(L.description)}</p>`:''}
@@ -1267,7 +1362,7 @@ function viewLeague(){
     ${boss?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn" id="lSettings">League settings</button><button class="btn" id="lRules">House rules</button><button class="btn ghost" id="lCode">New invite code</button><button class="btn ghost" id="lManage" aria-pressed="${!!manage}">${manage?'Done managing':'Manage players'}</button></div>`:''}</div>
    ${(()=>{ const r=rulesOf(L), k=presetOf(r); return `<div class="panel"><h2 style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">House rules ${rulesBadge(r)}</h2>
      <p class="hint" style="margin-top:0">${k?PRESETS[k].blurb:'The commissioner has set custom limits for this league.'}</p>
-     <dl class="rules">${RULE_KEYS.map(x=>`<div><dt>${RULE_INFO[x].label}</dt><dd>${ruleText(x, r[x])}</dd></div>`).join('')}</dl>
+     <dl class="rules">${RULE_KEYS.map(x=>`<div><dt>${RULE_INFO[x].label}</dt><dd>${ruleText(x, r[x])}</dd></div>`).join('')}<div><dt>Index fund</dt><dd>${L.rule_index_fund===false?'closed to new buys':'open'}</dd></div></dl>
      ${S.leagueLog.length?`<h3 style="font-size:15px;margin:14px 0 4px">Rule changes</h3><ul class="past" style="list-style:none;padding:0;margin:0;font-size:13px;display:grid;gap:6px">${S.leagueLog.slice(0,4).map(g=>`<li>${esc(g.summary)} <span class="muted">· ${ago(g.created_at)}</span></li>`).join('')}</ul>`:''}</div>`; })()}
    </div>
   </div>
@@ -1277,6 +1372,7 @@ function viewLeague(){
       if(x.e){ const e=x.e; p=S.byId[e.player_id]; if(!p) return '';
         title = e.event==='ipo'?`${esc(p.display_name)} listed`:e.event==='baseline'?`${esc(p.display_name)} set a ${esc(e.subject)} baseline`:e.event==='study'?`${esc(p.display_name)} finished a study session`:e.event==='correction'?`${esc(p.display_name)}'s ${esc(e.assignment||e.subject)} was corrected`:`${esc(p.display_name)} filed ${esc(e.assignment||e.subject+' '+String(KIND[e.kind]||'').toLowerCase())}`;
         body = e.event==='ipo'?'Opened at P$100.00':e.event==='baseline'?(e.assignment?esc(e.assignment):'First mark in this subject'):e.event==='study'?`${Number(e.minutes)} minutes of focus`:`<span class="${cls(e.move_pct)}">${pct(e.move_pct)}</span> · now ${money(e.new_price)}`; }
+      else if(x.tr.fund){ const t=x.tr, a=S.byId[t.player_id]; if(!a) return ''; p=a; title=`${esc(a.display_name)} ${t.side==='buy'?'bought':'sold'} the index fund`; body=fundSlip(t); }
       else { const t=x.tr, a=S.byId[t.player_id], st=S.byId[t.stock_id]; if(!a||!st) return ''; p=a;
         title=`${esc(a.display_name)} ${t.side==='buy'?'bought':'sold'} ${esc(st.display_name)}`; body=slipHTML(t); }
       return x.tr ? `<li class="trade">${tk(p)}<div class="grow"><b>${title}</b>${body}</div></li>` : `<li>${tk(p)}<div class="grow"><b>${title}</b><span class="muted">${body}</span></div><span class="when">${ago(x.e.created_at)}</span></li>`; }).join('')}</ul>
@@ -1363,10 +1459,11 @@ function checkRules(r){ for(const k of RULE_KEYS){ const I=RULE_INFO[k]; if(!(r[
 const rulesArgs = (L, r) => ({ p_league:L, p_filings_day:Math.round(r.filings_day), p_move_cap:r.move_cap, p_daily_cap:r.daily_cap, p_hold_hours:r.hold_hours, p_position_cap:Math.round(r.position_cap), p_dividend:r.dividend, p_grade_scale:r.grade_scale ?? 1, p_max_players:Math.round(r.max_players ?? 40) });
 function rulesDialog(L){
   dialog({ title:`House rules for ${L.name}`, ok:'Save rules',
-    body:`<p>Pick a preset or tune each limit. Every change is posted to the league, so players always know the rules they're playing under.</p>${rulesFields(rulesOf(L))}`,
+    body:`<p>Pick a preset or tune each limit. Every change is posted to the league, so players always know the rules they're playing under.</p>${rulesFields(rulesOf(L))}<label class="toggle"><input type="checkbox" id="rFund" ${L.rule_index_fund===false?'':'checked'}> Index fund open: players can buy shares of the whole league</label><p class="hint">Closing it stops new buys. Anyone holding it can still sell.</p>`,
     onOpen: bindRulesFields,
     onOk: async()=>{ const r=readRules(); checkRules(r);
       const { data, error } = await sb.rpc('set_league_rules', rulesArgs(L.id, r)); if(error) throw error;
+      const fundWant=$('#rFund').checked; if(fundWant!==(L.rule_index_fund!==false)){ const f=await sb.rpc('set_index_fund',{ p_league:L.id, p_on:fundWant }); if(f.error) throw f.error; data.changed=true; }
       toast(data.changed?'House rules updated. Everyone sees the change.':'No changes.', false, data.changed?{title:'Rulebook amended', scrawl:'new house, new rules.'}:undefined); await loadAll(); render(); } });
 }
 function subjectsDialog({first=false}={}){
@@ -1459,6 +1556,8 @@ function viewRules(){
    <h2 style="margin-top:26px">Leagues</h2>
    <p>You can be in up to 5 leagues at once: private ones with an invite code, and public ones anyone can join. Each league is its own economy with its own cash, prices and shareholders, so money never moves between leagues. Your grades belong to you, so one filing moves your stock in every league you're in. You can have a different name, colour, icon and motto in each.</p>
    <p>Whoever starts a league runs it as commissioner. They pick the starting cash (P$5,000, P$10,000 or P$25,000), can rename it, change its colour and description, make it public or private, and remove players. When a stock leaves a league, every outside shareholder is paid the current price, so nobody loses an investment.</p>
+   <h2 style="margin-top:26px">The index fund</h2>
+   <p>Don't know who to back? Every league has an index fund that follows the whole league at once. When anyone's stock moves, the fund moves by that move divided by the number of players: in a 10-player league, a +6% filing lifts the fund +0.6%. Players joining or leaving don't move it. It pays no dividends and follows the league's hold time and share limit. The commissioner can close it to new buys; holders can always sell.</p>
    <h2 style="margin-top:26px">Investing</h2>
    <p>You start with your league's starting cash and 20 founder shares of yourself. Buy shares of anyone in the league, including yourself, up to 500 shares of any one player under Fair play. You can sell shares 6 hours after you buy them (or whatever your league's house rules say), so the market rewards backing people, not flipping on news.</p>
    <p><b>There is no short selling.</b> Nobody can profit when a friend does badly. Everyone holding your stock is rooting for you.</p>
@@ -1539,6 +1638,7 @@ function bindView(r){
   if(r==='league') bindLeague();
   if(r==='leagues') bindHub();
   if(r==='admin') bindAdmin();
+  if(r==='fund') bindFund();
   for(const b of document.querySelectorAll('[data-copy]')) b.onclick=async()=>{ try{ await navigator.clipboard.writeText(S.league.code); toast('Invite code copied'); }catch{ toast('Copy failed. The code is '+S.league.code, true); } };
   study.renderBadge();
 }
