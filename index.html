@@ -133,6 +133,9 @@ input:focus,select:focus{outline:2.5px solid var(--accent);outline-offset:0}
    <button class="btn primary" id="aSubmit" style="width:100%;margin-top:4px">Log in</button>
    <p class="hint" id="aForgot">Forgot your password? There's no email reset, so make a new account and rejoin your leagues with their invite codes.</p>
   </form>
+  <div style="display:flex;align-items:center;gap:12px;margin:18px 0 14px;color:var(--mute);font-size:13px"><span style="flex:1;height:1px;background:var(--line)"></span>or<span style="flex:1;height:1px;background:var(--line)"></span></div>
+  <button type="button" class="btn" id="aGoogle" style="width:100%;background:#fff;color:#1f1f1f;box-shadow:inset 0 0 0 1.5px #dadce0"><svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg> Continue with Google</button>
+  <p class="err" id="aGErr" role="alert"></p>
   <p class="fine">Not financial advice. P$ is pretend money and can't buy lunch. We checked.</p>
  </div>
 </section>
@@ -506,7 +509,7 @@ const ord = n => n + (['th','st','nd','rd'][(n%100-20)%10] || ['th','st','nd','r
 const store = { get(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch{ return null; } }, set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch{} }, del(k){ try{ localStorage.removeItem(k); }catch{} } };
 
 let sb = null;
-try { sb = window.supabase.createClient(SB_URL, SB_KEY); }
+try { sb = window.supabase.createClient(SB_URL, SB_KEY, { auth:{ flowType:'pkce' } }); }
 catch(e){ $('#boot').textContent = 'Could not load PeerShares. Check your internet connection and refresh.'; }
 
 const S = { session:null, uid:null, mine:[], leagues:{}, myStand:{}, active:null, me:null, league:null,
@@ -554,7 +557,7 @@ const TAGLINES = ['Your report card, but make it stonks.','Mom said work on my g
     sub.textContent=`Up ${wk.toFixed(2)}% this week. ${lines[Math.floor(Math.random()*lines.length)]}`; }; }
 
 /* ---------- auth ---------- */
-let mode = 'login';
+let mode = 'login', S_oauthErr = '';
 function setMode(m){
   mode=m; $('#tabLogin').setAttribute('aria-selected', m==='login'); $('#tabSignup').setAttribute('aria-selected', m==='signup');
   $('#aConfirmWrap').hidden = m==='login'; $('#aUserHint').hidden = m==='login'; $('#aForgot').hidden = m!=='login'; $('#aInviteWrap').hidden = m==='login' || !needInvite;
@@ -586,6 +589,13 @@ $('#authForm').addEventListener('submit', async e => {
   }catch(ex){ err.textContent = msgOf(ex); }
   finally{ btn.disabled=false; btn.textContent = mode==='login' ? 'Log in' : 'Create account'; }
 });
+$('#aGoogle').onclick = async () => { const b=$('#aGoogle'); $('#aGErr').textContent='';
+  const { error } = await busy(b, 'Opening Google…', ()=>sb.auth.signInWithOAuth({ provider:'google', options:{ redirectTo: location.origin + location.pathname } }));
+  if(error) $('#aGErr').textContent = msgOf(error); };
+// coming back from Google with an error (for example, sign-ups locked)
+{ const q=new URLSearchParams(location.search), h=new URLSearchParams((location.hash||'').replace(/^#/,''));
+  const msg=q.get('error_description')||h.get('error_description');
+  if(msg){ S_oauthErr = msg.replace(/\+/g,' '); history.replaceState(null,'',location.pathname); } }
 document.addEventListener('click', e => { if(e.target.closest('[data-close]') && $('#dlg').open) $('#dlg').close(); if(e.target.closest('[data-subjects]')) setTimeout(()=>subjectsDialog(), 60); if(e.target.closest('[data-logout]')){ if($('#dlg').open) $('#dlg').close(); study.halt(); sb.auth.signOut(); } });
 
 /* ---------- data ---------- */
@@ -596,9 +606,10 @@ async function loadMine(){
     sb.from('league_standings').select('*'),
     sb.from('join_requests').select('*').eq('user_id', S.uid),
     sb.rpc('am_i_admin'),
+    sb.rpc('my_account'),
   ]);
   const bad = q.slice(0,3).find(r=>r.error); if(bad) throw bad.error;
-  S.myRequests = q[3].data||[]; S.isAdmin = q[4].data===true;
+  S.myRequests = q[3].data||[]; S.isAdmin = q[4].data===true; S.account = q[5].data || S.account || null;
   S.mine = (q[0].data||[]).map(p=>({...p, price:Number(p.price), cash:Number(p.cash)})).sort((a,b)=>a.created_at.localeCompare(b.created_at));
   S.leagues = {}; for(const l of q[1].data||[]) S.leagues[l.id]=l;
   const byL = {}; for(const s of q[2].data||[]) (byL[s.league_id] ||= []).push({id:s.id, nw:Number(s.net_worth)});
@@ -678,13 +689,29 @@ const holding = (owner, stock) => S.holdings.find(h=>h.owner_id===owner && h.sto
 /* ---------- boot ---------- */
 async function boot(session){
   S.session = session; S.uid = session?.user.id ?? null;
-  if(!session){ if(S.chan){ sb.removeChannel(S.chan); S.chan=null; } S.me=null; S.active=null; setMode('login'); show('auth'); return; }
+  if(!session){ if(S.chan){ sb.removeChannel(S.chan); S.chan=null; } S.me=null; S.active=null; S.account=null; setMode('login'); show('auth'); if(S_oauthErr){ $('#aGErr').textContent=S_oauthErr; S_oauthErr=''; } return; }
   await enterApp();
 }
 async function enterApp(){
   try{ await loadAll(); }catch(e){ show('app'); $('#view').innerHTML=`<div class="head"><h1>The market is closed for a moment</h1><p>${esc(msgOf(e))}</p></div>`; return; }
   show('app'); subscribe(); study.restore(); render();
+  if(S.account?.needs_username) return usernameDialog();
   if(S.me && !mySubjects().length && !sessionStorage.getItem('ps-subj-asked')){ sessionStorage.setItem('ps-subj-asked','1'); setTimeout(()=>subjectsDialog({first:true}), 600); }
+}
+function usernameDialog(){
+  const d=$('#dlg');
+  dialog({ title:'Pick a username', ok:'Save username', cancel:'',
+    body:`<p>This is the name other players see. Your Google name and email stay private.</p>
+      <label for="unNew">Username</label><input type="text" id="unNew" maxlength="20" autocapitalize="none" spellcheck="false" placeholder="mathlete_maya">
+      <p class="hint">3 to 20 letters, numbers or underscores. No real names. It can't be changed later.</p>
+      <p class="hint" style="margin-top:14px">Wrong Google account? <button type="button" class="linkbtn" data-logout>Log out</button></p>`,
+    onOpen:()=>{ d.oncancel=e=>e.preventDefault(); $('#unNew').oninput=e=>{ e.target.value=e.target.value.toLowerCase().replace(/[^a-z0-9_]/g,''); }; },
+    onOk: async()=>{ const v=$('#unNew').value.trim();
+      if(!/^[a-z0-9_]{3,20}$/.test(v)) throw new Error('Usernames are 3 to 20 letters, numbers or underscores.');
+      const { data, error } = await sb.rpc('claim_username',{ p_username:v }); if(error) throw error;
+      d.oncancel=null; S.account={...S.account, username:data, needs_username:false};
+      toast(`Welcome, ${data}`, false, {title:'Account ready', scrawl:'let\'s trade.'}); render();
+      if(S.me && !mySubjects().length) setTimeout(()=>subjectsDialog({first:true}), 400); } });
 }
 async function switchLeague(id){ S.active=id; store.set('ps-active', id); S.ui.qty=1; S.ui.board.sel=null; S.ui.board.mode='view'; await loadAll(); subscribe(); if(/^(stock-|leagues)/.test(route())) location.hash='#market'; render(); window.scrollTo(0,0); }
 let reloadTimer=null, pendingView=false;
@@ -772,7 +799,7 @@ function bindProfilePreview(){
 const profileArgs = () => ({ p_display_name:$('#pName').value.trim(), p_ticker:($('#pTicker')?.value||'').trim(), p_player_hue:Number(radio('phue')||215), p_icon:radio('picon')||'star', p_motto:$('#pMotto').value.trim()||null });
 function profileCheck(a){ if(!a.p_display_name) throw new Error('Add a display name.'); if(!/^[A-Z]{3,5}$/.test(a.p_ticker)) throw new Error('Tickers are 3 to 5 letters.'); }
 function defaultProfile(){
-  const last = S.mine[S.mine.length-1]; const uname = S.session.user.user_metadata?.username || S.session.user.email.split('@')[0];
+  const last = S.mine[S.mine.length-1]; const uname = S.account?.username || S.session.user.user_metadata?.username || S.session.user.email.split('@')[0];
   let t = (last?.ticker) || uname.toUpperCase().replace(/[^A-Z]/g,'').slice(0,4); while(t.length<3) t+='X';
   return { display_name: last?.display_name || uname.slice(0,24), ticker:t, hue: last?.hue ?? HUES[Math.floor(Math.random()*HUES.length)], icon: last?.icon || 'star', motto: last?.motto || '' };
 }
@@ -1599,7 +1626,7 @@ function viewRules(){
    <p><b>Study bonus:</b> finish a 15, 25 or 45-minute study session to earn P$${STUDY_RATE} a minute in each of your leagues, up to ${STUDY_CAP} minutes a day. The timer only runs while the PeerShares tab is open and in front.</p>
    <h2 style="margin-top:26px">Privacy and fair play</h2>
    <p>Your actual scores are visible only to you. League-mates see the subject, the type and how much your price moved. You can file up to 30 marks in 24 hours; each league decides how many of those move its prices (8 under Fair play). You get one typo fix per filing within the hour, so enter real marks. It's an honour system, and the whole league is trusting your numbers.</p>
-   <p>Your account is a username and password only, with no email or school info. Names, mottos and league names are checked for rude words. PeerShares money is pretend and can't be bought or cashed out.</p>
+   <p>Sign up with a username and password, with no email or school info, or continue with Google. If you use Google, PeerShares keeps your Google email for signing in, but other players only ever see the username you pick. Names, mottos and league names are checked for rude words. PeerShares money is pretend and can't be bought or cashed out.</p>
   </div>
   <div class="panel"><h2>Example</h2><p>Your usual Science mark is <b>90%</b>. You get <b>94%</b> on a test, your third mark in a row at 85% or better.</p>
    <p>Beat your usual: 4 points × 0.5 × 1.25 = <b class="up">${pct(2.5)}</b><br>Strong mark: 19 points over 75 × 0.18 × 1.25 = <b class="up">${pct(4.28)}</b><br>Streak bonus, third in a row: <b class="up">${pct(1)}</b></p>
@@ -1747,13 +1774,13 @@ function setPref(k,v){ const P=prefs(); P[k]=v; store.set(PREF_KEY,P); applyPref
 const segHTML = (name, cur, opts) => `<div class="seg" role="radiogroup">${opts.map(([v,l])=>`<label><input type="radio" name="${name}" value="${v}" ${v===cur?'checked':''}><span>${l}</span></label>`).join('')}</div>`;
 const swHTML = (id, on, title, sub) => `<label class="sw" for="${id}"><span class="t">${title}${sub?`<small>${sub}</small>`:''}</span><input type="checkbox" role="switch" id="${id}" ${on?'checked':''}></label>`;
 function viewSettings(){
-  const P=prefs(), u=S.session?.user, uname=u?.user_metadata?.username || (u?.email||'').split('@')[0];
+  const P=prefs(), u=S.session?.user, uname=S.account?.username || u?.user_metadata?.username || (u?.email||'').split('@')[0], viaGoogle=S.account?.provider==='google';
   return `<div class="head"><h1>Settings</h1><p>Appearance settings are saved on this device. Account changes apply everywhere you log in.</p></div>
   <div class="set-grid">
    <section class="panel"><h2>Account</h2>
     <p class="hint" style="margin-top:0">Logged in as <b style="color:var(--ink)">${esc(uname)}</b>${u?.created_at?` · joined ${esc(dstr(u.created_at))}`:''}</p>
     ${S.me?`<div class="set-row"><button type="button" class="btn small" id="stProfile">Edit league profile</button><button type="button" class="btn small" data-subjects>My subjects</button></div>`:''}
-    <form id="stPw" autocomplete="on" novalidate>
+    ${viaGoogle?'<p class="hint" style="margin-top:18px">You sign in with Google, so there\'s no PeerShares password to change. Manage your password in your Google account.</p>':`<form id="stPw" autocomplete="on" novalidate>
      <input type="text" name="username" autocomplete="username" value="${esc(uname)}" hidden readonly>
      <h3 style="margin:22px 0 0">Change password</h3>
      <label for="stCur">Current password</label><input type="password" id="stCur" autocomplete="current-password" required>
@@ -1762,7 +1789,7 @@ function viewSettings(){
      <p class="hint">At least 8 characters. There's no email reset, so pick one you'll remember.</p>
      <p class="set-err" id="stPwErr" role="alert"></p>
      <button type="submit" class="btn primary" id="stPwBtn">Update password</button>
-    </form>
+    </form>`}
    </section>
    <section class="panel"><h2>Appearance</h2>
     <label>Theme</label>${segHTML('stTheme', P.theme||'system', [['system','System'],['light','Light'],['dark','Dark']])}
@@ -1794,7 +1821,7 @@ function bindSettings(){
   $('#stAll').onclick=()=>dialog({ title:'Log out everywhere?', ok:'Log out everywhere', okClass:'sell',
     body:'<p>Every device logged in to this account, including this one, will be signed out.</p>',
     onOk: async()=>{ study.halt(); const { error } = await sb.auth.signOut({ scope:'global' }); if(error) throw error; } });
-  $('#stPw').onsubmit = async e => { e.preventDefault(); const err=$('#stPwErr'); err.textContent='';
+  if($('#stPw')) $('#stPw').onsubmit = async e => { e.preventDefault(); const err=$('#stPwErr'); err.textContent='';
     const cur=$('#stCur').value, n1=$('#stNew').value, n2=$('#stNew2').value;
     if(!cur) return err.textContent='Enter your current password.';
     if(n1.length<8) return err.textContent='New passwords need at least 8 characters.';
