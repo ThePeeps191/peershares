@@ -540,6 +540,11 @@ function dialog({title, body='', ok='OK', okClass='primary', cancel='Cancel', on
   d.showModal(); if(onOpen) onOpen(); const f=d.querySelector('input[type=text]'); if(f) f.focus();
 }
 const feedToast = (...a) => { if(!(store.get('ps_prefs')||{}).quiet) toast(...a); };
+const HIDE_LBL = {trades:'trades', holdings:'holdings', subjects:'classes', study:'study sessions'};
+const hiddenList = p => (p?.hidden||[]).map(k=>HIDE_LBL[k]).filter(Boolean);
+const andJoin = a => a.length<2 ? (a[0]||'') : a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+const LOCK = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+const lockTag = p => { const h=hiddenList(p); return h.length ? ` <span class="tag" title="${esc(p.display_name)} has ${esc(andJoin(h))} hidden">${LOCK}${h.length>1?'Private':esc(h[0][0].toUpperCase()+h[0].slice(1))+' hidden'}</span>` : ''; };
 const msgOf = e => (e && (e.message || e.error_description || e.msg)) || 'Something went wrong. Try again.';
 const swatchHTML = (name, cur) => `<div class="swatches">${HUES.map(h=>`<label aria-label="Colour ${h}"><input type="radio" name="${name}" value="${h}" ${h===cur?'checked':''}><span style="--h:${h}"></span></label>`).join('')}</div>`;
 const iconHTML = (name, cur) => `<div class="icons">${Object.keys(ICONS).map(k=>`<label aria-label="${k}"><input type="radio" name="${name}" value="${k}" ${k===cur?'checked':''}><span>${icon(k)}</span></label>`).join('')}</div>`;
@@ -934,6 +939,7 @@ function viewStock(ticker){
   return `<div class="head"><p style="margin:0"><a href="#market">Market</a> / ${esc(p.ticker)}</p>
     <h1 style="margin-top:8px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">${tk(p)} ${esc(p.display_name)} ${mine?'<span class="note lg">that\'s you. invest in yourself!</span>':''}</h1>
     ${p.motto?`<p class="motto">“${esc(p.motto)}”</p>`:''}
+    ${!mine && hiddenList(p).length?`<p class="hint">${LOCK}${esc(p.display_name)} has ${esc(andJoin(hiddenList(p)))} hidden.</p>`:''}
     ${(S.mateSubjects[p.user_id]||[]).length?`<p class="muted" style="margin:6px 0 0">Takes ${(S.mateSubjects[p.user_id]).sort().map(esc).join(', ')}</p>`:''}</div>
   <div class="grid2">
     <div><div class="stat"><div>Price<b>${money(p.price)}</b></div><div>7 days<b class="${cls(c)}">${pct(c)}</b></div><div>Since listing<b class="${cls(all)}">${pct(all)}</b></div><div>Shares held<b>${totalSh}</b></div></div>
@@ -1410,7 +1416,7 @@ function viewLeague(){
     <p>You're ${ord(myRank)} of ${rows.length} by net worth. Everyone started at ${money(startNW(L))}. <span class="tag">${L.is_public?'Public':'Private'}</span> ${L.google_only?'<span class="tag">Google only</span> ':''}${commish?`<span class="tag">Run by ${esc(commish.display_name)}</span>`:''}</p></div>
   <div class="grid2">
    <section><div class="scroll"><table><thead><tr><th class="n">Rank</th><th>Player</th><th class="n">Net worth</th><th class="n">Return</th>${manage?'<th></th>':''}</tr></thead><tbody>
-    ${rows.map((r,i)=>{const ret=(r.nw/startNW(L)-1)*100; return `<tr class="click ${r.p.id===S.me.id?'me':''}" data-go="#stock-${esc(r.p.ticker)}" tabindex="0"><td class="n"><b>${i+1}</b></td><td><div class="who">${tk(r.p)}<span class="nm">${esc(r.p.display_name)}</span></div></td><td class="n">${money(r.nw)}</td><td class="n ${cls(ret)}">${pct(ret)}</td>${manage?`<td class="n">${r.p.user_id!==S.uid?`<button class="btn small ghost" data-kick="${esc(r.p.id)}">Remove</button>`:''}</td>`:''}</tr>`;}).join('')}
+    ${rows.map((r,i)=>{const ret=(r.nw/startNW(L)-1)*100; return `<tr class="click ${r.p.id===S.me.id?'me':''}" data-go="#stock-${esc(r.p.ticker)}" tabindex="0"><td class="n"><b>${i+1}</b></td><td><div class="who">${tk(r.p)}<span class="nm">${esc(r.p.display_name)}</span>${lockTag(r.p)}</div></td><td class="n">${money(r.nw)}</td><td class="n ${cls(ret)}">${pct(ret)}</td>${manage?`<td class="n">${r.p.user_id!==S.uid?`<button class="btn small ghost" data-kick="${esc(r.p.id)}">Remove</button>`:''}</td>`:''}</tr>`;}).join('')}
    </tbody></table></div></section>
    <div style="display:grid;gap:20px;align-content:start"><div class="panel"><h2>Invite friends</h2><p>${L.is_public?'Anyone can find this league under <b>All leagues</b>, or you can share the code.':'Share this code. Friends create an account, open <b>All leagues</b>, and enter it.'}</p>
     <div class="big" style="letter-spacing:.08em">${esc(L.code)}</div>
@@ -1635,7 +1641,7 @@ function viewRules(){
    <p><b>Honesty bonus:</b> every filing earns P$20, even a bad mark. Hiding bad grades doesn't pay.</p>
    <p><b>Study bonus:</b> finish a 15, 25 or 45-minute study session to earn P$${STUDY_RATE} a minute in each of your leagues, up to ${STUDY_CAP} minutes a day. The timer only runs while the PeerShares tab is open and in front.</p>
    <h2 style="margin-top:26px">Privacy and fair play</h2>
-   <p>Your actual scores are visible only to you. League-mates see the subject, the type and how much your price moved. You can file up to 30 marks in 24 hours; each league decides how many of those move its prices (8 under Fair play). You get one typo fix per filing within the hour, so enter real marks. It's an honour system, and the whole league is trusting your numbers.</p>
+   <p>Your actual scores are visible only to you. In Settings you can also hide your trades, holdings, classes and study sessions from other players; they'll see which of these you've hidden, but never the details. League-mates see the subject, the type and how much your price moved. You can file up to 30 marks in 24 hours; each league decides how many of those move its prices (8 under Fair play). You get one typo fix per filing within the hour, so enter real marks. It's an honour system, and the whole league is trusting your numbers.</p>
    <p>Sign up with a username and password, with no email or school info, or continue with Google. If you use Google, PeerShares keeps your Google email for signing in, but other players only ever see the username you pick. Names, mottos and league names are checked for rude words. PeerShares money is pretend and can't be bought or cashed out.</p>
   </div>
   <div class="panel"><h2>Example</h2><p>Your usual Science mark is <b>90%</b>. You get <b>94%</b> on a test, your third mark in a row at 85% or better.</p>
@@ -1715,7 +1721,7 @@ function viewAdminLeague(id){
    <p><a class="btn small" href="#host/${esc(L.id)}">Back to the league</a> <a class="btn small" href="#admin">Front office</a> <button class="btn small ghost" id="admReload">Refresh</button></p></div>
   <section class="block"><h2>Players</h2><p class="hint" style="margin-top:-4px">Change cash or share price, then Save. A price change is logged on the stock's chart as "Price adjusted".</p>
    <div class="scroll"><table><thead><tr>${th('ticker','Stock')}${th('username','Account')}${th('net_worth','Net worth',1)}${th('cash','Cash',1)}${th('price','Price',1)}<th></th></tr></thead><tbody>
-   ${P.map(p=>`<tr><td><b>${esc(p.ticker)}</b> ${esc(p.display_name)}</td><td>${esc(p.username||'')}</td><td class="n">${money(p.net_worth)}</td>
+   ${P.map(p=>`<tr><td><b>${esc(p.ticker)}</b> ${esc(p.display_name)}${lockTag(p)}</td><td>${esc(p.username||'')}</td><td class="n">${money(p.net_worth)}</td>
      <td class="n"><input type="number" step="0.01" min="0" style="width:120px" data-acash="${esc(p.id)}" value="${Number(p.cash).toFixed(2)}"></td>
      <td class="n"><input type="number" step="0.01" min="5" style="width:100px" data-aprice="${esc(p.id)}" value="${Number(p.price).toFixed(2)}"></td>
      <td class="n"><button class="btn small primary" data-asave="${esc(p.id)}">Save</button></td></tr>`).join('')}</tbody></table></div></section>
@@ -1809,6 +1815,13 @@ function viewSettings(){
     ${swHTML('stMotion', P.motion==='reduce', 'Reduce motion', 'Turns off animations. Your device setting is always respected too.')}
     <div class="set-row"><button type="button" class="btn small ghost" id="stReset">Reset appearance</button></div>
    </section>
+   <section class="panel"><h2>Privacy</h2>
+    <p class="hint" style="margin-top:0">Choose what other players can see, in every league you're in. Your price, net worth and rank always stay public. The site admin can still see everything, and other players see a note saying which of these you've hidden.</p>
+    ${swHTML('pvTrades', !!S.account?.privacy?.trades, 'Hide my trades', 'Your buys and sells stay off the trading floor and your stock page.')}
+    ${swHTML('pvHoldings', !!S.account?.privacy?.holdings, 'Hide my holdings', "Nobody sees which stocks you own or how many shares.")}
+    ${swHTML('pvSubjects', !!S.account?.privacy?.subjects, 'Hide my classes', 'Your subjects are not shown on your stock page.')}
+    ${swHTML('pvStudy', !!S.account?.privacy?.study, 'Hide my study sessions', 'Finished sessions are not posted to the league.')}
+   </section>
    <section class="panel"><h2>Notifications</h2>
     ${swHTML('stQuiet', !!P.quiet, 'Quiet league pop-ups', 'Hide pop-ups when other players file grades, study or list. Votes, rule changes and your own confirmations still show.')}
    </section>
@@ -1826,6 +1839,10 @@ function bindSettings(){
   $('#stTape').onchange=e=>setPref('tape', e.target.checked?null:false);
   $('#stMotion').onchange=e=>setPref('motion', e.target.checked?'reduce':null);
   $('#stQuiet').onchange=e=>setPref('quiet', e.target.checked||null);
+  for(const id of ['pvTrades','pvHoldings','pvSubjects','pvStudy']) $('#'+id).onchange=async e=>{ const box=e.target;
+    const { data, error } = await sb.rpc('set_privacy',{ p_trades:$('#pvTrades').checked, p_holdings:$('#pvHoldings').checked, p_subjects:$('#pvSubjects').checked, p_study:$('#pvStudy').checked });
+    if(error){ box.checked=!box.checked; return toast(msgOf(error), true); }
+    S.account={...(S.account||{}), privacy:data}; toast(box.checked?'Hidden from other players':'Visible to other players again', false, {title:'Privacy', scrawl:box.checked?'hush.':'out in the open.'}); };
   $('#stReset').onclick=()=>{ const q=prefs().quiet; store.set(PREF_KEY, q?{quiet:true}:{}); applyPrefs(); renderView(); toast('Appearance reset'); };
   if($('#stProfile')) $('#stProfile').onclick=()=>$('#hProfile').click();
   $('#stAll').onclick=()=>dialog({ title:'Log out everywhere?', ok:'Log out everywhere', okClass:'sell',
@@ -1979,7 +1996,8 @@ function hostStock(ticker){
   const trades=S.trades.filter(t=>t.player_id===p.id).slice(0,15), link=s=>esc(hostHref(L.id,'stock',s.ticker));
   return `<div class="head"><p style="margin:0"><a href="#host">All leagues</a> / <a href="${esc(hostHref(L.id))}">${esc(L.name)}</a> / ${esc(p.ticker)}</p>
     <h1 style="margin-top:8px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">${tk(p)} ${esc(p.display_name)}</h1>
-    ${p.motto?`<p class="motto">“${esc(p.motto)}”</p>`:''}</div>
+    ${p.motto?`<p class="motto">“${esc(p.motto)}”</p>`:''}
+    ${hiddenList(p).length?`<p class="hint">${LOCK}<b>${esc(p.display_name)} has ${esc(andJoin(hiddenList(p)))} hidden</b> from other players. As admin you see everything below.</p>`:''}</div>
   <div class="grid2">
    <div><div class="stat"><div>Price<b>${money(p.price)}</b></div><div>7 days<b class="${cls(c)}">${pct(c)}</b></div><div>Since listing<b class="${cls(all)}">${pct(all)}</b></div><div>Shares held<b>${totalSh}</b></div></div>
     ${chartFig(pts, 320, p.ticker+' price history')}
@@ -2001,7 +2019,7 @@ function hostStandings(){
   return `${hostLeagueHead(L, ` / ${esc(L.name)}`)}<p>Everyone started at ${money(startNW(L))}.</p></div>
   <div class="grid2">
    <section>${rows.length?`<div class="scroll"><table class="stack"><thead><tr><th class="n">Rank</th><th>Player</th><th class="n">Net worth</th><th class="n">Cash</th><th class="n">In stocks</th><th class="n">Return</th></tr></thead><tbody>
-    ${rows.map((r,i)=>{ const st=S.standings[r.p.id]||{}, ret=(r.nw/startNW(L)-1)*100; return `<tr class="click" data-go="${esc(hostHref(L.id,'stock',r.p.ticker))}" tabindex="0"><td class="n"><b>${i+1}</b></td><td><div class="who">${tk(r.p)}<span class="nm">${esc(r.p.display_name)}</span></div></td><td class="n">${money(r.nw)}</td><td class="n">${money(st.cash)}</td><td class="n">${money(st.stock)}</td><td class="n ${cls(ret)}">${pct(ret)}</td></tr>`; }).join('')}
+    ${rows.map((r,i)=>{ const st=S.standings[r.p.id]||{}, ret=(r.nw/startNW(L)-1)*100; return `<tr class="click" data-go="${esc(hostHref(L.id,'stock',r.p.ticker))}" tabindex="0"><td class="n"><b>${i+1}</b></td><td><div class="who">${tk(r.p)}<span class="nm">${esc(r.p.display_name)}</span>${lockTag(r.p)}</div></td><td class="n">${money(r.nw)}</td><td class="n">${money(st.cash)}</td><td class="n">${money(st.stock)}</td><td class="n ${cls(ret)}">${pct(ret)}</td></tr>`; }).join('')}
    </tbody></table></div>`:'<p class="muted">No players yet.</p>'}</section>
    <div class="panel"><h2>League details</h2>
     <p><span class="tag">${L.is_public?'Public':'Private'}</span> ${L.require_approval?'<span class="tag">Approval to join</span>':''} ${boss?`<span class="tag">Run by ${esc(boss.display_name)}</span>`:''}</p>
