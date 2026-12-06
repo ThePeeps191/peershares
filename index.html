@@ -1407,7 +1407,7 @@ function viewLeague(){
   const myRank=rows.findIndex(r=>r.p.id===S.me.id)+1, boss=isCommish(), manage=boss&&S.ui.manage, commish=S.players.find(p=>p.user_id===L.created_by);
   return `<div class="head"><h1 style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span class="lg" style="--h:${Number(L.hue)||0};font-size:inherit"><i style="width:.45em;height:.45em;border-radius:.12em"></i>${esc(L.name)}</span></h1>
     ${L.description?`<p class="motto">${esc(L.description)}</p>`:''}
-    <p>You're ${ord(myRank)} of ${rows.length} by net worth. Everyone started at ${money(startNW(L))}. <span class="tag">${L.is_public?'Public':'Private'}</span> ${commish?`<span class="tag">Run by ${esc(commish.display_name)}</span>`:''}</p></div>
+    <p>You're ${ord(myRank)} of ${rows.length} by net worth. Everyone started at ${money(startNW(L))}. <span class="tag">${L.is_public?'Public':'Private'}</span> ${L.google_only?'<span class="tag">Google only</span> ':''}${commish?`<span class="tag">Run by ${esc(commish.display_name)}</span>`:''}</p></div>
   <div class="grid2">
    <section><div class="scroll"><table><thead><tr><th class="n">Rank</th><th>Player</th><th class="n">Net worth</th><th class="n">Return</th>${manage?'<th></th>':''}</tr></thead><tbody>
     ${rows.map((r,i)=>{const ret=(r.nw/startNW(L)-1)*100; return `<tr class="click ${r.p.id===S.me.id?'me':''}" data-go="#stock-${esc(r.p.ticker)}" tabindex="0"><td class="n"><b>${i+1}</b></td><td><div class="who">${tk(r.p)}<span class="nm">${esc(r.p.display_name)}</span></div></td><td class="n">${money(r.nw)}</td><td class="n ${cls(ret)}">${pct(ret)}</td>${manage?`<td class="n">${r.p.user_id!==S.uid?`<button class="btn small ghost" data-kick="${esc(r.p.id)}">Remove</button>`:''}</td>`:''}</tr>`;}).join('')}
@@ -1452,9 +1452,12 @@ function bindLeague(){
         <label>League colour</label>${swatchHTML('lhue', L.hue)}
         <label class="toggle"><input type="checkbox" id="lPub" ${L.is_public?'checked':''}> Public: anyone can find and join</label>
         <label class="toggle"><input type="checkbox" id="lAppr" ${L.require_approval?'checked':''}> Approve new members: people ask to join and you let them in</label>
+        <label class="toggle"><input type="checkbox" id="lGoog" ${L.google_only?'checked':''}> Google accounts only: new players must sign in with Google</label>
+        <p class="hint">Players already in the league stay, whatever account they use.</p>
         <p class="hint">Starting cash (${money(L.start_cash)}) is set when a league starts and can't change.</p>`,
       onOk: async()=>{ const { error } = await sb.rpc('update_league',{ p_league:L.id, p_name:$('#lName').value, p_description:$('#lDesc').value, p_hue:Number(radio('lhue')??L.hue), p_is_public:$('#lPub').checked, p_require_approval:$('#lAppr').checked });
-        if(error) throw error; toast('League settings saved'); await loadAll(); render(); } }); };
+        if(error) throw error;
+        if($('#lGoog').checked!==!!L.google_only){ const g=await sb.rpc('set_google_only',{ p_league:L.id, p_on:$('#lGoog').checked }); if(g.error) throw g.error; } toast('League settings saved'); await loadAll(); render(); } }); };
   $('#lRules')?.addEventListener('click', ()=>rulesDialog(S.league));
   $('#lCode')?.addEventListener('click', ()=>dialog({ title:'Make a new invite code?', ok:'New code', body:`<p>The old code (${esc(S.league.code)}) stops working right away. Anyone already in stays in. Share the new code with people you still want to invite.</p>`,
     onOk: async()=>{ const { data, error } = await sb.rpc('new_invite_code',{ p_league:S.league.id }); if(error) throw error; toast(`New code: ${data}`, false, {title:'Locks changed', scrawl:'fresh keys.'}); await loadAll(); render(); } }));
@@ -1481,7 +1484,7 @@ function viewHub(){
   ${S.myRequests.length?`<section class="block"><h2>Waiting for approval</h2><ul class="list">${S.myRequests.map(r=>`<li><span class="grow">${lg(S.leagues[r.league_id]||{name:'A league',hue:0})}<br><span class="muted" style="font-size:13px">as ${esc(r.ticker)} · asked ${ago(r.created_at)}</span></span><button class="btn small ghost" data-cancelreq="${esc(r.league_id)}">Cancel request</button></li>`).join('')}</ul><p class="hint">The commissioner lets people in. You'll see the league in your list once they do.</p></section>`:''}
   <div class="grid2">
    <section class="block" style="margin-top:20px"><h2>Public leagues</h2>
-    ${pub.length?`<ul class="list">${pub.map(l=>`<li><span class="grow">${lg(l)}<br><span class="muted" style="font-size:14px">${esc(l.description||'No description')}</span></span><span class="tag">${l.members} / ${rulesOf(l).max_players} players</span><span class="tag">${money(l.start_cash)} start</span>${rulesBadge(rulesOf(l))}${l.members>=rulesOf(l).max_players?'<button class="btn small" disabled>Full</button>':`<button class="btn small primary" data-joinpub="${esc(l.id)}">Join</button>`}${S.isAdmin?`<a class="btn small ghost" href="#host/${esc(l.id)}">Join as admin</a>`:''}</li>`).join('')}</ul>`
+    ${pub.length?`<ul class="list">${pub.map(l=>`<li><span class="grow">${lg(l)}<br><span class="muted" style="font-size:14px">${esc(l.description||'No description')}</span></span><span class="tag">${l.members} / ${rulesOf(l).max_players} players</span><span class="tag">${money(l.start_cash)} start</span>${rulesBadge(rulesOf(l))}${l.google_only?'<span class="tag">Google only</span>':''}${l.members>=rulesOf(l).max_players?'<button class="btn small" disabled>Full</button>':`<button class="btn small primary" data-joinpub="${esc(l.id)}">Join</button>`}${S.isAdmin?`<a class="btn small ghost" href="#host/${esc(l.id)}">Join as admin</a>`:''}</li>`).join('')}</ul>`
       :'<p class="muted">No public leagues to join right now. Start one and make it public.</p>'}</section>
    <div style="margin-top:20px;display:grid;gap:20px">
     <form class="panel" id="joinForm" novalidate><h2>Join with a code</h2>
@@ -1495,6 +1498,7 @@ function viewHub(){
      <label for="nRules">House rules</label><select id="nRules">${Object.entries(PRESETS).map(([k,v])=>`<option value="${k}">${v.name}: ${v.blurb}</option>`).join('')}</select>
      <p class="hint" style="margin-top:4px">You can fine-tune each limit later from the League page.</p>
      <label class="toggle"><input type="checkbox" id="nPub"> Public: anyone can find and join</label>
+     <label class="toggle"><input type="checkbox" id="nGoog"> Google accounts only: players must sign in with Google</label>
      <p class="err" id="nErr" role="alert"></p><button class="btn primary" style="width:100%">Next: set up your stock</button></form>
    </div>
   </div>`;
@@ -1581,8 +1585,9 @@ async function bindHub(){
     if(name.length<2) return $('#nErr').textContent='Give your league a name.';
     const L={ p_name:name, p_description:$('#nDesc').value.trim()||null, p_hue:Number(radio('nhue')||215), p_is_public:$('#nPub').checked, p_start_cash:Number($('#nCash').value) };
     joinDialog('Your stock in '+name, `You'll run ${esc(name)} as its commissioner and start with ${money(L.p_start_cash)} cash.`,
-      async a=>{ const pre=$('#nRules')?.value||'fair';
+      async a=>{ const pre=$('#nRules')?.value||'fair', goog=$('#nGoog')?.checked;
         const r=await sb.rpc('create_league',{ ...L, p_display_name:a.p_display_name, p_ticker:a.p_ticker, p_player_hue:a.p_player_hue, p_icon:a.p_icon, p_motto:a.p_motto });
+        if(!r.error && goog){ const g=await sb.rpc('set_google_only',{ p_league:r.data.league_id, p_on:true }); if(g.error) toast(`League made, but Google-only didn't save: ${msgOf(g.error)}`, true); }
         if(r.error || pre==='fair') return r;
         const x=await sb.rpc('set_league_rules', rulesArgs(r.data.league_id, PRESETS[pre])); if(x.error) toast(`League made, but the rules didn't save: ${msgOf(x.error)}`, true);
         return r; }); });
@@ -1614,7 +1619,7 @@ function viewRules(){
    <p>Each league's commissioner sets its house rules: grade scaling (from 0.5×, where every mark is worth half as much and stocks stay steady, up to 2×, where every mark counts double and stocks swing hard), how many filings a day move prices, the biggest move from one filing, the biggest daily rise, how long you hold before selling, the most shares of one player, the dividend rate, and how many players the league holds (up to 100). Presets make it quick: <b>Fair play</b> (the standard numbers on this page), <b>Strict</b> for serious study pacts, and <b>Chaos</b> for anything-goes leagues. Every league shows its rules on its League page and in the public list, and every change is posted to its members. One limit is the same everywhere: 30 filings per person per day.</p>
    <h2 style="margin-top:26px">Leagues</h2>
    <p>You can be in up to 5 leagues at once: private ones with an invite code, and public ones anyone can join. Each league is its own economy with its own cash, prices and shareholders, so money never moves between leagues. Your grades belong to you, so one filing moves your stock in every league you're in. You can have a different name, colour, icon and motto in each.</p>
-   <p>Whoever starts a league runs it as commissioner. They pick the starting cash (P$5,000, P$10,000 or P$25,000), can rename it, change its colour and description, make it public or private, and remove players. When a stock leaves a league, every outside shareholder is paid the current price, so nobody loses an investment.</p>
+   <p>Whoever starts a league runs it as commissioner. They pick the starting cash (P$5,000, P$10,000 or P$25,000), can rename it, change its colour and description, make it public or private, limit it to players who sign in with Google, and remove players. When a stock leaves a league, every outside shareholder is paid the current price, so nobody loses an investment.</p>
    <h2 style="margin-top:26px">The index fund</h2>
    <p>Don't know who to back? Every league has an index fund that follows the whole league at once. When anyone's stock moves, the fund moves by that move divided by the number of players: in a 10-player league, a +6% filing lifts the fund +0.6%. Players joining or leaving don't move it. It pays no dividends and follows the league's hold time and share limit. The commissioner can close it to new buys; holders can always sell.</p>
    <h2 style="margin-top:26px">Investing</h2>
