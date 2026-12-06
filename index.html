@@ -700,6 +700,7 @@ async function boot(session){
 async function enterApp(){
   try{ await loadAll(); }catch(e){ show('app'); $('#view').innerHTML=`<div class="head"><h1>The market is closed for a moment</h1><p>${esc(msgOf(e))}</p></div>`; return; }
   show('app'); subscribe(); study.restore(); render();
+  if(S_oauthErr){ toast(/already|exists|linked/i.test(S_oauthErr)?'That Google account is already used by another PeerShares account.':S_oauthErr, true, {title:'Google'}); S_oauthErr=''; }
   if(S.account?.needs_username) return usernameDialog();
   if(S.me && !mySubjects().length && !sessionStorage.getItem('ps-subj-asked')){ sessionStorage.setItem('ps-subj-asked','1'); setTimeout(()=>subjectsDialog({first:true}), 600); }
 }
@@ -1795,6 +1796,7 @@ function viewSettings(){
   <div class="set-grid">
    <section class="panel"><h2>Account</h2>
     <p class="hint" style="margin-top:0">Logged in as <b style="color:var(--ink)">${esc(uname)}</b>${u?.created_at?` · joined ${esc(dstr(u.created_at))}`:''}</p>
+    <h3 style="margin:20px 0 0">Sign-in methods</h3><div id="stLinks"><p class="hint">Checking…</p></div>
     ${S.me?`<div class="set-row"><button type="button" class="btn small" id="stProfile">Edit league profile</button><button type="button" class="btn small" data-subjects>My subjects</button></div>`:''}
     ${viaGoogle?'<p class="hint" style="margin-top:18px">You sign in with Google, so there\'s no PeerShares password to change. Manage your password in your Google account.</p>':`<form id="stPw" autocomplete="on" novalidate>
      <input type="text" name="username" autocomplete="username" value="${esc(uname)}" hidden readonly>
@@ -1839,6 +1841,7 @@ function bindSettings(){
   $('#stTape').onchange=e=>setPref('tape', e.target.checked?null:false);
   $('#stMotion').onchange=e=>setPref('motion', e.target.checked?'reduce':null);
   $('#stQuiet').onchange=e=>setPref('quiet', e.target.checked||null);
+  renderLinks();
   for(const id of ['pvTrades','pvHoldings','pvSubjects','pvStudy']) $('#'+id).onchange=async e=>{ const box=e.target;
     const { data, error } = await sb.rpc('set_privacy',{ p_trades:$('#pvTrades').checked, p_holdings:$('#pvHoldings').checked, p_subjects:$('#pvSubjects').checked, p_study:$('#pvStudy').checked });
     if(error){ box.checked=!box.checked; return toast(msgOf(error), true); }
@@ -1868,6 +1871,25 @@ function bindSettings(){
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', ()=>applyPrefs());
 applyPrefs();
 
+async function renderLinks(){
+  const box=$('#stLinks'); if(!box) return;
+  const { data, error } = await sb.auth.getUserIdentities();
+  if(!$('#stLinks')) return;
+  if(error){ box.innerHTML=`<p class="hint">Couldn't check your sign-in methods. ${esc(msgOf(error))}</p>`; return; }
+  const ids=data?.identities||[], g=ids.find(x=>x.provider==='google'), hasPw=ids.some(x=>x.provider==='email');
+  const gmail=g?.identity_data?.email;
+  box.innerHTML = `<ul class="list" style="margin-top:6px">
+    ${hasPw?`<li><span class="grow"><b>Username and password</b></span><span class="tag">On</span></li>`:''}
+    <li><span class="grow"><b>Google</b>${g&&gmail?`<br><span class="muted" style="font-size:13px">${esc(gmail)} · only you can see this</span>`:''}</span>
+      ${g ? (hasPw ? `<span class="tag">Linked</span><button type="button" class="btn small ghost" id="stUnlink">Unlink</button>` : '<span class="tag">On</span>')
+          : `<button type="button" class="btn small" id="stLink">Link Google account</button>`}</li></ul>
+    <p class="hint">${g?(hasPw?'You can log in with either one. Both open the same account, with the same leagues and money.':'You sign in with Google.'):'Link Google to log in with one tap. Your username, leagues and money stay the same, and your password keeps working. Linking also lets you join Google-only leagues.'}</p>`;
+  const lk=$('#stLink'); if(lk) lk.onclick=async()=>{ const { error } = await busy(lk,'Opening Google…',()=>sb.auth.linkIdentity({ provider:'google', options:{ redirectTo: location.origin + location.pathname + '#settings' } }));
+    if(error) toast(/manual linking/i.test(error.message)?'Linking Google isn\'t switched on for PeerShares yet.':msgOf(error), true, {title:'Google'}); };
+  const ul=$('#stUnlink'); if(ul) ul.onclick=()=>dialog({ title:'Unlink Google?', ok:'Unlink', okClass:'sell',
+    body:`<p>You won't be able to log in with Google anymore. Your username and password keep working, and nothing in your leagues changes. If you're in a Google-only league you stay in it, but you couldn't join a new one.</p>`,
+    onOk: async()=>{ const { error } = await sb.auth.unlinkIdentity(g); if(error) throw error; toast('Google unlinked'); renderLinks(); } });
+}
 /* ---------- MARKET VIEW for the site admin (read only) ----------
    Opened at index.html#host, or from the Front office. Needs a logged-in admin account
    (am_i_admin). The admin doesn't have to be in any league, so players never see them.
