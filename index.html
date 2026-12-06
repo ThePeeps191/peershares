@@ -162,6 +162,7 @@ input:focus,select:focus{outline:2.5px solid var(--accent);outline-offset:0}
 .w,.panel,.scroll,.list,.fig,.empty,.lv{border:1px solid var(--edge)}
 .panel .list,.w .list{border:0}
 /* pro chart */
+th .ths{all:unset;cursor:pointer;font:inherit;color:inherit;display:inline-flex;gap:2px;white-space:nowrap}th .ths:hover{color:var(--ink)}th .ths:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}th .ar{color:var(--accent);font-size:11px}
 .pc{position:relative;background:#000;border:1px solid #1f2024;border-radius:var(--r);overflow:hidden;color:#d1d4dc;font:12px/1.35 Figtree,system-ui,sans-serif;font-variant-numeric:tabular-nums}
 .pc svg{display:block;width:100%;user-select:none;touch-action:pan-y}
 .pc-leg{position:absolute;top:8px;left:12px;right:200px;z-index:2;display:flex;gap:4px 12px;flex-wrap:wrap;align-items:baseline;pointer-events:none}
@@ -857,7 +858,7 @@ function renderView(){
   else if(r.startsWith('adm-')) v.innerHTML = viewAdminLeague(r.slice(4));
   else v.innerHTML = ({market:viewMarket, portfolio:viewPortfolio, file:viewFile, study:viewStudy, league:viewLeague, leagues:viewHub, rules:viewRules, admin:viewAdmin, fund:viewFund, settings:viewSettings}[r]||viewMarket)();
   for(const t of v.querySelectorAll('table.stack')){ const hs=[...t.querySelectorAll('thead th')].map(th=>th.textContent); for(const tr of t.querySelectorAll('tbody tr')) [...tr.cells].forEach((c,i)=>c.dataset.l=hs[i]||''); }
-  mountCharts(); bindView(r);
+  mountCharts(); bindView(r); enhanceTables(v);
 }
 
 /* ---------- charts ---------- */
@@ -1834,7 +1835,7 @@ function viewRules(){
    <p><b>Mistakes happen.</b> Typed your mark wrong? You get one fix within an hour of filing. Wrong “out of”, a typo in the name, or a joke assignment? Anyone in the league can propose a fix. It's open for 48 hours and passes with 3 yes votes (or a majority in leagues under 6 people), as long as yes beats no. When it passes, every filing on that assignment is re-scored and the stocks get a correction on the tape. Deleting an assignment reverses the price moves its filings caused.</p>
    <p>Your first mark in a subject sets your usual for it, and only the strong-mark part counts that time. Under the standard “Fair play” rules, a single filing can move your price by at most 15%, grades can lift it at most 15% in any 24 hours, and no price falls below P$5. A starting mark below 50% counts as 50%, so a bad first mark can't be used to set up an easy jump.</p>
    <h2 style="margin-top:26px">Bigger tests move more</h2>
-   <table style="max-width:520px"><thead><tr><th>Type</th><th class="n">Weight</th><th class="n">70% → 80%</th><th class="n">95% again</th></tr></thead><tbody>
+   <table class="nosort" style="max-width:520px"><thead><tr><th>Type</th><th class="n">Weight</th><th class="n">70% → 80%</th><th class="n">95% again</th></tr></thead><tbody>
     ${Object.keys(KIND).map(k=>{ const w=WEIGHTS[k]; return `<tr><td>${KIND[k]}</td><td class="n">×${w}</td><td class="n up">${pct(Math.min(15,.5*w*10+.18*w*5))}</td><td class="n up">${pct(Math.min(15,.18*w*20))}</td></tr>`; }).join('')}
    </tbody></table>
    <h2 style="margin-top:26px">House rules</h2>
@@ -1968,6 +1969,56 @@ async function bindAdminLeague(id){
   for(const b of document.querySelectorAll('[data-avoid]')) b.onclick=()=>{ const g=D.filings.find(x=>x.id==b.dataset.avoid);
     dialog({ title:'Void this grade?', ok:'Void grade', okClass:'sell', body:`<p>${esc(g.subject)}${g.title?`: ${esc(g.title)}`:''}, ${Number(g.score).toFixed(1)}%. It's deleted and its price move is undone everywhere. This can't be undone.</p>`,
       onOk: async()=>{ const { error } = await sb.rpc('admin_void_filing',{ p_entry:g.id }); if(error) throw error; toast('Grade voided'); await again(); } }); };
+}
+
+/* ---------- SORTABLE TABLES ----------
+   Every table with headings can be sorted by clicking a heading: numbers go highest first,
+   words go A to Z, and a second click flips it. The choice sticks when the page refreshes. */
+const TSORT = {};
+const MON = {jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};
+function sortVal(td){
+  if(!td) return null; if(td.dataset.sort!=null) return {n:Number(td.dataset.sort)};
+  const inp=td.querySelector('input[type=number]'); if(inp) return {n:Number(inp.value)};
+  const tx=td.textContent.replace(/\s+/g,' ').trim();
+  if(!tx || tx==='–' || tx==='-') return null;
+  if(/^just now$/i.test(tx)) return {n:Date.now()};
+  let m=tx.match(/^(\d+)\s*([mhd]) ago$/i); if(m) return {n:Date.now()-Number(m[1])*({m:6e4,h:36e5,d:864e5}[m[2].toLowerCase()])};
+  m=tx.match(/^([A-Za-z]{3}) (\d{1,2})$/); if(m && MON[m[1].toLowerCase()]!=null){ const d=new Date(new Date().getFullYear(), MON[m[1].toLowerCase()], Number(m[2])); if(d>Date.now()) d.setFullYear(d.getFullYear()-1); return {n:d.getTime()}; }
+  m=tx.match(/^(up |down )?([−+-])?(?:P\$)?([\d,]+(?:\.\d+)?)(%| sh|st|nd|rd|th)?(?: of \d+)?$/i);
+  if(m){ const v=Number(m[3].replace(/,/g,'')); return {n:(m[1]==='down '||m[2]==='−'||m[2]==='-') ? -v : v}; }
+  return {t:tx.toLowerCase()};
+}
+const tableKey = t => (H.on ? (location.hash||'').split('/').slice(0,2).join('/') : route().replace(/^stock-.*/,'stock')) + '|' + [...t.querySelectorAll('thead th')].map(th=>th.dataset.lbl ?? th.textContent.trim()).join('|');
+function sortTable(t, col, dir){
+  const tb=t.tBodies[0]; if(!tb) return;
+  const rows=[...tb.rows]; if(rows.some(r=>[...r.cells].some(c=>c.colSpan>1))) return;
+  const keyed=rows.map((r,i)=>({r,i,v:sortVal(r.cells[col])}));
+  keyed.sort((a,b)=>{ if(!a.v && !b.v) return a.i-b.i; if(!a.v) return 1; if(!b.v) return -1;
+    if(a.v.n!=null && b.v.n!=null) return (a.v.n-b.v.n)*dir || a.i-b.i;
+    if(a.v.n!=null) return -1; if(b.v.n!=null) return 1;
+    return a.v.t.localeCompare(b.v.t)*dir || a.i-b.i; });
+  for(const k of keyed) tb.appendChild(k.r);
+}
+function enhanceTables(root){
+  for(const t of root.querySelectorAll('table')){
+    if(t.classList.contains('nosort') || t.closest('.pc') || t.querySelector('[data-asort]') || !t.tHead || !t.tBodies[0] || t.tBodies[0].rows.length<2) continue;
+    const ths=[...t.tHead.rows[0].cells]; if(t.dataset.sortable) continue; t.dataset.sortable='1';
+    const key=tableKey(t), st=TSORT[key];
+    ths.forEach((th,i)=>{
+      const label=th.textContent.trim(); th.dataset.lbl=label;
+      const vals=[...t.tBodies[0].rows].map(r=>sortVal(r.cells[i])).filter(Boolean);
+      if(!label || !vals.length) return;
+      const numeric=vals.filter(v=>v.n!=null).length >= vals.length/2;
+      const on=st && st.col===i, arrow=on ? (numeric ? (st.dir<0?' ▼':' ▲') : (st.dir>0?' A–Z':' Z–A')) : '';
+      th.setAttribute('aria-sort', on ? (st.dir<0?'descending':'ascending') : 'none');
+      th.innerHTML=`<button type="button" class="ths">${esc(label)}<span class="ar">${arrow}</span></button>`;
+      th.firstChild.onclick=e=>{ e.stopPropagation(); const cur=TSORT[key];
+        TSORT[key] = cur && cur.col===i ? {col:i, dir:-cur.dir, num:numeric} : {col:i, dir:numeric?-1:1, num:numeric};
+        t.dataset.sortable=''; for(const h of ths){ h.innerHTML=esc(h.dataset.lbl||''); }
+        sortTable(t, i, TSORT[key].dir); enhanceTables(t.parentNode); };
+    });
+    if(st) sortTable(t, st.col, st.dir);
+  }
 }
 /* ---------- per-view binding ---------- */
 function bindView(r){
@@ -2285,7 +2336,7 @@ function hostRender(){
   else if(!S.league || !sameId(S.league.id, lid)) v.innerHTML=`<div class="head"><h1>That league isn't here anymore</h1><p><a href="#host">Back to all leagues</a></p></div>`;
   else v.innerHTML = sub==='tools' ? viewAdminLeague(S.league.id) : sub==='stock' ? hostStock(arg) : sub==='standings' ? hostStandings() : sub==='activity' ? hostActivity() : hostMarket();
   for(const t of v.querySelectorAll('table.stack')){ const hs=[...t.querySelectorAll('thead th')].map(th=>th.textContent); for(const tr of t.querySelectorAll('tbody tr')) [...tr.cells].forEach((c,i)=>c.dataset.l=hs[i]||''); }
-  mountCharts();
+  mountCharts(); enhanceTables(v);
   for(const tr of v.querySelectorAll('[data-go]')){ tr.onclick=()=>location.hash=tr.dataset.go; tr.onkeydown=e=>{ if(e.key==='Enter') location.hash=tr.dataset.go; }; }
   const q=$('#hQ'); if(q){ const apply=()=>{ const s=H.q.trim().toLowerCase(); for(const tr of v.querySelectorAll('tr[data-q]')) tr.hidden = !!s && !tr.dataset.q.includes(s); };
     q.oninput=()=>{ H.q=q.value; apply(); }; apply(); }
