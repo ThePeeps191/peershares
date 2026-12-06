@@ -13,13 +13,13 @@
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Figtree:wght@400..800&family=Permanent+Marker&display=swap" rel="stylesheet">
 <script>/* settings: apply saved appearance before first paint */
 try{ const P=JSON.parse(localStorage.getItem('ps_prefs'))||{}, d=document.documentElement;
-  if(P.theme==='light'||P.theme==='dark') d.dataset.theme=P.theme;
+  const th=P.theme||'dark'; if(th==='light'||th==='dark') d.dataset.theme=th;
   if(P.text) d.dataset.text=P.text; if(P.motion==='reduce') d.dataset.motion='reduce'; if(P.tape===false) d.dataset.tape='off'; if(P.compact) d.dataset.density='compact'; }catch(e){}</script>
 <style>
 :root{color-scheme:light dark;--lh:222;
 --bg:light-dark(#f3f4f5,#000);--stripe:light-dark(#14161b0b,#ffffff0e);--slip:#f7da45;--slipink:#1d1a0c;--pen:light-dark(#c8281e,#ff7a6b);
---cond:'Barlow Condensed','Arial Narrow',sans-serif;--marker:'Permanent Marker','Comic Sans MS',cursive;--card:light-dark(#fff,#1c1c1f);--card2:light-dark(#eceef2,#2a2a2e);
---ink:light-dark(#14161b,#f5f5f7);--mute:light-dark(#61656f,#9c9ea6);--line:light-dark(#e3e5ea,#2e2e33);
+--cond:'Barlow Condensed','Arial Narrow',sans-serif;--marker:'Permanent Marker','Comic Sans MS',cursive;--card:light-dark(#fff,#0b0b0d);--card2:light-dark(#eceef2,#17181b);
+--ink:light-dark(#14161b,#f2f3f5);--mute:light-dark(#61656f,#8b8f98);--line:light-dark(#e3e5ea,#202125);--edge:light-dark(transparent,#1c1d21);
 --up:light-dark(#08844a,#34d17f);--down:light-dark(#c4352d,#ff6b61);--upf:#00bf63;--downf:#e0524a;
 --bl:41;--accent:light-dark(hsl(var(--lh) 74% calc((var(--bl) - 8) * 1%)),hsl(var(--lh) 85% 74%));--band:light-dark(hsl(var(--lh) 74% calc(var(--bl) * 1%)),hsl(var(--lh) 68% calc(var(--bl) * .88%)));
 --you:light-dark(hsl(var(--lh) 80% 95%),hsl(var(--lh) 30% 17%));
@@ -158,7 +158,28 @@ input:focus,select:focus{outline:2.5px solid var(--accent);outline-offset:0}
 
 <!-- ===== APP SHELL ===== -->
 <style>
-.top{background:var(--band);color:#fff}
+.top{background:#000;color:#fff;border-bottom:1px solid #ffffff14;box-shadow:inset 0 -2px 0 hsl(var(--lh) 70% 55% / .9)}
+.w,.panel,.scroll,.list,.fig,.empty,.lv{border:1px solid var(--edge)}
+.panel .list,.w .list{border:0}
+/* pro chart */
+.pc{position:relative;background:#000;border:1px solid #1f2024;border-radius:var(--r);overflow:hidden;color:#d1d4dc;font:12px/1.35 Figtree,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.pc svg{display:block;width:100%;user-select:none;touch-action:pan-y}
+.pc-leg{position:absolute;top:8px;left:12px;right:200px;z-index:2;display:flex;gap:4px 12px;flex-wrap:wrap;align-items:baseline;pointer-events:none}
+.pc-leg b{color:#fff;font-weight:800;font-size:13px}.pc-leg i{font-style:normal;font-weight:600}.pc-ev{color:#f7da45}
+.pc-iv{position:absolute;top:6px;right:70px;z-index:3;display:flex;gap:2px;background:#131417;border:1px solid #1f2024;border-radius:8px;padding:2px}
+.pc-iv button{border:0;background:none;color:#787b86;font:inherit;font-weight:700;font-size:12px;padding:3px 9px;border-radius:6px;cursor:pointer;min-height:26px}
+.pc-iv button[aria-pressed=true]{background:#2a2e39;color:#fff}
+.pc-tbl{border-top:1px solid #1f2024;padding:10px 12px;overflow-x:auto}
+.pc-tbl table{width:100%;max-width:560px;border-collapse:separate;border-spacing:0;background:#0b0c0fe6;border:1px solid #2a2e39;border-radius:6px;font-size:11px}
+.pc-tbl td{height:auto;padding:4px 8px;border:0;border-bottom:1px solid #2a2e39;color:#d1d4dc;white-space:nowrap}.pc-tbl tr:last-child td{border-bottom:0}
+@media(max-width:600px){.pc-leg{right:12px;top:40px}.pc-iv{right:8px}}
+.pc-stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:0;background:#000;border:1px solid #1f2024;border-radius:14px;overflow:hidden;margin:0 0 12px}
+.pc-stats div{background:#000;padding:8px 12px;box-shadow:0 0 0 .5px #1f2024}.pc-stats span{display:block;font-size:11px;color:#787b86;font-weight:600}.pc-stats b{font-size:15px;color:#d1d4dc;font-variant-numeric:tabular-nums}
+.pc-stats b.up{color:#26a69a}.pc-stats b.down{color:#ef5350}
+.own-bar{display:flex;height:14px;border-radius:7px;overflow:hidden;gap:2px}.own-bar span{min-width:3px}
+.heat{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:4px;border-radius:var(--r);overflow:hidden}
+.heat a{display:flex;flex-direction:column;gap:1px;padding:12px;color:#fff;text-decoration:none;min-height:84px;justify-content:center}
+.heat a:hover{filter:brightness(1.2)}.heat b{font-family:var(--cond);font-size:20px;letter-spacing:.02em}.heat span{font-weight:700}.heat small{opacity:.75}
 .bar{display:flex;align-items:center;gap:12px;padding:12px max(4vw,16px) 10px;max-width:1180px;margin:0 auto}
 .brand{display:flex;align-items:center;gap:9px;font-family:var(--cond);font-size:25px;font-weight:800;letter-spacing:.01em;color:#fff;text-decoration:none}
 .brand img{width:30px;height:30px;border-radius:8px;background:#fff}
@@ -881,7 +902,194 @@ const RANGES=['1D','1W','All'];
 document.addEventListener('click', e=>{ const b=e.target.closest('.ranges button'); if(!b) return; e.stopPropagation(); S.ui.range=b.dataset.range; store.set('ps-range', S.ui.range);
   for(const x of document.querySelectorAll('.ranges button')) x.setAttribute('aria-pressed', x.dataset.range===S.ui.range);
   for(const f of document.querySelectorAll('.fig[data-pts]')) f._draw?.(); });
-function mountCharts(){ for(const f of document.querySelectorAll('.fig[data-pts]')) drawChart(f); }
+function mountCharts(){ for(const f of document.querySelectorAll('.fig[data-pts]')) drawChart(f); pcMount(); }
+
+/* ---------- PRO CHART (TradingView-style candles) ----------
+   Built from price_events. Extras are league features, all off until the commissioner turns them on. */
+const FEATURES = [
+  ['volume','Volume','Shares traded under each candle.'],
+  ['ma','Moving averages','5- and 20-candle average price lines.'],
+  ['bands','Bollinger bands','A band two standard deviations around the 20-candle average.'],
+  ['vwap','VWAP','The average price people actually paid, weighted by shares.'],
+  ['daylevels','Day high and low','Dashed lines at today\'s highest and lowest price.'],
+  ['compare','Compare with the league','Overlays the league average so you can see who\'s beating the market.'],
+  ['rsi','RSI','Momentum gauge from 0 to 100. Over 70 is running hot, under 30 is cold.'],
+  ['shock','Move distribution','How big the up moves are next to the down moves, with averages and a verdict.'],
+  ['stats','Stats strip','Day high and low, all-time high and low, volatility, average and biggest moves.'],
+  ['ownership','Ownership breakdown','Who owns what share of each stock, as a bar.'],
+  ['heatmap','Market heatmap','Every stock in the league as a tile coloured by its week.'],
+];
+const feat = k => !!(S.league?.chart_features||{})[k];
+const PC = { up:'#26a69a', down:'#ef5350', grid:'#ffffff0d', axis:'#787b86', text:'#d1d4dc' };
+const PC_IV = { '1H':36e5, '4H':144e5, '1D':864e5 };
+const pcIv = () => { const v=S.ui.pcIv || store.get('ps-pciv'); return PC_IV[v] ? v : '1D'; };
+const bucketStart = (t, iv) => iv==='1D' ? new Date(new Date(t).setHours(0,0,0,0)).getTime() : Math.floor(t/PC_IV[iv])*PC_IV[iv];
+const bucketNext = (b, iv) => { if(iv!=='1D') return b+PC_IV[iv]; const d=new Date(b); d.setDate(d.getDate()+1); return d.getTime(); };
+
+function pcCandles(pid, iv, maxN=120){
+  const ev=S.events.filter(e=>e.player_id===pid && e.event!=='study');
+  if(!ev.length) return [];
+  const last=bucketStart(Date.now(), iv), first=bucketStart(ev[0].t, iv);
+  let i=0, price=ev[0].old_price || ev[0].new_price || 100;
+  const trades=S.trades.filter(t=>t.stock_id===pid).map(t=>({t:new Date(t.created_at).getTime(), sh:Number(t.shares), px:Number(t.price)}));
+  const out=[];
+  for(let b=first; b<=last; b=bucketNext(b, iv)){
+    const e=bucketNext(b, iv), o=price; let h=o, l=o, c=o; const moves=[];
+    while(i<ev.length && ev[i].t<e){ const x=ev[i]; h=Math.max(h, x.old_price||x.new_price, x.new_price); l=Math.min(l, x.old_price||x.new_price, x.new_price); c=x.new_price;
+      if(/^(filing|correction)$/.test(x.event)) moves.push(x); i++; }
+    price=c;
+    const tr=trades.filter(t=>t.t>=b && t.t<e), vol=tr.reduce((a,t)=>a+t.sh,0), pv=tr.reduce((a,t)=>a+t.sh*t.px,0);
+    out.push({t:b, o, h, l, c, vol, pv, moves});
+  }
+  return out.slice(-maxN);
+}
+const sma = (arr, n) => arr.map((_,i)=> i<n-1 ? null : arr.slice(i-n+1,i+1).reduce((a,b)=>a+b,0)/n);
+const stdev = a => { if(a.length<2) return 0; const m=a.reduce((x,y)=>x+y,0)/a.length; return Math.sqrt(a.reduce((x,y)=>x+(y-m)**2,0)/(a.length-1)); };
+function rsi(closes, n=14){ const out=closes.map(()=>null); let g=0, l=0;
+  for(let i=1;i<closes.length;i++){ const d=closes[i]-closes[i-1], up=Math.max(d,0), dn=Math.max(-d,0);
+    if(i<=n){ g+=up; l+=dn; if(i===n){ g/=n; l/=n; out[i]=l===0?100:100-100/(1+g/l); } }
+    else { g=(g*(n-1)+up)/n; l=(l*(n-1)+dn)/n; out[i]=l===0?100:100-100/(1+g/l); } }
+  return out; }
+function leagueAvgAt(t){ const ps=S.players; if(!ps.length) return null; let s=0; for(const p of ps){ s+=priceAt(p.id, t) ?? (S.events.some(e=>e.player_id===p.id && e.t<=t) ? p.price : 100); } return s/ps.length; }
+function moveStats(pid){ const mv=S.events.filter(e=>e.player_id===pid && /^(filing|correction)$/.test(e.event)).map(e=>Number(e.move_pct)).filter(x=>Math.abs(x)>0.004);
+  const up=mv.filter(x=>x>0), dn=mv.filter(x=>x<0).map(Math.abs), avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+  return {mv, up, dn, avgUp:avg(up), avgDn:avg(dn), maxUp:up.length?Math.max(...up):0, maxDn:dn.length?Math.max(...dn):0, sd:stdev(mv)}; }
+
+function pcHTML(pid, label){
+  const iv=pcIv();
+  return `<div class="pc" data-pc="${esc(pid)}" aria-label="${esc(label||'Price chart')}">
+    <div class="pc-leg" aria-live="off"></div>
+    <div class="pc-iv" role="group" aria-label="Candle size">${Object.keys(PC_IV).map(k=>`<button type="button" data-pciv="${k}" aria-pressed="${k===iv}">${k}</button>`).join('')}</div>
+    <svg role="img" aria-label="${esc(label||'Price chart')}" style="height:${360+(feat('rsi')?100:0)+(feat('shock')?190:0)}px"></svg>
+    <div class="pc-tbl" hidden></div>
+  </div>`;
+}
+document.addEventListener('click', e=>{ const b=e.target.closest('[data-pciv]'); if(!b) return; S.ui.pcIv=b.dataset.pciv; store.set('ps-pciv', S.ui.pcIv);
+  for(const x of document.querySelectorAll('[data-pciv]')) x.setAttribute('aria-pressed', x.dataset.pciv===S.ui.pcIv);
+  for(const f of document.querySelectorAll('.pc')) f._draw?.(); });
+
+function pcMount(obs=S.observers){ for(const f of document.querySelectorAll('.pc[data-pc]')) pcDraw(f, obs); }
+function pcDraw(box, obs){
+  const svg=box.querySelector('svg'), leg=box.querySelector('.pc-leg'), tbl=box.querySelector('.pc-tbl'), pid=box.dataset.pc, p=S.byId[pid];
+  const draw=()=>{
+    const W=svg.clientWidth; let H=svg.clientHeight; if(!W||!p) return;
+    const iv=pcIv(), C=pcCandles(pid, iv, W<520?60:120), R=62, L=8, T=(feat('ma')||feat('vwap')||feat('compare')?58:40)+(W<600?30:0), mainH=360+(W<600?30:0), B=24;
+    const tot=mainH+(feat('rsi')?100:0)+(feat('shock')?190:0); if(svg.clientHeight!==tot) svg.style.height=tot+'px';
+    H=tot;
+    const fmt=v=>v>=1000?Math.round(v).toLocaleString():v.toFixed(2);
+    if(!C.length){ svg.innerHTML=`<text x="${W/2}" y="${mainH/2}" text-anchor="middle" fill="${PC.axis}" font-size="13">No price history yet.</text>`; leg.innerHTML=`<b>${esc(p.ticker)}</b>`; return; }
+    const closes=C.map(c=>c.c), ma5=feat('ma')?sma(closes,5):null, ma20=(feat('ma')||feat('bands'))?sma(closes,20):null;
+    const bandU=feat('bands')?closes.map((_,i)=>i<19?null:ma20[i]+2*stdev(closes.slice(i-19,i+1))):null, bandL=feat('bands')?closes.map((_,i)=>i<19?null:ma20[i]-2*stdev(closes.slice(i-19,i+1))):null;
+    let cv=0, cp=0; const vwap=feat('vwap')?C.map(c=>{ cv+=c.vol; cp+=c.pv; return cv?cp/cv:null; }):null;
+    const cmp=feat('compare')?(()=>{ const raw=C.map(c=>leagueAvgAt(bucketNext(c.t,iv)-1)); const base=raw.find(x=>x); return base?raw.map(x=>x==null?null:x/base*C[0].o):null; })():null;
+    const now0=bucketStart(Date.now(),'1D'), today=S.events.filter(e=>e.player_id===pid && e.event!=='study' && e.t>=now0);
+    const dayH=today.length?Math.max(...today.map(e=>Math.max(e.old_price||e.new_price,e.new_price))):null, dayL=today.length?Math.min(...today.map(e=>Math.min(e.old_price||e.new_price,e.new_price))):null;
+    const vals=[...C.flatMap(c=>[c.h,c.l])]; for(const s of [ma5,ma20,bandU,bandL,vwap,cmp]) if(s) for(const v of s) if(v!=null) vals.push(v);
+    let lo=Math.min(...vals), hi=Math.max(...vals); const pad=Math.max((hi-lo)*.08, hi*.01, .5); lo=Math.max(0,lo-pad); hi+=pad;
+    const volH=feat('volume')?Math.round((mainH-T-B)*.18):0, plotB=mainH-B, n=C.length, slot=(W-R-L)/n, bw=Math.max(1, Math.min(14, slot*.68));
+    const x=i=>L+slot*(i+.5), y=v=>T+(1-(v-lo)/(hi-lo))*(plotB-T-6);
+    const ticks=niceTicks(lo,hi,5), last=C[n-1], lastUp=last.c>=last.o, lastCol=lastUp?PC.up:PC.down;
+    const line=(s,col,w=1.4,dash='')=>{ let d='', on=false; s.forEach((v,i)=>{ if(v==null){ on=false; return; } d+=(on?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1); on=true; }); return d?`<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" ${dash?`stroke-dasharray="${dash}"`:''}/>`:''; };
+    const tl=[]; const step=Math.max(1, Math.ceil(n/(W<520?4:7)));
+    for(let i=0;i<n;i+=step){ const d=new Date(C[i].t); tl.push(`<text x="${x(i)}" y="${mainH-7}" text-anchor="middle" font-size="11" fill="${PC.axis}">${iv==='1D'?esc(d.toLocaleDateString('en-CA',{month:'short',day:'numeric'})):esc(d.getHours()===0?d.toLocaleDateString('en-CA',{month:'short',day:'numeric'}):d.toLocaleTimeString('en-US',{hour:'numeric'}))}</text>`); }
+    const vmax=Math.max(1,...C.map(c=>c.vol));
+    let s=`<rect x="0" y="0" width="${W}" height="${H}" fill="#000"/>`;
+    s+=ticks.map(v=>`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="${PC.grid}"/><text x="${W-R+8}" y="${y(v)+4}" font-size="11" fill="${PC.axis}">${fmt(v)}</text>`).join('');
+    for(let i=0;i<n;i+=step) s+=`<line x1="${x(i)}" x2="${x(i)}" y1="${T-10}" y2="${plotB}" stroke="${PC.grid}"/>`;
+    s+=`<line x1="${W-R}" x2="${W-R}" y1="0" y2="${H}" stroke="#ffffff1a"/>`;
+    if(volH) s+=C.map((c,i)=>c.vol?`<rect x="${x(i)-bw/2}" y="${plotB-c.vol/vmax*volH}" width="${bw}" height="${c.vol/vmax*volH}" fill="${c.c>=c.o?PC.up:PC.down}" opacity=".35"/>`:'').join('');
+    if(bandU){ let up='', dn=''; C.forEach((_,i)=>{ if(bandU[i]==null) return; up+=(up?'L':'M')+x(i).toFixed(1)+' '+y(bandU[i]).toFixed(1); }); for(let i=n-1;i>=0;i--){ if(bandL[i]==null) continue; dn+='L'+x(i).toFixed(1)+' '+y(bandL[i]).toFixed(1); }
+      if(up) s+=`<path d="${up+dn}Z" fill="#2962ff" opacity=".08"/>`+line(bandU,'#2962ff',1)+line(bandL,'#2962ff',1); }
+    if(cmp) s+=line(cmp,'#b0b6c3',1.3,'4 3');
+    if(ma20 && feat('ma')) s+=line(ma20,'#ab47bc',1.4); if(ma5) s+=line(ma5,'#f5c542',1.4);
+    if(vwap) s+=line(vwap,'#ff9800',1.4);
+    s+=C.map((c,i)=>{ const col=c.c>=c.o?PC.up:PC.down, top=y(Math.max(c.o,c.c)), bot=y(Math.min(c.o,c.c));
+      return `<line x1="${x(i)}" x2="${x(i)}" y1="${y(c.h)}" y2="${y(c.l)}" stroke="${col}" stroke-width="1"/><rect x="${x(i)-bw/2}" y="${top}" width="${bw}" height="${Math.max(1,bot-top)}" fill="${col}"/>`
+        + (c.moves.length?`<circle cx="${x(i)}" cy="${Math.min(plotB-4, y(c.l)+9)}" r="2.6" fill="${c.moves.reduce((a,m)=>a+Number(m.move_pct),0)>=0?PC.up:PC.down}"/>`:''); }).join('');
+    if(dayH!=null){ s+=`<line x1="${L}" x2="${W-R}" y1="${y(dayH)}" y2="${y(dayH)}" stroke="${PC.up}" stroke-dasharray="2 3" opacity=".7"/><text x="${L+4}" y="${y(dayH)-4}" font-size="10" fill="${PC.up}">Day high ${fmt(dayH)}</text>`
+      + `<line x1="${L}" x2="${W-R}" y1="${y(dayL)}" y2="${y(dayL)}" stroke="${PC.down}" stroke-dasharray="2 3" opacity=".7"/><text x="${L+4}" y="${y(dayL)+12}" font-size="10" fill="${PC.down}">Day low ${fmt(dayL)}</text>`; }
+    s+=`<line x1="${L}" x2="${W-R}" y1="${y(last.c)}" y2="${y(last.c)}" stroke="${lastCol}" stroke-dasharray="1 3"/><rect x="${W-R+1}" y="${y(last.c)-10}" width="${R-2}" height="20" rx="2" fill="${lastCol}"/><text x="${W-R+6}" y="${y(last.c)+4}" font-size="11.5" font-weight="700" fill="#fff">${fmt(last.c)}</text>`;
+    s+=tl.join('');
+    let yy=mainH;
+    if(feat('rsi')){ const r=rsi(closes), ph=100, py=v=>yy+8+(1-v/100)*(ph-16);
+      s+=`<line x1="0" x2="${W}" y1="${yy}" y2="${yy}" stroke="#ffffff1f"/><text x="${L+4}" y="${yy+16}" font-size="11" fill="${PC.axis}">RSI 14</text>`
+        +`<rect x="${L}" y="${py(70)}" width="${W-R-L}" height="${py(30)-py(70)}" fill="#7e57c2" opacity=".08"/>`
+        +[70,30].map(v=>`<line x1="${L}" x2="${W-R}" y1="${py(v)}" y2="${py(v)}" stroke="${PC.axis}" stroke-dasharray="3 3" opacity=".6"/><text x="${W-R+8}" y="${py(v)+4}" font-size="11" fill="${PC.axis}">${v}</text>`).join('');
+      let d='', on=false; r.forEach((v,i)=>{ if(v==null) return; d+=(on?'L':'M')+x(i).toFixed(1)+' '+py(v).toFixed(1); on=true; });
+      s+= d?`<path d="${d}" fill="none" stroke="#7e57c2" stroke-width="1.5"/>`:`<text x="${(W-R)/2}" y="${yy+ph/2}" text-anchor="middle" font-size="11" fill="${PC.axis}">Needs 15 candles of history</text>`;
+      yy+=ph; }
+    tbl.hidden=true;
+    if(feat('shock')){ const ph=190, M=moveStats(pid), cx=(W-R)/2, base=yy+118, span=Math.max(1,(W-R)/2-24);
+      s+=`<line x1="0" x2="${W}" y1="${yy}" y2="${yy}" stroke="#ffffff1f"/><text x="${L+4}" y="${yy+16}" font-size="11" fill="${PC.axis}">Move distribution</text>`;
+      if(M.mv.length<2){ s+=`<text x="${cx}" y="${yy+ph/2}" text-anchor="middle" font-size="12" fill="${PC.axis}">Needs at least 2 filed grades that moved the price.</text>`; }
+      else { const mx=Math.max(M.maxUp, M.maxDn, 1)*1.15, bwid=Math.max(.6, 1.06*(M.sd||1)*Math.pow(M.mv.length,-.2)), K=60;
+        const dens=a=>Array.from({length:K+1},(_,k)=>{ const v=k/K*mx; return a.reduce((acc,m)=>acc+Math.exp(-.5*((v-m)/bwid)**2),0); });
+        const du=dens(M.up), dd=dens(M.dn), top=Math.max(...du,...dd,1e-9), hgt=78;
+        const path=(d,dir,scale,flip)=>{ let q=`M${cx} ${base}`; d.forEach((v,k)=>{ q+=`L${(cx+dir*k/K*span).toFixed(1)} ${(base-(flip?-1:1)*v/top*hgt*scale).toFixed(1)}`; }); return q+`L${cx+dir*span} ${base}Z`; };
+        s+=`<defs><linearGradient id="gU${esc(pid)}" x1="0" x2="1"><stop offset="0" stop-color="${PC.up}" stop-opacity=".15"/><stop offset="1" stop-color="${PC.up}" stop-opacity=".7"/></linearGradient><linearGradient id="gD${esc(pid)}" x1="1" x2="0"><stop offset="0" stop-color="#ec407a" stop-opacity=".15"/><stop offset="1" stop-color="#ec407a" stop-opacity=".7"/></linearGradient></defs>`;
+        s+=`<path d="${path(dd,-1,1)}" fill="url(#gD${esc(pid)})" stroke="#ec407a" stroke-width="1.4"/><path d="${path(du,1,1)}" fill="url(#gU${esc(pid)})" stroke="${PC.up}" stroke-width="1.4"/>`;
+        s+=`<path d="${path(dd,-1,.38,true)}" fill="#ec407a" opacity=".18"/><path d="${path(du,1,.38,true)}" fill="${PC.up}" opacity=".18"/>`;
+        s+=`<line x1="${L}" x2="${W-R}" y1="${base}" y2="${base}" stroke="#ffffff26"/><line x1="${cx}" x2="${cx}" y1="${yy+26}" y2="${yy+ph-8}" stroke="#ffffffb3"/>`;
+        s+=`<text x="${cx-span/2}" y="${yy+30}" text-anchor="middle" font-size="10" font-weight="700" fill="#ec407a" letter-spacing=".06em">DOWN MOVES</text><text x="${cx+span/2}" y="${yy+30}" text-anchor="middle" font-size="10" font-weight="700" fill="${PC.up}" letter-spacing=".06em">UP MOVES</text>`;
+        s+=`<text x="${cx-span}" y="${base+14}" font-size="10" fill="${PC.axis}">${mx.toFixed(1)}%</text><text x="${cx+span}" y="${base+14}" text-anchor="end" font-size="10" fill="${PC.axis}">${mx.toFixed(1)}%</text><text x="${cx}" y="${yy+22}" text-anchor="middle" font-size="10" fill="${PC.axis}">0%</text>`;
+        const heavier = M.avgUp&&M.avgDn ? (M.avgDn>M.avgUp ? `Drops ${(M.avgDn/M.avgUp).toFixed(1)}× bigger` : `Gains ${(M.avgUp/M.avgDn).toFixed(1)}× bigger`) : M.up.length ? 'Only up moves' : 'Only down moves';
+        tbl.hidden=false;
+        tbl.innerHTML=`<table><tr><td style="color:${PC.up}">Up</td><td>${M.up.length} moves</td><td>Avg ${M.avgUp.toFixed(2)}%</td><td>Max ${M.maxUp.toFixed(2)}%</td></tr>
+          <tr><td style="color:#ec407a">Down</td><td>${M.dn.length} moves</td><td>Avg ${M.avgDn.toFixed(2)}%</td><td>Max ${M.maxDn.toFixed(2)}%</td></tr>
+          <tr><td>Verdict</td><td colspan="2" style="color:${M.avgDn>M.avgUp?'#ec407a':PC.up}">${heavier}</td><td>${M.mv.length} total</td></tr>
+          <tr><td>Volatility</td><td colspan="3">σ ${M.sd.toFixed(2)}% per filing</td></tr></table>`; }
+      yy+=ph; }
+    s+=`<g id="pcX" opacity="0"><line id="pcXv" y1="${T-10}" y2="${plotB}" stroke="#9598a1" stroke-dasharray="4 4"/><line id="pcXh" x1="${L}" x2="${W-R}" stroke="#9598a1" stroke-dasharray="4 4"/><rect id="pcXr" x="${W-R+1}" width="${R-2}" height="20" rx="2" fill="#363a45"/><text id="pcXt" x="${W-R+6}" font-size="11.5" fill="#fff"></text><rect id="pcXbr" y="${mainH-20}" height="18" rx="2" fill="#363a45"/><text id="pcXbt" y="${mainH-7}" font-size="11" fill="#fff" text-anchor="middle"></text></g>`;
+    svg.innerHTML=s;
+    const legend=(c,hover)=>{ const up=c.c>=c.o, col=up?PC.up:PC.down, ch=c.o?(c.c/c.o-1)*100:0;
+      const extra=[ma5?`<span style="color:#f5c542">MA5 ${ma5[C.indexOf(c)]?.toFixed(2)??'–'}</span>`:'', ma20&&feat('ma')?`<span style="color:#ab47bc">MA20 ${ma20[C.indexOf(c)]?.toFixed(2)??'–'}</span>`:'', vwap?`<span style="color:#ff9800">VWAP ${vwap[C.indexOf(c)]?.toFixed(2)??'–'}</span>`:'', cmp?'<span style="color:#b0b6c3">-- League avg</span>':''].filter(Boolean).join(' ');
+      leg.innerHTML=`<span><b>${esc(p.ticker)}</b> · ${iv} · PeerShares</span><span>O <i style="color:${col}">${fmt(c.o)}</i> H <i style="color:${col}">${fmt(c.h)}</i> L <i style="color:${col}">${fmt(c.l)}</i> C <i style="color:${col}">${fmt(c.c)}</i> <i style="color:${col}">${ch>=0?'+':''}${ch.toFixed(2)}%</i>${feat('volume')?` Vol <i>${c.vol}</i>`:''}</span>${extra?`<span>${extra}</span>`:''}${hover&&c.moves.length?`<span class="pc-ev">${c.moves.slice(-3).map(m=>esc(eventLabel(m))).join(' · ')}</span>`:''}`; };
+    legend(last);
+    const X=svg.querySelector('#pcX');
+    svg.onpointermove=ev=>{ const r=svg.getBoundingClientRect(), mx=ev.clientX-r.left, my=ev.clientY-r.top; if(mx>W-R || my>plotB){ X.setAttribute('opacity',0); legend(last); return; }
+      const i=Math.max(0,Math.min(n-1,Math.floor((mx-L)/slot))), c=C[i], v=lo+(1-(my-T)/(plotB-T-6))*(hi-lo);
+      X.setAttribute('opacity',1); X.querySelector('#pcXv').setAttribute('x1',x(i)); X.querySelector('#pcXv').setAttribute('x2',x(i));
+      X.querySelector('#pcXh').setAttribute('y1',my); X.querySelector('#pcXh').setAttribute('y2',my);
+      X.querySelector('#pcXr').setAttribute('y',my-10); const t=X.querySelector('#pcXt'); t.setAttribute('y',my+4); t.textContent=fmt(v);
+      const lbl=iv==='1D'?new Date(c.t).toLocaleDateString('en-CA',{weekday:'short',month:'short',day:'numeric'}):new Date(c.t).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+      const bt=X.querySelector('#pcXbt'), bw2=lbl.length*6.4+12; bt.textContent=lbl; bt.setAttribute('x',Math.min(Math.max(x(i),bw2/2),W-R-bw2/2)); const br=X.querySelector('#pcXbr'); br.setAttribute('x',Math.min(Math.max(x(i),bw2/2),W-R-bw2/2)-bw2/2); br.setAttribute('width',bw2);
+      legend(c,true); };
+    svg.onpointerleave=()=>{ X.setAttribute('opacity',0); legend(last); };
+  };
+  box._draw=draw; const ro=new ResizeObserver(draw); ro.observe(svg); obs.push(ro);
+}
+
+/* stats strip, ownership, heatmap (league features) */
+function statsStrip(p){ if(!feat('stats')) return '';
+  const ev=S.events.filter(e=>e.player_id===p.id && e.event!=='study'), now0=bucketStart(Date.now(),'1D');
+  const today=ev.filter(e=>e.t>=now0), prices=ev.flatMap(e=>[e.old_price||e.new_price, e.new_price]).filter(Boolean);
+  const dH=today.length?Math.max(...today.flatMap(e=>[e.old_price||e.new_price,e.new_price])):p.price, dL=today.length?Math.min(...today.flatMap(e=>[e.old_price||e.new_price,e.new_price])):p.price;
+  const M=moveStats(p.id), avg=M.mv.length?M.mv.reduce((a,b)=>a+b,0)/M.mv.length:0;
+  const cell=(k,v,c='')=>`<div><span>${k}</span><b class="${c}">${v}</b></div>`;
+  return `<div class="pc-stats">${cell('Day high',money(dH))}${cell('Day low',money(dL))}${cell('All-time high',money(prices.length?Math.max(...prices):p.price))}${cell('All-time low',money(prices.length?Math.min(...prices):p.price))}${cell('Volatility (σ)',M.mv.length>1?M.sd.toFixed(2)+'%':'–')}${cell('Average move',M.mv.length?pctT(avg):'–',cls(avg))}${cell('Biggest jump',M.maxUp?'+'+M.maxUp.toFixed(2)+'%':'–','up')}${cell('Biggest drop',M.maxDn?'−'+M.maxDn.toFixed(2)+'%':'–',M.maxDn?'down':'')}${cell('Price moves',M.mv.length)}</div>`; }
+function ownershipHTML(p){ if(!feat('ownership')) return '';
+  const hs=S.holdings.filter(h=>h.stock_id===p.id && h.shares>0).sort((a,b)=>b.shares-a.shares), tot=hs.reduce((a,h)=>a+h.shares,0);
+  if(!tot) return `<section class="block"><h2>Ownership</h2><p class="muted">Nobody owns shares yet.</p></section>`;
+  const top=hs.slice(0,6), rest=tot-top.reduce((a,h)=>a+h.shares,0);
+  const seg=(w,h,lbl)=>`<span style="flex:${w};background:hsl(${h} 62% 50%)" title="${esc(lbl)}"></span>`;
+  return `<section class="block"><h2>Ownership</h2><div class="panel"><div class="own-bar">${top.map(h=>{ const o=S.byId[h.owner_id]; return seg(h.shares, Number(o?.hue)||0, `${o?.ticker||'?'} ${(h.shares/tot*100).toFixed(1)}%`); }).join('')}${rest?seg(rest,0,'Others').replace('hsl(0 62% 50%)','var(--mute)'):''}</div>
+    <ul class="list" style="margin-top:10px">${top.map(h=>{ const o=S.byId[h.owner_id]; return `<li>${tk(o)}<span class="nm">${esc(o?.display_name||'')}${h.owner_id===p.id?' <span class="muted">(founder)</span>':''}</span><span class="num" style="margin-left:auto">${(h.shares/tot*100).toFixed(1)}%</span><span class="num muted">${h.shares} sh</span></li>`; }).join('')}${rest?`<li><span class="muted">Everyone else</span><span class="num" style="margin-left:auto">${(rest/tot*100).toFixed(1)}%</span></li>`:''}</ul>
+    <p class="hint">Of the ${tot.toLocaleString()} shares held by players who show their holdings.</p></div></section>`; }
+function heatmapHTML(hrefOf){ if(!feat('heatmap') || !S.players.length) return '';
+  const tiles=[...S.players].map(p=>({p,c:change7(p)})).sort((a,b)=>b.c-a.c);
+  const col=c=>{ const a=Math.min(1,Math.abs(c)/15); return c>0.004?`color-mix(in srgb,${PC.up} ${Math.round(25+a*65)}%,#000)`:c<-0.004?`color-mix(in srgb,${PC.down} ${Math.round(25+a*65)}%,#000)`:'#26282e'; };
+  return `<section class="block"><h2>Heatmap</h2><div class="heat">${tiles.map(({p,c})=>`<a href="${hrefOf(p)}" style="background:${col(c)}"><b>${esc(p.ticker)}</b><span>${pctT(c)}</span><small>${money(p.price)}</small></a>`).join('')}</div><p class="hint">Coloured by the last 7 days. Brighter means a bigger move.</p></section>`; }
+function featuresDialog(L){
+  const cur=L.chart_features||{};
+  dialog({ title:'Chart and stats extras', ok:'Save extras',
+    body:`<p>Extra tools for everyone in ${esc(L.name)}. They're all off unless you turn them on. Each change is posted to the league.</p>${FEATURES.map(([k,t,d])=>swHTML('cf-'+k, !!cur[k], t, d)).join('')}
+      <div class="set-row"><button type="button" class="btn small ghost" id="cfAll">Turn all on</button><button type="button" class="btn small ghost" id="cfNone">Turn all off</button></div>`,
+    onOpen:()=>{ $('#cfAll').onclick=()=>{ for(const [k] of FEATURES) $('#cf-'+k).checked=true; }; $('#cfNone').onclick=()=>{ for(const [k] of FEATURES) $('#cf-'+k).checked=false; }; },
+    onOk: async()=>{ const f={}; for(const [k] of FEATURES) f[k]=$('#cf-'+k).checked;
+      const { error } = await sb.rpc('set_chart_features',{ p_league:L.id, p_features:f }); if(error) throw error;
+      toast('Chart extras updated. Everyone in the league sees the change.', false, {title:'Trading desk upgraded', scrawl:'fancy.'}); await loadAll(); render(); } });
+}
+
 function chartFig(pts, h=320, label='Price chart', ranges=true){ const rg=S.ui.range||'1W'; return `<div class="fig" style="min-height:${h+(ranges?28:0)}px" ${ranges?'data-ranges="1"':''} data-pts='${esc(JSON.stringify(pts))}'>${ranges?`<div class="ranges" role="group" aria-label="Chart range">${RANGES.map(r=>`<button type="button" data-range="${r}" aria-pressed="${r===rg}">${r}</button>`).join('')}</div>`:''}<svg role="img" aria-label="${esc(label)}"></svg><div class="tip" hidden></div></div>`; }
 function spark(pid, c){ const s=seriesOf(pid).map(e=>e.new_price); if(s.length<2) s.unshift(100); const lo=Math.min(...s), hi=Math.max(...s), n=s.length;
   const pts=s.map((v,i)=>`${(i/(n-1)*94+1).toFixed(1)},${(26-(hi===lo?.5:(v-lo)/(hi-lo))*24).toFixed(1)}`).join(' ');
@@ -922,6 +1130,7 @@ function viewMarket(){
       ${chartFig(fundPts(), 150, 'Index fund price over time')}
       <p class="hint" style="margin-top:8px">Moves with the whole league: when anyone's stock moves, the fund moves by that much divided by the number of players.</p></div>
   </div>
+  ${heatmapHTML(p=>'#stock-'+esc(p.ticker))}
   <section class="block"><h2>All stocks</h2><div class="scroll"><table>
     <thead><tr><th>Player</th><th class="hide-s">Trend</th><th class="n">Price</th><th class="n">7 days</th><th class="n hide-s">You own</th></tr></thead>
     <tbody>${rows}</tbody></table></div>
@@ -944,8 +1153,8 @@ function viewStock(ticker){
     ${(S.mateSubjects[p.user_id]||[]).length?`<p class="muted" style="margin:6px 0 0">Takes ${(S.mateSubjects[p.user_id]).sort().map(esc).join(', ')}</p>`:''}</div>
   <div class="grid2">
     <div><div class="stat"><div>Price<b>${money(p.price)}</b></div><div>7 days<b class="${cls(c)}">${pct(c)}</b></div><div>Since listing<b class="${cls(all)}">${pct(all)}</b></div><div>Shares held<b>${totalSh}</b></div></div>
-      ${chartFig(pts, 320, p.ticker+' price history')}
-      <p class="hint">Each dot is a filed grade: green pushed the price up, red pulled it down. Raw grades stay private.</p></div>
+      ${statsStrip(p)}${pcHTML(p.id, p.ticker+' price chart')}
+      <p class="hint">Each candle shows where the price opened, went highest and lowest, and closed. Dots under a candle are filed grades. Raw grades stay private.</p></div>
     <div class="panel" style="border-color:var(--${S.ui.side==='buy'?'up':'down'})">
       <h2>Trade ${esc(p.ticker)}</h2>
       <div class="tabs" role="tablist" style="margin-top:8px"><button type="button" role="tab" data-side="buy" aria-selected="${S.ui.side==='buy'}">Buy</button><button type="button" role="tab" data-side="sell" aria-selected="${S.ui.side==='sell'}">Sell</button></div>
@@ -959,7 +1168,7 @@ function viewStock(ticker){
   <div class="grid2" style="margin-top:10px">
     <section class="block"><h2>Earnings reports</h2>${reports.length?`<ul class="list">${reports.map(e=>`<li><span>${e.event==='correction'?`<b>${esc(e.assignment||e.subject)}</b> <span class="muted">corrected after a vote or fix</span>`:e.event==='filing'?(e.assignment?`<b>${esc(e.assignment)}</b> <span class="muted">${esc(e.subject)}</span>`:`<b>${esc(e.subject)}</b> ${esc(String(KIND[e.kind]||'').toLowerCase())}`):e.event==='baseline'?`<b>${esc(e.subject)}</b> baseline set`:e.event==='study'?`Studied for ${Number(e.minutes)} minutes`:'Listed at P$100.00'}</span>${/^(filing|correction)$/.test(e.event)?`<span class="pill ${cls(e.move_pct)}">${pct(e.move_pct)}</span><span class="num muted">${money(e.new_price)}</span>`:''}<span class="when">${ago(e.created_at)}</span></li>`).join('')}</ul>`:'<p class="muted">No reports yet.</p>'}</section>
     <section class="block"><h2>Shareholders</h2>${holders.length?`<ul class="list">${holders.map(x=>{const o=S.byId[x.owner_id]; return `<li>${tk(o)}<span>${esc(o?.display_name)}</span><span class="num" style="margin-left:auto">${x.shares} sh</span></li>`;}).join('')}</ul>`:'<p class="muted">Nobody owns this yet. Be the first.</p>'}</section>
-  </div>`;
+  </div>${ownershipHTML(p)}`;
 }
 function bindStock(ticker){
   const p=S.byTk[ticker]; if(!p) return;
@@ -1423,10 +1632,10 @@ function viewLeague(){
     <div class="big" style="letter-spacing:.08em">${esc(L.code)}</div>
     <button class="btn primary" data-copy style="margin-top:14px">Copy invite code</button>
     <p class="hint">This league holds up to ${rulesOf(L).max_players} players (${S.players.length} now)${S.players.length>=rulesOf(L).max_players?', so it\'s full':''}. Only members can see the stocks in this league.${L.require_approval?' You approve everyone who joins.':''}</p>
-    ${boss?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn" id="lSettings">League settings</button><button class="btn" id="lRules">House rules</button><button class="btn ghost" id="lCode">New invite code</button><button class="btn ghost" id="lManage" aria-pressed="${!!manage}">${manage?'Done managing':'Manage players'}</button></div>`:''}</div>
+    ${boss?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn" id="lSettings">League settings</button><button class="btn" id="lRules">House rules</button><button class="btn" id="lExtras">Chart extras</button><button class="btn ghost" id="lCode">New invite code</button><button class="btn ghost" id="lManage" aria-pressed="${!!manage}">${manage?'Done managing':'Manage players'}</button></div>`:''}</div>
    ${(()=>{ const r=rulesOf(L), k=presetOf(r); return `<div class="panel"><h2 style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">House rules ${rulesBadge(r)}</h2>
      <p class="hint" style="margin-top:0">${k?PRESETS[k].blurb:'The commissioner has set custom limits for this league.'}</p>
-     <dl class="rules">${RULE_KEYS.map(x=>`<div><dt>${RULE_INFO[x].label}</dt><dd>${ruleText(x, r[x])}</dd></div>`).join('')}<div><dt>Index fund</dt><dd>${L.rule_index_fund===false?'closed to new buys':'open'}</dd></div></dl>
+     <dl class="rules">${RULE_KEYS.map(x=>`<div><dt>${RULE_INFO[x].label}</dt><dd>${ruleText(x, r[x])}</dd></div>`).join('')}<div><dt>Index fund</dt><dd>${L.rule_index_fund===false?'closed to new buys':'open'}</dd></div><div><dt>Chart extras</dt><dd>${(f=>f.length?esc(f.join(', ')):'none')(FEATURES.filter(([k])=>feat(k)).map(([,t])=>t))}</dd></div></dl>
      ${S.leagueLog.length?`<h3 style="font-size:15px;margin:14px 0 4px">Rule changes</h3><ul class="past" style="list-style:none;padding:0;margin:0;font-size:13px;display:grid;gap:6px">${S.leagueLog.slice(0,4).map(g=>`<li>${esc(g.summary)} <span class="muted">· ${ago(g.created_at)}</span></li>`).join('')}</ul>`:''}</div>`; })()}
    </div>
   </div>
@@ -1466,6 +1675,7 @@ function bindLeague(){
         if(error) throw error;
         if($('#lGoog').checked!==!!L.google_only){ const g=await sb.rpc('set_google_only',{ p_league:L.id, p_on:$('#lGoog').checked }); if(g.error) throw g.error; } toast('League settings saved'); await loadAll(); render(); } }); };
   $('#lRules')?.addEventListener('click', ()=>rulesDialog(S.league));
+  $('#lExtras')?.addEventListener('click', ()=>featuresDialog(S.league));
   $('#lCode')?.addEventListener('click', ()=>dialog({ title:'Make a new invite code?', ok:'New code', body:`<p>The old code (${esc(S.league.code)}) stops working right away. Anyone already in stays in. Share the new code with people you still want to invite.</p>`,
     onOk: async()=>{ const { data, error } = await sb.rpc('new_invite_code',{ p_league:S.league.id }); if(error) throw error; toast(`New code: ${data}`, false, {title:'Locks changed', scrawl:'fresh keys.'}); await loadAll(); render(); } }));
   for(const b of document.querySelectorAll('[data-req]')) b.onclick=async()=>{ const r=S.requests.find(x=>x.user_id===b.dataset.req), ok=b.dataset.ok==='1';
@@ -1779,13 +1989,13 @@ function bindView(r){
 const PREF_KEY='ps_prefs';
 const prefs = () => store.get(PREF_KEY) || {};
 function applyPrefs(P=prefs()){ const d=document.documentElement;
-  if(P.theme==='light'||P.theme==='dark') d.dataset.theme=P.theme; else delete d.dataset.theme;
+  const th=P.theme||'dark'; if(th==='light'||th==='dark') d.dataset.theme=th; else delete d.dataset.theme;
   if(P.text && P.text!=='normal') d.dataset.text=P.text; else delete d.dataset.text;
   if(P.motion==='reduce') d.dataset.motion='reduce'; else delete d.dataset.motion;
   if(P.tape===false) d.dataset.tape='off'; else delete d.dataset.tape;
   if(P.compact) d.dataset.density='compact'; else delete d.dataset.density;
-  const dark = P.theme==='dark' || (P.theme!=='light' && matchMedia('(prefers-color-scheme: dark)').matches);
-  for(const m of document.querySelectorAll('meta[name=theme-color]')){ if(P.theme==='light'||P.theme==='dark'){ m.removeAttribute('media'); m.content=dark?'#000000':'#F3F4F5'; } }
+  const dark = th==='dark' || (th!=='light' && matchMedia('(prefers-color-scheme: dark)').matches);
+  for(const m of document.querySelectorAll('meta[name=theme-color]')){ if(th==='light'||th==='dark'){ m.removeAttribute('media'); m.content=dark?'#000000':'#F3F4F5'; } }
 }
 function setPref(k,v){ const P=prefs(); P[k]=v; store.set(PREF_KEY,P); applyPrefs(P); }
 const segHTML = (name, cur, opts) => `<div class="seg" role="radiogroup">${opts.map(([v,l])=>`<label><input type="radio" name="${name}" value="${v}" ${v===cur?'checked':''}><span>${l}</span></label>`).join('')}</div>`;
@@ -1810,7 +2020,7 @@ function viewSettings(){
     </form>`}
    </section>
    <section class="panel"><h2>Appearance</h2>
-    <label>Theme</label>${segHTML('stTheme', P.theme||'system', [['system','System'],['light','Light'],['dark','Dark']])}
+    <label>Theme</label>${segHTML('stTheme', P.theme||'dark', [['dark','Dark'],['light','Light'],['system','System']])}
     <label>Text size</label>${segHTML('stText', P.text||'normal', [['normal','Normal'],['large','Large'],['larger','Larger']])}
     ${swHTML('stCompact', !!P.compact, 'Compact layout', 'Less space between sections.')}
     ${swHTML('stTape', P.tape!==false, 'Ticker tape', 'The scrolling prices under the menu.')}
@@ -1835,7 +2045,7 @@ function viewSettings(){
 }
 function bindSettings(){
   const on=(n,f)=>{ for(const i of document.querySelectorAll(`input[name=${n}]`)) i.onchange=()=>f(i.value); };
-  on('stTheme', v=>setPref('theme', v==='system'?null:v));
+  on('stTheme', v=>setPref('theme', v==='dark'?null:v));
   on('stText', v=>setPref('text', v==='normal'?null:v));
   $('#stCompact').onchange=e=>setPref('compact', e.target.checked||null);
   $('#stTape').onchange=e=>setPref('tape', e.target.checked?null:false);
@@ -2001,6 +2211,7 @@ function hostMarket(){
    <div class="w full"><h3>League index</h3><div style="display:flex;gap:14px;align-items:baseline;flex-wrap:wrap"><div class="v">${money(idxNow)}</div><div class="s ${cls(idxChg)}">${pct(idxChg)} this week</div></div>
     ${idx.length>1 ? chartFig(idx, 150, 'League index over time') : '<p class="hint">The average price of every stock. It starts moving once someone files a grade.</p>'}</div>
   </div>
+  ${heatmapHTML(p=>esc(hostHref(L.id,'stock',p.ticker)))}
   <section class="block"><h2>All stocks</h2>${rows?`<div class="scroll"><table>
    <thead><tr><th>Player</th><th class="hide-s">Trend</th><th class="n">Price</th><th class="n">7 days</th><th class="n hide-s">Shares held</th><th class="n hide-s">Net worth</th></tr></thead>
    <tbody>${rows}</tbody></table></div><p class="hint">Select a stock to see its chart, holdings and trades.</p>`:'<p class="muted">Nobody has listed in this league yet.</p>'}</section>`;
@@ -2022,8 +2233,8 @@ function hostStock(ticker){
     ${hiddenList(p).length?`<p class="hint">${LOCK}<b>${esc(p.display_name)} has ${esc(andJoin(hiddenList(p)))} hidden</b> from other players. As admin you see everything below.</p>`:''}</div>
   <div class="grid2">
    <div><div class="stat"><div>Price<b>${money(p.price)}</b></div><div>7 days<b class="${cls(c)}">${pct(c)}</b></div><div>Since listing<b class="${cls(all)}">${pct(all)}</b></div><div>Shares held<b>${totalSh}</b></div></div>
-    ${chartFig(pts, 320, p.ticker+' price history')}
-    <p class="hint">Each dot is a filed grade: green pushed the price up, red pulled it down. Raw grades stay private.</p></div>
+    ${statsStrip(p)}${pcHTML(p.id, p.ticker+' price chart')}
+    <p class="hint">Each candle shows where the price opened, went highest and lowest, and closed. Dots under a candle are filed grades. Raw grades stay private.</p></div>
    <div style="display:grid;gap:16px;align-content:start">${hostTradePanel(p)}<div class="panel"><h2>${esc(p.display_name)}'s book</h2>
     <div class="stat"><div>Net worth<b>${money(st.nw)}</b></div><div>Return<b class="${cls(ret)}">${pct(ret)}</b></div><div>Rank<b>${rank?ord(rank):'–'} of ${ranked.length}</b></div></div>
     <div class="stat"><div>Cash<b>${money(st.cash)}</b></div><div>In stocks<b>${money(st.stock)}</b></div></div>
@@ -2033,6 +2244,7 @@ function hostStock(ticker){
    <section class="block"><h2>Earnings reports</h2>${reports.length?`<ul class="list">${reports.map(e=>`<li><span>${e.event==='correction'?`<b>${esc(e.assignment||e.subject)}</b> <span class="muted">corrected after a vote or fix</span>`:e.event==='filing'?(e.assignment?`<b>${esc(e.assignment)}</b> <span class="muted">${esc(e.subject)}</span>`:`<b>${esc(e.subject)}</b> ${esc(String(KIND[e.kind]||'').toLowerCase())}`):e.event==='baseline'?`<b>${esc(e.subject)}</b> baseline set`:e.event==='study'?`Studied for ${Number(e.minutes)} minutes`:'Listed at P$100.00'}</span>${/^(filing|correction)$/.test(e.event)?`<span class="pill ${cls(e.move_pct)}">${pct(e.move_pct)}</span><span class="num muted">${money(e.new_price)}</span>`:''}<span class="when">${ago(e.created_at)}</span></li>`).join('')}</ul>`:'<p class="muted">No reports yet.</p>'}</section>
    <section class="block"><h2>Shareholders</h2>${holders.length?`<ul class="list">${holders.map(x=>{ const o=S.byId[x.owner_id]; return `<li><a href="${link(o)}" style="text-decoration:none;color:inherit" class="who">${tk(o)}<span>${esc(o?.display_name)}</span></a><span class="num" style="margin-left:auto">${x.shares} sh</span></li>`; }).join('')}</ul>`:'<p class="muted">Nobody owns this yet.</p>'}</section>
   </div>
+  ${ownershipHTML(p)}
   <section class="block"><h2>${esc(p.ticker)}'s trades</h2>${trades.length?`<ul class="list">${trades.map(t=>`<li class="trade"><div class="grow">${slipHTML(t)}</div></li>`).join('')}</ul>`:'<p class="muted">No trades yet.</p>'}</section>`;
 }
 
