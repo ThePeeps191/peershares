@@ -513,7 +513,7 @@ const RULE_DEFAULTS = {...PRESETS.fair, max_players:40};
 const RULE_INFO = {
   grade_scale:{label:'Grade scaling', min:0.5, max:2, step:0.05, unit:'×'},
   filings_day:{label:'Filings that move prices, per day', min:1, max:30, step:1, unit:''},
-  move_cap:{label:'Biggest rise from one filing', min:50, max:400, step:10, unit:'%'},
+  move_cap:{label:'Biggest rise from one filing', min:15, max:400, step:5, unit:'%'},
   daily_cap:{label:'Biggest rise from grades, per day', min:100, max:900, step:10, unit:'%'},
   hold_hours:{label:'Hold time before selling', min:0, max:48, step:1, unit:' h'},
   position_cap:{label:'Most shares of one player', min:50, max:5000, step:50, unit:''},
