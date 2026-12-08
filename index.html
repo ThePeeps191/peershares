@@ -12,8 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Figtree:wght@400..800&family=Permanent+Marker&display=swap" rel="stylesheet">
 <script>/* settings: apply saved appearance before first paint */
-try{ const d=document.documentElement; let P=JSON.parse(localStorage.getItem('ps_prefs'))||{};
-  try{ const M=JSON.parse(sessionStorage.getItem('ps-mirror')); if(M&&M.dim){ d.dataset.mirror='on'; if(M.store&&('ps_prefs' in M.store)) P=M.store.ps_prefs||{}; } }catch(e){}
+try{ const P=JSON.parse(localStorage.getItem('ps_prefs'))||{}, d=document.documentElement;
   const th=P.theme||'dark'; if(th==='light'||th==='dark') d.dataset.theme=th;
   if(P.text) d.dataset.text=P.text; if(P.motion==='reduce') d.dataset.motion='reduce'; if(P.tape===false) d.dataset.tape='off'; if(P.compact) d.dataset.density='compact'; }catch(e){}</script>
 <style>
@@ -243,18 +242,6 @@ th .ths{all:unset;cursor:pointer;font:inherit;color:inherit;display:inline-flex;
 :root[data-density=compact] section.block{margin-top:20px}:root[data-density=compact] .panel{padding:14px 16px 16px}
 .set-grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));margin-top:20px}
 .set-grid .panel h2{margin:0 0 4px}
-/* mirror dimension: an iridescent frame round the window and a floating status pill */
-:root[data-mirror] body::after{content:"";position:fixed;inset:0;z-index:35;pointer-events:none;border:3px solid transparent;
- border-image:conic-gradient(from 210deg,#7ef0ff,#b28cff,#ff8ad8,#ffd27a,#8affc1,#7ef0ff) 1}
-.set-grid .panel.mirror-panel{background:linear-gradient(var(--card),var(--card)) padding-box,conic-gradient(from 210deg,#7ef0ff,#b28cff,#ff8ad8,#ffd27a,#8affc1,#7ef0ff) border-box;border:1.5px solid transparent}
-.mirrorbar{position:fixed;z-index:40;left:16px;bottom:16px;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 32px);padding:8px 8px 8px 18px;border-radius:28px;
- background:#0b0b0c;color:#e9ece4;box-shadow:0 18px 40px -16px #000a;border:1.5px solid transparent;
- background:linear-gradient(#0b0b0c,#0b0b0c) padding-box,conic-gradient(from 210deg,#7ef0ff,#b28cff,#ff8ad8,#ffd27a,#8affc1,#7ef0ff) border-box}
-.mirrorbar .mb-t{flex:1;min-width:0;line-height:1.2}.mirrorbar b{font-family:var(--cond);font-size:19px;font-weight:800;display:block;white-space:nowrap}
-.mirrorbar small{display:block;color:#a9ada3;font-size:13px}
-.mirrorbar .btn{background:#ffffff1f;color:#fff;flex:none}.mirrorbar .btn:hover{background:#ffffff33}
-@media(max-width:720px){.mirrorbar{left:12px;right:12px;bottom:calc(72px + env(safe-area-inset-bottom))}.mirrorbar small{display:none}#app.lobby~.mirrorbar,#host:not([hidden])~.mirrorbar{bottom:calc(12px + env(safe-area-inset-bottom))}}
-@media print{.mirrorbar{display:none}}
 .seg{display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--card2);flex-wrap:wrap}
 .seg label{flex:1;margin:0;min-width:70px}
 .seg input{position:absolute;opacity:0;pointer-events:none}
@@ -586,95 +573,11 @@ const initcap = s => String(s||'').trim().replace(/\s+/g,' ').toLowerCase().repl
 const ago = d => { const s=(Date.now()-new Date(d))/1000; if(s<60) return 'just now'; if(s<3600) return Math.floor(s/60)+'m ago'; if(s<86400) return Math.floor(s/3600)+'h ago'; if(s<604800) return Math.floor(s/86400)+'d ago'; return new Date(d).toLocaleDateString('en-CA',{month:'short',day:'numeric'}); };
 const dstr = d => new Date(d).toLocaleDateString('en-CA',{month:'short',day:'numeric'});
 const ord = n => n + (['th','st','nd','rd'][(n%100-20)%10] || ['th','st','nd','rd'][n%100] || 'th');
-/* In the mirror, device settings (theme, last league, …) change only for this tab and vanish with it. */
-const store = { get(k){ const M=mirrorState(); if(M && M.store && k in M.store) return M.store[k]; try{ return JSON.parse(localStorage.getItem(k)); }catch{ return null; } },
-  set(k,v){ const M=mirrorState(); if(M){ M.store={...M.store, [k]:v}; return mirrorSave(M); } try{ localStorage.setItem(k, JSON.stringify(v)); }catch{} },
-  del(k){ const M=mirrorState(); if(M){ M.store={...M.store, [k]:null}; return mirrorSave(M); } try{ localStorage.removeItem(k); }catch{} } };
-
-/* ---------- MIRROR DIMENSION (admins only) ----------
-   Turning the mirror on asks the server to freeze a private copy of the whole game
-   for this tab (mirror_enter). From then on every read and RPC in this tab goes to
-   that copy through mirror_select / mirror_rpc, which run the real game logic on the
-   copy only. Players never see it, cron never moves it, and it is thrown away when
-   the admin turns it off. The on/off state lives in sessionStorage, so closing the
-   tab turns it off. Sign-in changes are real, so they're blocked in here. */
-const MIRROR_KEY='ps-mirror';
-function mirrorState(){ try{ const M=JSON.parse(sessionStorage.getItem(MIRROR_KEY)); return M && M.dim ? M : null; }catch{ return null; } }
-function mirrorSave(M){ try{ sessionStorage.setItem(MIRROR_KEY, JSON.stringify(M)); }catch{} }
-function mirrorClient(real, dim){
-  const lost = r => { if(r && r.error && /This mirror is gone/.test(r.error.message||'')) mirrorLost(); return r; };
-  const call = (fn, args) => real.rpc(fn, args).then(r => lost({ data:r.data, error:r.error }));
-  const from = table => {
-    const q = { select:'*', filters:[], order:[], limit:null }; let run=null;
-    const go = () => run || (run = call('mirror_select', { p_dim:dim, p_table:table, p_q:q }));
-    const f = op => (c, v) => { q.filters.push([op, c, v]); return b; };
-    const b = { select(c){ q.select=String(c||'*').replace(/\s+/g,''); return b; },
-      eq:f('eq'), neq:f('neq'), gt:f('gt'), gte:f('gte'), lt:f('lt'), lte:f('lte'),
-      is(c, v){ q.filters.push(['is', c, v===null ? null : String(v)]); return b; },
-      in(c, v){ q.filters.push(['in', c, [...v]]); return b; },
-      not(c, op, v){ if(op!=='in') throw new Error(`The mirror can't run .not('${op}') yet.`);
-        q.filters.push(['not_in', c, String(v).replace(/^\(|\)$/g,'').split(',').map(x=>x.trim().replace(/^"|"$/g,''))]); return b; },
-      order(c, o){ q.order.push([c, o?.ascending!==false]); return b; },
-      limit(n){ q.limit=n; return b; },
-      then(ok, bad){ return go().then(ok, bad); }, catch(bad){ return go().catch(bad); } };
-    return new Proxy(b, { get(t, k){ if(k in t || typeof k==='symbol') return t[k]; return () => { throw new Error(`The mirror can't run .${String(k)}() on tables yet.`); }; } });
-  };
-  const realOnly = async () => ({ data:null, error:{ message:'That changes your real login, so it\'s switched off in the mirror. Leave the mirror first.' } });
-  const auth = new Proxy(real.auth, { get(t, k){
-    if(k==='updateUser' || k==='linkIdentity' || k==='unlinkIdentity') return realOnly;
-    if(k==='signOut') return async o => { if(o?.scope==='global') return realOnly(); await mirrorLeave({ reload:false }); return t.signOut(o); };
-    const v=t[k]; return typeof v==='function' ? v.bind(t) : v; } });
-  const quiet = { __mirror:true, on(){ return quiet; }, subscribe(){ return quiet; }, unsubscribe(){ return Promise.resolve('ok'); } };
-  return { __mirror:dim, auth, from, rpc:(fn, args) => call('mirror_rpc', { p_dim:dim, p_fn:fn, p_args:args||{} }),
-    channel:() => quiet, removeChannel:c => c && c.__mirror ? Promise.resolve('ok') : real.removeChannel(c) };
-}
-async function mirrorEnter(box){
-  const row=box.closest('.sw'), sub=row?.querySelector('small'), was=sub?.textContent;
-  box.disabled=true; if(sub) sub.textContent='Freezing the market…';
-  const { data, error } = await realSb.rpc('mirror_enter');
-  if(error){ box.checked=false; box.disabled=false; if(sub) sub.textContent=was; return toast(msgOf(error), true, {title:'Mirror'}); }
-  mirrorSave({ dim:data.dim, at:data.frozen_at, store:{}, fresh:true });
-  location.reload();
-}
-async function mirrorLeave({ reload=true }={}){
-  const M=mirrorState(); try{ sessionStorage.removeItem(MIRROR_KEY); }catch{}
-  if(M) try{ await realSb.rpc('mirror_exit', { p_dim:M.dim }); }catch(e){}
-  if(reload){ try{ sessionStorage.setItem('ps-mirror-note','left'); }catch{} location.reload(); }
-}
-function mirrorLost(){ if(!mirrorState()) return; try{ sessionStorage.removeItem(MIRROR_KEY); sessionStorage.setItem('ps-mirror-note','lost'); }catch{} location.reload(); }
-function mirrorAdvance(){
-  const steps=[['tick','Market tick','The half-hourly price drift.'],['noise','Market noise','The hourly random wobble.'],['dividends','Pay dividends','Friday\'s payout to shareholders.']];
-  dialog({ title:'Move time forward', cancel:'Done',
-    body:`<p>Nothing moves in the mirror on its own. Run a step of the market clock here; the real market isn't touched.</p>
-      <ul class="list">${steps.map(([k,t,d])=>`<li><span class="grow"><b>${t}</b><br><span class="muted" style="font-size:14px">${d}</span></span><button type="button" class="btn small" data-madv="${k}">Run</button></li>`).join('')}</ul>`,
-    onOpen:()=>{ for(const b of document.querySelectorAll('[data-madv]')) b.onclick=async()=>{
-      const { error } = await busy(b, 'Running…', ()=>realSb.rpc('mirror_advance', { p_dim:mirrorState()?.dim, p_kind:b.dataset.madv }));
-      if(error) return toast(msgOf(error), true, {title:'Mirror'});
-      toast(steps.find(x=>x[0]===b.dataset.madv)[1]+' ran in the mirror', false, {title:'Clock moved', scrawl:'tick tock.'});
-      if(H.on) hostRefresh(); else { await loadAll(); render(); } }; } });
-}
-function mirrorChrome(){
-  const M=mirrorState(), note=sessionStorage.getItem('ps-mirror-note'); sessionStorage.removeItem('ps-mirror-note');
-  if(note) setTimeout(()=>toast(note==='lost'?'That mirror was cleared on the server, so this tab is back in the real market.':'You\'re back in the real market. The mirror and everything in it are gone.', note==='lost', {title:note==='lost'?'Mirror closed':'Back to reality', scrawl:'welcome back.'}), 300);
-  if(!M) return;
-  document.documentElement.dataset.mirror='on';
-  const tag=()=>{ if(!document.title.startsWith('Mirror · ')) document.title='Mirror · '+document.title; };
-  tag(); new MutationObserver(tag).observe(document.querySelector('title'), { childList:true });
-  const at=new Date(M.at).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
-  const bar=document.createElement('div'); bar.className='mirrorbar'; bar.setAttribute('role','status');
-  bar.innerHTML=`<span class="mb-t"><b>Mirror dimension</b><small>Frozen at ${esc(at)}. Nothing here reaches the real market.</small></span>
-    <button type="button" class="btn small" id="mbClock">Move time</button><button type="button" class="btn small" id="mbLeave">Leave</button>`;
-  document.body.append(bar);
-  $('#mbClock').onclick=mirrorAdvance;
-  $('#mbLeave').onclick=e=>busy(e.target,'Leaving…',()=>mirrorLeave());
-  if(M.fresh){ mirrorSave({...M, fresh:false}); setTimeout(()=>toast('You\'re in a frozen copy of the game. Trade, delete or rewrite anything; players won\'t see it.', false, {title:'Mirror dimension', scrawl:'go wild.'}), 300); }
-}
+const store = { get(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch{ return null; } }, set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch{} }, del(k){ try{ localStorage.removeItem(k); }catch{} } };
 
 let sb = null;
 try { sb = window.supabase.createClient(SB_URL, SB_KEY, { auth:{ flowType:'pkce' } }); }
 catch(e){ $('#boot').textContent = 'Could not load PeerShares. Check your internet connection and refresh.'; }
-const realSb = sb;
-if(sb && mirrorState()) sb = mirrorClient(realSb, mirrorState().dim);
 
 const S = { session:null, uid:null, mine:[], leagues:{}, myStand:{}, active:null, me:null, league:null,
   players:[], requests:[], bans:[], leagueLog:[], myRequests:[], isAdmin:false, subj:{subjects:[], suggested:[]}, mateSubjects:{}, admin:null, byId:{}, byTk:{}, standings:{}, holdings:[], events:[], trades:[], payouts:[], grades:[], baselines:[], sessions:[], assignments:[], petitions:[], myVotes:{}, publicLeagues:[],
@@ -2101,7 +2004,7 @@ function viewHub(){
      <label for="nCash">Starting cash (P$)</label><input type="number" id="nCash" min="1000" max="1000000" step="1000" value="10000" inputmode="numeric">
      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${[5000,10000,25000,100000,1000000].map(v=>`<button type="button" class="btn small ghost" data-cash="${v}">${money(v).replace('.00','')}</button>`).join('')}</div>
      <p class="hint">Any whole amount from P$1,000 to P$1,000,000. It can't change once the league starts.</p>
-     <label for="nRules">House rules</label><select id="nRules">${Object.entries(PRESETS).map(([k,v])=>`<option value="${k}">${v.name}: ${v.blurb}</option>`).join('')}</select>
+     <label for="nRules">House rules</label><select id="nRules">${Object.entries(PRESETS).map(([k,v])=>`<option value="${k}">${v.name}: ${v.blurb}</option>`).join('')}</select><p class="hint" id="nRulesNote" hidden style="margin-top:4px">Screenshot leagues always use Strict rules.</p>
      <p class="hint" style="margin-top:4px">You can fine-tune each limit later from the League page.</p>
      <label class="toggle"><input type="checkbox" id="nPub"> Public: anyone can find and join</label>
      <label class="toggle"><input type="checkbox" id="nGoog"> Google accounts only: players must sign in with Google</label>
@@ -2145,7 +2048,11 @@ const rulesArgs = (L, r) => ({ p_league:L, p_filings_day:Math.round(r.filings_da
 function rulesDialog(L){
   dialog({ title:`House rules for ${L.name}`, ok:'Save rules',
     body:`<p>Pick a preset or tune each limit. Every change is posted to the league, so players always know the rules they're playing under.</p>${rulesFields(rulesOf(L))}<label class="toggle"><input type="checkbox" id="rFund" ${L.rule_index_fund===false?'':'checked'}> Index fund open: players can buy shares of the whole league</label><p class="hint">Closing it stops new buys. Anyone holding it can still sell.</p>`,
-    onOpen: bindRulesFields,
+    onOpen: ()=>{ bindRulesFields();
+      if(L.require_screenshot){ // screenshot leagues are locked to Strict (the database enforces this too)
+        for(const b of document.querySelectorAll('[data-preset]')) b.disabled=b.dataset.preset!=='strict';
+        for(const k of PRESET_KEYS){ const i=$('#r-'+k); if(i){ i.value=PRESETS.strict[k]; i.disabled=true; } }
+        $('#rBlurb').textContent='Screenshot leagues always use Strict rules. You can still change max players, market settings, trading and the index fund.'; } },
     onOk: async()=>{ const r=readRules(); checkRules(r);
       const { data, error } = await sb.rpc('set_league_rules', rulesArgs(L.id, r)); if(error) throw error;
       const cur=rulesOf(L); if(MARKET_KEYS.some(k=>Number(r[k])!==Number(cur[k]))){ const m=await sb.rpc('set_market_rules',{ p_league:L.id, p_baseline_n:Math.round(r.baseline_n), p_noise_pct:r.noise_pct, p_noise_hours:r.noise_hours }); if(m.error) throw m.error; data.changed=true; }
@@ -2211,6 +2118,9 @@ async function bindHub(){
     joinDialog('Join '+l.name, `You'll start with ${money(l.start_cash)} cash and 20 founder shares.`,
       a=>sb.rpc('join_league',{ p_code:null, p_league_id:l.id, p_display_name:a.p_display_name, p_ticker:a.p_ticker, p_player_hue:a.p_player_hue, p_icon:a.p_icon, p_motto:a.p_motto })); };
   for(const b of document.querySelectorAll('[data-cash]')) b.onclick=()=>{ $('#nCash').value=b.dataset.cash; };
+  $('#nShot')?.addEventListener('change', e=>{ const on=e.target.checked, sel=$('#nRules'); if(!sel) return;
+    if(on){ sel.dataset.prev=sel.value; sel.value='strict'; } else if(sel.dataset.prev) sel.value=sel.dataset.prev;
+    sel.disabled=on; $('#nRulesNote').hidden=!on; });
   $('#newForm').addEventListener('submit', e=>{ e.preventDefault(); const name=$('#nName').value.trim();
     if(name.length<2) return $('#nErr').textContent='Give your league a name.';
     const cash=Number($('#nCash').value);
@@ -2218,7 +2128,7 @@ async function bindHub(){
     const L={ p_name:name, p_description:$('#nDesc').value.trim()||null, p_hue:Number(radio('nhue')||215), p_is_public:$('#nPub').checked, p_start_cash:cash, p_require_screenshot:$('#nShot').checked };
     if(L.p_require_screenshot && !S.subj?.home_verified_at){ $('#nErr').textContent='Screenshot leagues need your PowerSchool homepage scanned first.'; return homeDialog(); }
     joinDialog('Your stock in '+name, `You'll run ${esc(name)} as its commissioner and start with ${money(L.p_start_cash)} cash.`,
-      async a=>{ const pre=$('#nRules')?.value||'fair', goog=$('#nGoog')?.checked;
+      async a=>{ const pre=L.p_require_screenshot?'strict':($('#nRules')?.value||'fair'), goog=$('#nGoog')?.checked;
         const r=await sb.rpc('create_league',{ ...L, p_display_name:a.p_display_name, p_ticker:a.p_ticker, p_player_hue:a.p_player_hue, p_icon:a.p_icon, p_motto:a.p_motto });
         if(!r.error && goog){ const g=await sb.rpc('set_google_only',{ p_league:r.data.league_id, p_on:true }); if(g.error) toast(`League made, but Google-only didn't save: ${msgOf(g.error)}`, true); }
         if(r.error || pre==='fair') return r;
@@ -2605,12 +2515,7 @@ function viewSettings(){
   const P=prefs(), u=S.session?.user, uname=S.account?.username || u?.user_metadata?.username || (u?.email||'').split('@')[0], viaGoogle=S.account?.provider==='google';
   return `<div class="head"><h1>Settings</h1><p>Appearance settings are saved on this device. Account changes apply everywhere you log in.</p></div>
   <div class="set-grid">
-   ${S.isAdmin?`<section class="panel mirror-panel"><h2>Mirror dimension</h2>
-    <p class="hint" style="margin-top:0">Admins only. Freezes a private copy of the whole game for this tab. Trade, file grades, delete accounts or change any rule; none of it reaches the real market, and players keep playing as normal. Prices in the copy only move when you move time yourself. It's thrown away when you switch this off or close the tab.</p>
-    ${swHTML('stMirror', !!mirrorState(), 'Enter the mirror', mirrorState()?`On since ${esc(new Date(mirrorState().at).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}))}. Switch off to return to reality.`:'Copying the game takes a few seconds.')}
-   </section>`:''}
    <section class="panel"><h2>Account</h2>
-    ${mirrorState()?'<p class="hint" style="margin:0 0 10px">You\'re in the mirror. Password, Google linking and logging out everywhere change your real login, so they\'re switched off until you leave.</p>':''}
     <p class="hint" style="margin-top:0">Logged in as <b style="color:var(--ink)">${esc(uname)}</b>${u?.created_at?` · joined ${esc(dstr(u.created_at))}`:''}</p>
     <h3 style="margin:20px 0 0">Sign-in methods</h3><div id="stLinks"><p class="hint">Checking…</p></div>
     ${S.me?`<div class="set-row"><button type="button" class="btn small" id="stProfile">Edit league profile</button><button type="button" class="btn small" data-subjects>My subjects</button></div>`:''}
@@ -2657,7 +2562,6 @@ function bindSettings(){
   $('#stTape').onchange=e=>setPref('tape', e.target.checked?null:false);
   $('#stMotion').onchange=e=>setPref('motion', e.target.checked?'reduce':null);
   $('#stQuiet').onchange=e=>setPref('quiet', e.target.checked||null);
-  $('#stMirror')?.addEventListener('change', e=>{ const box=e.target; if(box.checked) mirrorEnter(box); else { box.disabled=true; mirrorLeave(); } });
   renderLinks();
   for(const id of ['pvTrades','pvHoldings','pvSubjects','pvStudy']) $('#'+id).onchange=async e=>{ const box=e.target;
     const { data, error } = await sb.rpc('set_privacy',{ p_trades:$('#pvTrades').checked, p_holdings:$('#pvHoldings').checked, p_subjects:$('#pvSubjects').checked, p_study:$('#pvStudy').checked });
@@ -2926,7 +2830,6 @@ async function hostStart(){
 }
 
 /* ---------- start ---------- */
-mirrorChrome();
 if(sb){
   if(isHostRoute()) hostStart();
   else sb.auth.onAuthStateChange((ev, session)=>{ if(ev==='INITIAL_SESSION' || ev==='SIGNED_IN' || ev==='SIGNED_OUT'){ if(ev==='SIGNED_IN' && S.session && session && S.session.user.id===session.user.id) return; setTimeout(()=>boot(session),0); } else if(session) S.session=session; });
