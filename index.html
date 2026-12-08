@@ -257,8 +257,20 @@ th .ths{all:unset;cursor:pointer;font:inherit;color:inherit;display:inline-flex;
 .set-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
 .set-err{color:var(--down);font-weight:600;font-size:14px;margin:8px 0 0;min-height:1em}
 .bar .setlink{display:none}.lobby .bar .setlink{display:inline-flex}
+.adminbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px max(4vw,16px);background:#1a1200;border-bottom:1px solid #f5c54255;position:sticky;top:0;z-index:50}
+.adminbar .hbadge{background:#f5c542;color:#000;font-weight:800;border-radius:6px;padding:3px 8px;font-size:12px}
+.adminbar .lsel{max-width:240px}.adminbar .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+body.adminmode .bar [data-logout], body.adminmode #hProfile{display:none}
 </style>
 <div id="app" hidden>
+ <div class="adminbar" id="adminBar" hidden>
+  <span class="hbadge">Admin view · read-only</span>
+  <label for="abAs" class="sr">View as</label><select id="abAs" class="lsel" aria-label="View as"></select>
+  <a class="btn small ghost" id="abTools">Admin tools</a>
+  <a class="btn small ghost" href="#host">All leagues</a>
+  <button class="btn small ghost" id="abRefresh">Refresh</button>
+  <button class="btn small ghost" id="abExit">Front office</button>
+ </div>
  <header class="top">
   <div class="bar">
    <a class="brand" href="#market" aria-label="PeerShares"><img src="PeerShares.jpg" alt="" onerror="this.parentNode.classList.add('nologo');this.remove()"><span class="wm">PeerShares</span><span class="mono" aria-hidden="true">P$</span></a>
@@ -584,6 +596,12 @@ let sb = null;
 try { sb = window.supabase.createClient(SB_URL, SB_KEY, { auth:{ flowType:'pkce' } }); }
 catch(e){ $('#boot').textContent = 'Could not load PeerShares. Check your internet connection and refresh.'; }
 
+/* Admin view sandbox: reads are live, writes never leave the page */
+const ADMIN_READS = new Set(['host_snapshot','am_i_admin','my_account','league_flags','league_staff_list','my_flags']);
+const ADMIN_BLOCK = { data:null, error:{ message:'Admin view: nothing was posted. This sandbox is read-only, so the game is unchanged.' } };
+if(sb){ const _rpc=sb.rpc.bind(sb), _from=sb.from.bind(sb);
+  sb.rpc=(fn, args, opts)=> (typeof H!=='undefined' && H.on && !ADMIN_READS.has(fn)) ? Promise.resolve(ADMIN_BLOCK) : _rpc(fn, args, opts);
+  sb.from=(t)=>{ const q=_from(t); if(typeof H!=='undefined' && H.on) for(const m of ['insert','update','upsert','delete']) q[m]=()=>{ const r=Promise.resolve(ADMIN_BLOCK); const ch={then:(a,b)=>r.then(a,b), select:()=>ch, eq:()=>ch, single:()=>ch, maybeSingle:()=>ch, in:()=>ch, match:()=>ch}; return ch; }; return q; }; }
 const S = { session:null, uid:null, mine:[], leagues:{}, myStand:{}, active:null, me:null, league:null,
   players:[], requests:[], bans:[], leagueLog:[], myRequests:[], isAdmin:false, subj:{subjects:[], suggested:[]}, mateSubjects:{}, admin:null, byId:{}, byTk:{}, standings:{}, holdings:[], events:[], trades:[], payouts:[], grades:[], baselines:[], sessions:[], assignments:[], petitions:[], myVotes:{}, publicLeagues:[],
   ui:{ range:(()=>{ try{ return JSON.parse(localStorage.getItem('ps-range'))||'1W'; }catch{ return '1W'; } })(), side:'buy', qty:1, board:{q:'',subject:'',kind:'',sort:'closing',closed:false,mineOnly:true,sel:null,mode:'view',got:'',out:null,newName:'',newSubject:'',newKind:'test',newOut:'100',newLeague:null}, studyMin:25 }, chan:null, observers:[] };
@@ -698,8 +716,8 @@ async function loadMine(){
   if(!S.mine.some(p=>p.league_id===S.active)) S.active = S.mine.some(p=>p.league_id===saved) ? saved : (S.mine[0]?.league_id ?? null);
 }
 async function loadLeague(){
-  const L = S.active; S.league = S.leagues[L]; S.me = S.mine.find(p=>p.league_id===L);
-  const q = await Promise.all([
+  const L = S.active; S.league = S.leagues[L]; S.me = S.mine.find(p=>p.league_id===L) || (H.on ? spectatorMe(L) : undefined);
+  const q = H.on ? hostLeagueQ() : await Promise.all([
     sb.from('players').select('*').eq('league_id', L),
     sb.from('league_standings').select('*').eq('league_id', L),
     sb.from('holdings').select('*'),
@@ -781,7 +799,7 @@ const levWhat = f => f.kind==='stock' ? (S.byId[f.stock_id] ? `${S.byId[f.stock_
 function fundChange7(){ const cut=Date.now()-7*864e5; let base=S.idxSeries[0]?.v ?? 100; for(const p of S.idxSeries){ if(p.t>cut) break; base=p.v; } return (S.idxLevel/base-1)*100; }
 function fundPts(){ let prev=null; return S.idxSeries.map(p=>{ const who=S.byId[p.pid], m=prev==null?0:(p.v/prev-1)*100; prev=p.v; return {t:p.t, v:p.v, label: who ? `${who.ticker} moved the fund ${pctT(m)}` : (p.pid?'A player who left':'Fund opened'), m: p.pid ? m : undefined}; }); }
 async function loadPersonal(){
-  const q = await Promise.all([
+  const q = H.on ? hostPersonalQ() : await Promise.all([
     sb.from('grade_entries').select('*').order('created_at',{ascending:false}).limit(300),
     sb.from('subject_baselines').select('*').order('subject'),
     sb.from('study_sessions').select('*').order('started_at',{ascending:false}).limit(40),
@@ -901,7 +919,7 @@ function bigSpark(pid, w=140, h=30){ const s=seriesOf(pid).map(e=>e.new_price); 
   return `<svg class="lv-s" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" fill="none" stroke="${col}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`; }
 function renderLive(full){
   const box=$('#live'); if(!box) return;
-  if(!S.me){ box.innerHTML=''; return; }
+  if(!S.me || S.me.id==='__spectator'){ box.innerHTML=''; return; }
   if(study.s){
     if(!full && $('#lvTime')){ $('#lvTime').textContent=study.fmt(study.remaining()); $('#lvState').textContent=study.paused()?'Paused':'Studying'; $('#lvFill').style.width=(Math.min(1,study.s.elapsed/(study.s.minutes*60000))*100)+'%'; return; }
     box.innerHTML=`<div class="lv study"><a class="lv-row" href="#study" style="color:inherit;text-decoration:none"><svg class="ic" viewBox="0 0 24 24" style="width:26px;height:26px" aria-hidden="true">${NAV[3][2]}</svg>
@@ -922,7 +940,7 @@ function renderLive(full){
   for(const a of box.querySelectorAll('.lv-act a')) a.addEventListener('click', ()=>{ S.ui.liveOpen=false; });
 }
 $('.nav').addEventListener('click', e=>{ const a=e.target.closest('a[data-mobile]'); if(a){ e.preventDefault(); $('#hProfile').click(); } });
-$('#lsel').addEventListener('change', e=>{ const v=e.target.value; if(v==='__hub'){ e.target.value=S.active; location.hash='#leagues'; } else switchLeague(v); });
+$('#lsel').addEventListener('change', e=>{ const v=e.target.value; if(H.on){ location.hash = v==='__hub' ? '#host' : hostHref(v); return; } if(v==='__hub'){ e.target.value=S.active; location.hash='#leagues'; } else switchLeague(v); });
 
 function profileFields(cur={}){
   return `<label for="pName">Display name</label><input type="text" id="pName" maxlength="24" value="${esc(cur.display_name||'')}">
@@ -955,8 +973,10 @@ $('#hProfile').onclick = () => {
 };
 
 /* ---------- routing ---------- */
-function route(){ const h=(location.hash||'').slice(1); return h || 'market'; }
+function route(){ if(typeof H!=='undefined' && H.on){ const {sub,arg}=hostParts(); return (sub ? sub+(arg?'/'+arg:'') : 'market'); } const h=(location.hash||'').slice(1); return h || 'market'; }
 window.addEventListener('hashchange', ()=>{
+  if(H.on && !isHostRoute() && !H.leaving){ const h=(location.hash||'').slice(1); // keep player links inside the admin sandbox
+    if(h && H.league){ location.replace('#host/'+encodeURIComponent(H.league)+'/'+h); return; } }
   if(isHostRoute()!==H.on){ location.reload(); return; } // switching between host view and player app starts fresh
   if(H.on){ hostSync(); window.scrollTo(0,0); return; }
   if(S.uid && !$('#app').hidden){ renderView(); window.scrollTo(0,0); } });
@@ -1262,7 +1282,7 @@ function viewMarket(){
   const gainers=movers.filter(x=>x.c>0.004).slice(0,3), losers=movers.filter(x=>x.c<-0.004).reverse().slice(0,1); const gl=[...gainers.slice(0,3-losers.length),...losers];
   const st=S.myStand[S.active]||{}, mine=S.standings[S.me.id]||{nw:st.nw,cash:S.me.cash,stock:0}, nw=mine.nw, ret=(nw/startNW(S.league)-1)*100;
   const ranked=[...S.players].map(p=>({p,nw:S.standings[p.id]?.nw??p.cash})).sort((a,b)=>b.nw-a.nw), ri=ranked.findIndex(r=>r.p.id===S.me.id);
-  const chase = ri>0 ? `<div class="s">Next up: ${tk(ranked[ri-1].p)} <span class="muted">${money(ranked[ri-1].nw-nw)} ahead</span> <span class="note sm">${ri===1?'take the crown!':'chase \'em!'}</span></div>` : ranked.length>1 ? `<div class="s">Leading ${tk(ranked[1].p)} <span class="muted">by ${money(nw-ranked[1].nw)}</span> <span class="note sm">top dog.</span></div>` : '';
+  const chase = ri>0 ? `<div class="s">Next up: ${tk(ranked[ri-1].p)} <span class="muted">${money(ranked[ri-1].nw-nw)} ahead</span> <span class="note sm">${ri===1?'take the crown!':'chase \'em!'}</span></div>` : ri===0 && ranked.length>1 ? `<div class="s">Leading ${tk(ranked[1].p)} <span class="muted">by ${money(nw-ranked[1].nw)}</span> <span class="note sm">top dog.</span></div>` : '';
   return `<div class="head"><h1>${title}</h1></div>
   <div class="widgets">
     <div class="w"><h3>Your net worth</h3><div class="v">${money(nw)}</div><div class="s ${cls(ret)}">${pct(ret)} since you listed</div>
@@ -2845,26 +2865,31 @@ const hostHref = (lid, sub='', arg='') => '#host' + (lid!=null && lid!=='' ? '/'
 
 async function hostLoad(lid){
   const { data, error } = await sb.rpc('host_snapshot', { p_league: lid ? String(lid) : null });
-  if(error){ if(/could not find the function|does not exist/i.test(error.message||'')) throw new Error("The market view isn't set up in Supabase yet. Run supabase/host_view.sql in the SQL editor first.");
+  if(error){ if(/could not find the function|does not exist/i.test(error.message||'')) throw new Error("The market view isn't set up in Supabase yet.");
     if(/admins only/i.test(error.message||'')){ const e=new Error('This account is not a site admin.'); e.badKey=true; throw e; } throw error; }
   if(!data){ throw new Error('Nothing came back. Try Refresh.'); }
   H.data=data; H.league=data.league; S.isAdmin=true;
   S.leagues={}; for(const l of data.leagues||[]) S.leagues[l.id]=l;
-  S.league=(data.leagues||[]).find(l=>sameId(l.id, data.league)) || null;
-  S.players=(data.players||[]).map(p=>({...p, price:Number(p.price), cash:Number(p.cash)})); S.byId={}; S.byTk={};
-  for(const p of S.players){ S.byId[p.id]=p; S.byTk[p.ticker]=p; }
-  S.holdings=(data.holdings||[]).filter(h=>S.byId[h.owner_id]).map(h=>({...h, shares:Number(h.shares), cost:Number(h.cost)}));
-  S.events=(data.events||[]).slice().reverse().map(e=>({...e, assignment:asgTitle(e.assignment, e.subject), old_price:Number(e.old_price), new_price:Number(e.new_price), move_pct:Number(e.move_pct), t:new Date(e.created_at).getTime()}));
-  S.trades=(data.trades||[]).map(t=>({...t, price:Number(t.price), total:Number(t.total)}));
-  loadLev(data.lev_funds, data.lev_events, data.lev_holdings, data.lev_trades);
-  { let lv=100; for(const e of data.index_events||[]) lv*=Number(e.factor); S.idxLevel=r2(lv); }
-  const sv={}; for(const s of data.standings||[]) sv[s.id]={cash:Number(s.cash), stock:Number(s.stock_value), nw:Number(s.net_worth)};
-  S.standings={};
-  for(const p of S.players){ // use the league_standings view, or work it out from holdings if it's missing
-    const stock=S.holdings.filter(h=>h.owner_id===p.id).reduce((a,h)=>a+h.shares*(S.byId[h.stock_id]?.price||0),0);
-    S.standings[p.id]=sv[p.id] || {cash:p.cash, stock:r2(stock), nw:r2(p.cash+stock)}; }
-  S.me=null; S.uid=null;
+  S.active=data.league; S.league=S.leagues[S.active]||null;
+  await hostApplyViewAs();
 }
+// who the sandbox shows the league as: a spectator (default) or a chosen player
+async function hostApplyViewAs(){
+  const D=H.data, lid=D.league, as=(store.get('ps-admin-as')||{})[lid];
+  const raw=(D.players||[]).map(p=>({...p, price:Number(p.price), cash:Number(p.cash)}));
+  const who=raw.find(p=>sameId(p.id, as));
+  S.mine = who ? [who] : []; S.uid = who ? who.user_id : '__admin'; S.account = { username: who ? who.display_name : 'admin' };
+  S.myStand={}; if(who){ const rows=(D.standings||[]).map(x=>({id:x.id, nw:Number(x.net_worth)})).sort((a,b)=>b.nw-a.nw), i=rows.findIndex(r=>r.id===who.id); S.myStand[lid]={nw:rows[i]?.nw ?? who.cash, rank:i+1, of:rows.length}; }
+  else S.myStand[lid]={nw:0, rank:0, of:raw.length};
+  await loadPersonal(); await loadLeague();
+}
+function spectatorMe(L){ return { id:'__spectator', user_id:'__admin', league_id:L, ticker:'ADMIN', display_name:'Admin (spectator)', price:0, cash:0, hue:45, icon:'star', hidden:[] }; }
+const hq = a => ({ data: a || [], error: null });
+function hostLeagueQ(){ const D=H.data;
+  return [hq(D.players), hq(D.standings), hq(D.holdings), hq(D.events), hq(D.trades), hq([]), hq(D.join_requests), hq(D.league_bans), hq(D.league_log),
+          hq(D.index_events), hq(D.index_holdings), hq(D.index_trades), hq([]), hq(D.lev_holdings), hq(D.lev_trades), hq(D.lev_funds), hq(D.lev_events)]; }
+function hostPersonalQ(){ const D=H.data;
+  return [hq([]), hq([]), hq([]), hq(D.assignments), hq(D.petitions), hq([]), { data:{subjects:[], suggested:[]}, error:null }, hq(D.account_subjects)]; }
 async function hostRefresh(lid=hostParts().lid){
   if(H.loading || !H.key) return; H.loading=true; const b=$('#hRefresh'); if(b){ b.disabled=true; b.textContent='Refreshing…'; }
   try{ await hostLoad(lid || H.league || null); H.err=''; }
@@ -3046,6 +3071,21 @@ function hostActivity(){
 }
 
 function hostRender(){
+  const {lid, sub}=hostParts();
+  document.body.classList.add('adminmode');
+  // inside a league: the real player app, fed by the admin snapshot, with every write blocked
+  if(H.key && H.data && lid && sub!=='tools' && S.league && sameId(S.league.id, lid)){
+    for(const o of S.observers) o.disconnect(); S.observers=[];
+    show('app'); const bar=$('#adminBar'); bar.hidden=false;
+    const as=(store.get('ps-admin-as')||{})[lid]||'';
+    $('#abAs').innerHTML=`<option value="">Spectator (no player)</option>`+[...S.players].sort((a,b)=>a.ticker.localeCompare(b.ticker)).map(p=>`<option value="${esc(p.id)}" ${sameId(p.id,as)?'selected':''}>View as ${esc(p.ticker)} · ${esc(p.display_name)}</option>`).join('');
+    $('#abTools').href=hostHref(lid,'tools');
+    S.mine=[...(S.mine||[]).filter(p=>p.league_id===lid)]; const allL=(H.data.leagues||[]).map(l=>({league_id:l.id}));
+    const keepMine=S.mine; S.mine=allL; renderChrome(); S.mine=keepMine; renderView(); return;
+  }
+  $('#adminBar').hidden=true; show('host');
+  hostRenderClassic(); }
+function hostRenderClassic(){
   const {lid, sub, arg}=hostParts(); renderHostChrome(lid);
   for(const o of S.observers) o.disconnect(); S.observers=[];
   const v=$('#hView');
@@ -3079,11 +3119,14 @@ async function hostStart(){
   H.on=true; show('host'); document.title='PeerShares · Market view';
   $('#hLsel').addEventListener('change', e=>{ location.hash = e.target.value ? hostHref(e.target.value) : '#host'; });
   $('#hRefresh').onclick=()=>hostRefresh();
-  $('#hExit').onclick=()=>{ location.hash='#admin'; };
+  $('#hExit').onclick=()=>{ H.leaving=true; location.hash='#admin'; };
+  $('#abExit').onclick=()=>{ H.leaving=true; location.hash='#admin'; };
+  $('#abRefresh').onclick=()=>hostRefresh();
+  $('#abAs').addEventListener('change', async e=>{ const m=store.get('ps-admin-as')||{}; m[H.league]=e.target.value; store.set('ps-admin-as', m); await hostApplyViewAs(); hostRender(); });
   let session=null; try{ session=(await sb.auth.getSession()).data.session; }catch(e){}
   H.key = session ? true : null;
   if(H.key) hostRefresh(); else hostRender();
-  setInterval(()=>{ const a=document.activeElement; if(document.visibilityState==='visible' && H.key && H.data && !(a && /INPUT|SELECT/.test(a.tagName))) hostRefresh(); }, 60000);
+  setInterval(()=>{ const a=document.activeElement, dlgOpen=[...document.querySelectorAll('dialog')].some(d=>d.open); if(document.visibilityState==='visible' && H.key && H.data && !dlgOpen && !(a && /INPUT|SELECT|TEXTAREA/.test(a.tagName))) hostRefresh(); }, 30000);
 }
 
 /* ---------- start ---------- */
