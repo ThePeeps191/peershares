@@ -3482,12 +3482,21 @@ function studyNow(){ try{
  }catch(e){ return null; } }
 function studyPill(st){ const tot=st.s.minutes*60000, left=st.remaining(), f=Math.max(0,Math.min(1,1-left/tot)), C=2*Math.PI*9, pz=st.paused();
   return `<span class="di-st"><span class="di-dot${pz?' p':''}"></span><svg class="di-ring" viewBox="0 0 22 22"><circle cx="11" cy="11" r="9" fill="none" stroke="currentColor" stroke-opacity=".2" stroke-width="3"/><circle cx="11" cy="11" r="9" fill="none" stroke="#ff9f0a" stroke-width="3" stroke-linecap="round" stroke-dasharray="${(f*C).toFixed(1)} ${C}" transform="rotate(-90 11 11)"/></svg><b style="font-size:13px">${pz?'Paused':'Studying'}</b></span><span class="di-tm">${E(st.fmt(left))}</span><span class="di-ch" style="opacity:.6">${st.s.minutes} min</span>`; }
+function go(){ const p=P(), ph=el.querySelector('.di-c')?.dataset.ph, hl=host()?H.data?.league?.id:null;
+  const stockH=t=>hl?hostHref(hl,'stock',t):'#stock-'+t;
+  if(ph==='study'){ location.hash='#study'; return; }
+  let m=p.mode; if(m==='me'&&!realMe()) m='index';
+  if(m==='me'){ location.hash=stockH(realMe().ticker); return; }
+  if(m==='stock'){ const s=S.players.find(x=>x.ticker===p.ticker)||realMe()||S.players[0]; if(s){ location.hash=stockH(s.ticker); return; } }
+  if(m==='fund'){ location.hash=hl?hostHref(hl,'index'):'#fund'; return; }
+  if(m==='league'&&p.league&&p.league!==S.active){ const ls=document.getElementById('lsel'); if(ls&&[...ls.options].some(o=>o.value===p.league)){ ls.value=p.league; ls.dispatchEvent(new Event('change')); return; } }
+  location.hash=hl?hostHref(hl):'#market'; }
 function draw(){ const p=P(); const on=ok()&&!p.hide; document.body.classList.toggle('di-on',on); if(!on){ el.classList.add('hidden'); return; } el.classList.remove('hidden');
   el.className=el.className.replace(/\b(glass|black|bottom)\b/g,'').trim(); el.classList.add(p.style); if(p.pos==='bottom') el.classList.add('bottom');
   el.style.setProperty('--di-op',p.opacity); tint(p.tint); place();
   const c=el.querySelector('.di-c'), ss=studyNow(), ph=ss?Math.floor(Date.now()/5000)%2:0, key=ph?'study':'info';
   if(c.dataset.ph&&c.dataset.ph!==key){ c.classList.remove('di-swap'); void c.offsetWidth; c.classList.add('di-swap'); } c.dataset.ph=key;
-  c.innerHTML=ph?studyPill(ss):pill(data(p)); el.setAttribute('aria-label',ph?'Study session running. Tap to customize the island.':'Live ticker. Tap to customize.'); if(!el.classList.contains('open')){ el.style.setProperty('--di-w',Math.ceil(c.offsetWidth+1)+'px'); } }
+  c.innerHTML=(ph?studyPill(ss):pill(data(p)))+'<span class="di-g" role="button" aria-label="Customize the Dynamic Island" title="Customize">⚙︎</span>'; el.setAttribute('aria-label',(ph?'Study session running. Press Enter to open it':'Live ticker. Press Enter to open it')+', Space to customize.'); el.title='Click to open · hold or right-click to customize'; if(!el.classList.contains('open')){ el.style.setProperty('--di-w',Math.ceil(c.offsetWidth+1)+'px'); } }
 function panel(){ const p=P(), b=(k,v,t)=>`<button data-k="${k}" data-v="${v}" class="${String(p[k])===String(v)?'on':''}">${t}</button>`;
   const ps=[...S.players].sort((a,b)=>a.ticker.localeCompare(b.ticker)), lg=host()?[]:S.mine.filter(m=>S.leagues[m.league_id]);
   el.querySelector('.di-p').innerHTML=`<div class="di-hd"><b>Dynamic Island</b><button class="di-x" aria-label="Close">✕</button></div>
@@ -3521,11 +3530,11 @@ let diT=null, diX=0, diY=0, diLP=false;
 el.addEventListener('pointerdown',ev=>{ if(el.classList.contains('open')) return; diX=ev.clientX; diY=ev.clientY; diLP=false; clearTimeout(diT);
   diT=setTimeout(()=>{ diLP=true; navigator.vibrate&&navigator.vibrate(12); open(); },420); });
 el.addEventListener('pointermove',ev=>{ if(Math.hypot(ev.clientX-diX,ev.clientY-diY)>10) clearTimeout(diT); });
-el.addEventListener('pointerup',ev=>{ clearTimeout(diT); if(el.classList.contains('open')||diLP) return; if(Math.hypot(ev.clientX-diX,ev.clientY-diY)<=10){ ev.preventDefault(); open(); } });
+el.addEventListener('pointerup',ev=>{ clearTimeout(diT); if(el.classList.contains('open')||diLP) return; if(Math.hypot(ev.clientX-diX,ev.clientY-diY)<=10){ ev.preventDefault(); if(ev.target.closest('.di-g')) open(); else go(); } });
 el.addEventListener('pointercancel',()=>clearTimeout(diT));
-el.addEventListener('contextmenu',ev=>ev.preventDefault());
+el.addEventListener('contextmenu',ev=>{ ev.preventDefault(); if(!el.classList.contains('open')&&!diLP){ clearTimeout(diT); open(); } });
 el.addEventListener('click',ev=>{ ev.stopPropagation(); });
-el.addEventListener('keydown',ev=>{ if((ev.key==='Enter'||ev.key===' ')&&!el.classList.contains('open')){ ev.preventDefault(); open(); } if(ev.key==='Escape') close(); });
+el.addEventListener('keydown',ev=>{ if(ev.key==='Enter'&&!el.classList.contains('open')){ ev.preventDefault(); go(); } if(ev.key===' '&&!el.classList.contains('open')){ ev.preventDefault(); open(); } if(ev.key==='Escape') close(); });
 document.addEventListener('pointerdown',ev=>{ if(el.classList.contains('open')&&!el.contains(ev.target)&&!ev.target.closest('#di')&&!ev.target.closest('.di-warn')) close(); });
 /* Settings page toggle */
 function syncSettings(){ const v=document.getElementById('view'); if(!v||!/^#settings/.test(location.hash)) return; const g=v.querySelector('.set-grid'); if(!g) return;
@@ -3644,6 +3653,9 @@ addEventListener('hashchange',()=>setTimeout(syncSettings,0));
 #di:not(.open):hover{transform:translateX(-50%) scale(1.04)}#di:not(.open):active{transform:translateX(-50%) scale(.96)}
 #di.open{overflow-y:auto;width:min(380px,calc(100vw - 20px));height:var(--di-h,420px);border-radius:34px;cursor:default}
 #di.hidden{display:none}
+#di .di-g{display:none;width:20px;height:20px;border-radius:50%;place-items:center;font-size:12px;background:rgba(255,255,255,.18);margin-left:-2px;cursor:pointer}
+@media(hover:hover){#di:hover .di-g{display:grid}}
+#di.di-light .di-g{background:rgba(0,0,0,.1)}
 #di .di-tn{position:absolute;inset:0;border-radius:inherit;background:var(--di-tc,transparent);pointer-events:none;transition:background .15s}
 #di .di-tw{display:flex;align-items:center;gap:8px;font:600 11px system-ui;opacity:.75}#di .di-tw input{flex:1}
 #di .di-tr{-webkit-appearance:none;appearance:none;height:8px;border-radius:99px;background:linear-gradient(90deg,#000,#888,#fff);box-shadow:inset 0 0 0 1px rgba(128,128,128,.5)}
