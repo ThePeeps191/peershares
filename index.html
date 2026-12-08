@@ -510,9 +510,9 @@ const RULE_KEYS = ['grade_scale','filings_day','move_cap','daily_cap','hold_hour
 const PRESET_KEYS = RULE_KEYS.filter(k=>k!=='max_players' && !MARKET_KEYS.includes(k) && !TRADE_KEYS.includes(k));
 const NOISE_EVERY = [0,1,2,4,6];
 const PRESETS = {
-  fair:  {name:'Fair play', blurb:'The standard rules. Big swings, honest marks, hard to game.', grade_scale:1, filings_day:8, move_cap:200, daily_cap:300, hold_hours:6, position_cap:500, dividend:50},
+  fair:  {name:'Fair play', blurb:'The standard rules. Big swings, honest marks, hard to game. Any league within these limits counts as Fair play.', grade_scale:1, filings_day:8, move_cap:200, daily_cap:1000, hold_hours:6, position_cap:500, dividend:50},
   strict:{name:'Strict', blurb:'For serious study pacts. Calmer prices, no flipping.', grade_scale:1, filings_day:4, move_cap:50, daily_cap:100, hold_hours:24, position_cap:300, dividend:50},
-  chaos: {name:'Chaos', blurb:'Anything goes. Five-baggers, instant flips, fat dividends.', grade_scale:1, filings_day:30, move_cap:400, daily_cap:900, hold_hours:0, position_cap:5000, dividend:80},
+  chaos: {name:'Chaos', blurb:'Anything goes. No limits on filings, price moves or position size. Owners can set their own.', grade_scale:1, filings_day:1000000, move_cap:1000000, daily_cap:1000000, hold_hours:0, position_cap:1000000000, dividend:80},
 };
 /* ---------- growth model (same numbers as private.grade_move in the database) ----------
    surprise z = (score − usual) ÷ your usual swing (σ, at least 5 points)
@@ -531,12 +531,12 @@ const lpct = r => (Math.exp(r)-1)*100;
 const mult = r => { const m=Math.exp(r); return m>=1 ? '×'+m.toFixed(2) : '÷'+(1/m).toFixed(2); };
 const RULE_DEFAULTS = {...PRESETS.fair, max_players:40, baseline_n:10, noise_pct:1, noise_hours:1, cooldown:30, fee:1};
 const RULE_INFO = {
-  grade_scale:{label:'Grade scaling', min:0.5, max:2, step:0.05, unit:'×'},
-  filings_day:{label:'Filings that move prices, per day', min:1, max:30, step:1, unit:''},
-  move_cap:{label:'Biggest rise from one filing', min:15, max:400, step:5, unit:'%'},
-  daily_cap:{label:'Biggest rise from grades, per day', min:100, max:900, step:10, unit:'%'},
+  grade_scale:{label:'Grade scaling', min:0.5, max:10, step:0.05, unit:'×'},
+  filings_day:{label:'Filings that move prices, per day', min:1, max:1000000, step:1, unit:''},
+  move_cap:{label:'Biggest rise from one filing', min:15, max:1000000, step:5, unit:'%'},
+  daily_cap:{label:'Biggest rise from grades, per day', min:100, max:1000000, step:10, unit:'%'},
   hold_hours:{label:'Hold time before selling', min:0, max:48, step:1, unit:' h'},
-  position_cap:{label:'Most shares of one player', min:50, max:5000, step:50, unit:''},
+  position_cap:{label:'Most shares of one player', min:50, max:1000000000, step:50, unit:''},
   dividend:{label:'Dividend payout (of earnings)', min:0, max:100, step:5, unit:'%'},
   max_players:{label:'Max players', min:1, max:100, step:1, unit:''},
   baseline_n:{label:'Usual = average of last … marks', min:5, max:50, step:1, unit:''},
@@ -546,10 +546,12 @@ const RULE_INFO = {
   fee:{label:'Trading fee', min:0, max:5, step:0.1, unit:'%'},
 };
 const rulesOf = L => L ? ('rules' in L && L.rules ? Object.fromEntries(RULE_KEYS.map(k=>[k, Number(L.rules[k] ?? RULE_DEFAULTS[k])])) : Object.fromEntries(RULE_KEYS.map(k=>[k, Number(L['rule_'+k] ?? RULE_DEFAULTS[k])]))) : {...RULE_DEFAULTS};
-const presetOf = r => Object.keys(PRESETS).find(k=>PRESET_KEYS.every(x=>Number(PRESETS[k][x])===Number(r[x])));
+// presets are limits: Strict if every rule is within Strict's limits, else Fair play if within Fair's, else Chaos (same as private.preset_rank)
+const presetOf = r => { const n=k=>Number(r[k]), within=P=>n('grade_scale')<=P.grade_scale&&n('filings_day')<=P.filings_day&&n('move_cap')<=P.move_cap&&n('daily_cap')<=P.daily_cap&&n('hold_hours')>=P.hold_hours&&n('position_cap')<=P.position_cap&&n('dividend')<=P.dividend;
+  return within(PRESETS.strict)?'strict':within(PRESETS.fair)?'fair':'chaos'; };
 const scaleText = v => `${+Number(v).toFixed(2)}×`;
 const rulesBadge = r => { const k=presetOf(r); return `<span class="tag ${k==='chaos'?'vote':''}">${k?PRESETS[k].name:'Custom rules'}</span>`; };
-const ruleText = (k,v) => k==='cooldown' ? (v ? `one trade every ${v} s` : 'none') : k==='fee' ? (v ? `${v}% of every trade` : 'none') : k==='baseline_n' ? `average of last ${v} marks` : k==='noise_pct' ? (v ? `up to ±${v}%` : 'off') : k==='noise_hours' ? (v ? `every ${v===1?'hour':v+' hours'}, 7 AM–10 PM` : 'off') : k==='grade_scale' ? (v===1 ? '1× (standard)' : `${scaleText(v)} ${v<1?'(steadier stocks)':'(wilder stocks)'}`) : k==='max_players' ? `${v} player${v===1?'':'s'}` : k==='hold_hours' ? (v ? `${v} hour${v===1?'':'s'}` : 'none') : k==='position_cap' ? `${num(v)} shares` : k==='filings_day' ? `${v} a day` : k==='move_cap' ? `+${v}% (×${+(1+v/100).toFixed(2)}, or ÷${+(1+v/100).toFixed(2)} down)` : k==='daily_cap' ? `+${v}% (×${+(1+v/100).toFixed(2)})` : k==='dividend' ? `${v}% of earnings, weekly` : `${v}%`;
+const ruleText = (k,v) => (/^(filings_day|move_cap|daily_cap|position_cap)$/.test(k) && Number(v)>=1e6) ? 'no limit' : k==='cooldown' ? (v ? `one trade every ${v} s` : 'none') : k==='fee' ? (v ? `${v}% of every trade` : 'none') : k==='baseline_n' ? `average of last ${v} marks` : k==='noise_pct' ? (v ? `up to ±${v}%` : 'off') : k==='noise_hours' ? (v ? `every ${v===1?'hour':v+' hours'}, 7 AM–10 PM` : 'off') : k==='grade_scale' ? (v===1 ? '1× (standard)' : `${scaleText(v)} ${v<1?'(steadier stocks)':'(wilder stocks)'}`) : k==='max_players' ? `${v} player${v===1?'':'s'}` : k==='hold_hours' ? (v ? `${v} hour${v===1?'':'s'}` : 'none') : k==='position_cap' ? `${num(v)} shares` : k==='filings_day' ? `${v} a day` : k==='move_cap' ? `+${v}% (×${+(1+v/100).toFixed(2)}, or ÷${+(1+v/100).toFixed(2)} down)` : k==='daily_cap' ? `+${v}% (×${+(1+v/100).toFixed(2)})` : k==='dividend' ? `${v}% of earnings, weekly` : `${v}%`;
 const COMMON_SUBJECTS = ['Math','English','Science','Social Studies','Physics','Chemistry','Biology','French','Spanish','Phys Ed','Health','Computer Science','Art','Music','Drama','CTS'];
 const mySubjects = () => S.subj?.subjects || [];
 const takes = subject => mySubjects().includes(initcap(subject));
@@ -2342,7 +2344,7 @@ function viewLeagueSettings(){
      ${sw('sBears', bearRules(L).on, 'Allow bear positions', 'Players can bet that someone else\'s stock will fall, risking only what they put up. Nobody sees who holds them. Turning this off stops new ones; open ones stay until they close or expire.', strict)}
      ${strict?'':'<button class="btn primary" id="sBearsSave" style="margin-top:10px">Save</button>'}</section>
    ${(()=>{ const okPre=pre==='strict'||pre==='fair'; return `<section class="panel"><h2>Player reports for league staff</h2>
-     <p class="hint" style="margin-top:0">${okPre?'Lets you and your co-leagues click any player\'s name or ticker to open a read-only report: their flags, suspicious patterns, trades, filings, holdings and graphs. Players never see this. Off until you turn it on.':'Only Strict and Fair play leagues can use player reports. Chaos and custom-rule leagues can\'t turn this on.'}</p>
+     <p class="hint" style="margin-top:0">${okPre?'Lets you and your co-leagues click any player\'s name or ticker to open a read-only report: their flags, suspicious patterns, trades, filings, holdings and graphs. Players never see this. Off until you turn it on.':'Only Strict and Fair play leagues can use player reports. Chaos leagues can\'t turn this on.'}</p>
      ${sw('sInspect', okPre&&!!L.staff_inspect, 'Allow player reports for the commissioner and co-leagues', 'Read-only. Nobody can trade or change anything from a report.', !okPre)}
      ${okPre?'<button class="btn primary" id="sInspectSave" style="margin-top:10px">Save</button>':''}</section>`; })()}
   </div>`;
@@ -3436,7 +3438,7 @@ async function openPI(pid){ const p=S.byId[pid]; if(!p) return; const cur=docume
     const args=x.kind==='flag'?{ p_league:lid(), p_player:pid, p_pattern:x.rule, p_summary:x.rule, p_flag:x.f.id }:{ p_league:lid(), p_player:pid, p_pattern:x.rule, p_summary:x.rule+': '+tmp.textContent, p_events:x.cheat.events, p_trades:x.cheat.trades };
     const { error } = await sb.rpc('mark_cheat', args); if(error){ b.disabled=false; toast(msgOf(error),true); return; } after('Marked as cheating. Corrections applied.'); });
   sh.querySelectorAll('[data-clear]').forEach(b=>b.onclick=async ev=>{ ev.stopPropagation();
-    if(!confirm('Clear this flag?\n\nIt moves back to "Suspicious history" (kept at high level). Its corrections are undone, nobody's top-ups are taken back, and anyone the undo would leave worse off is topped up in cash.')) return;
+    if(!confirm('Clear this flag?\n\nIt moves back to "Suspicious history" (kept at high level). Its corrections are undone, no top-ups are taken back from anyone, and anyone the undo would leave worse off is topped up in cash.')) return;
     b.disabled=true; const { error } = await sb.rpc('clear_cheat',{ p_flag:Number(b.dataset.clear) }); if(error){ b.disabled=false; toast(msgOf(error),true); return; } after('Cleared. Moved back to Suspicious history.'); });
   const tog=r=>{ const d=r.nextElementSibling; if(!d?.classList.contains('pi-drow')) return; d.hidden=!d.hidden; r.classList.toggle('open',!d.hidden); };
   sh.querySelectorAll('tr.pi-exp').forEach(r=>{ r.onclick=ev=>{ if(ev.target.closest('.pi-name,a')) return; tog(r); }; r.onkeydown=ev=>{ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); tog(r); } }; });
