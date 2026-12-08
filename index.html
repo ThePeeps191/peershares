@@ -3471,7 +3471,15 @@ function data(p){ try{
  }catch(e){ return {tk:S.me?.ticker||'—',px:S.me?.price}; } }
 const pill=d=>`<span class="di-tk" style="--h:${Number(d.h)||210}">${E(d.tk)}</span>${d.vals?spark(d.vals):d.rank?`<span class="di-ch" style="opacity:.75;max-width:110px;overflow:hidden;text-overflow:ellipsis">${d.rank}</span>`:''}<span class="di-px">${fm(d.px)}</span>${d.c!=null?chg(d.c):''}`;
 function tint(t){ t=Number(t)||0; el.style.setProperty('--di-tc',t<0?`rgba(0,0,0,${(-t*.85).toFixed(3)})`:`rgba(255,255,255,${(t*.85).toFixed(3)})`); el.classList.toggle('di-light',t>.35); }
-function studyNow(){ try{ return typeof study!=='undefined'&&study.s?study:null; }catch(e){ return null; } }
+function studyNow(){ try{
+  if(typeof study!=='undefined'&&study.s) return study;
+  if(host()) return null;
+  // a session that's running but not ticking on this page (started on another device/tab, or before this page loaded)
+  const act=(S.sessions||[]).find(x=>x.status==='active'&&x.started_at); if(!act) return null;
+  const tot=act.minutes*60000, el=Math.max(0,Date.now()-new Date(act.started_at).getTime());
+  if(el>=tot+10*60000) return null;
+  return {s:{minutes:act.minutes,elapsed:Math.min(el,tot)},remaining:()=>Math.max(0,tot-Math.min(el,tot)),fmt:m=>study.fmt(m),paused:()=>false};
+ }catch(e){ return null; } }
 function studyPill(st){ const tot=st.s.minutes*60000, left=st.remaining(), f=Math.max(0,Math.min(1,1-left/tot)), C=2*Math.PI*9, pz=st.paused();
   return `<span class="di-st"><span class="di-dot${pz?' p':''}"></span><svg class="di-ring" viewBox="0 0 22 22"><circle cx="11" cy="11" r="9" fill="none" stroke="currentColor" stroke-opacity=".2" stroke-width="3"/><circle cx="11" cy="11" r="9" fill="none" stroke="#ff9f0a" stroke-width="3" stroke-linecap="round" stroke-dasharray="${(f*C).toFixed(1)} ${C}" transform="rotate(-90 11 11)"/></svg><b style="font-size:13px">${pz?'Paused':'Studying'}</b></span><span class="di-tm">${E(st.fmt(left))}</span><span class="di-ch" style="opacity:.6">${st.s.minutes} min</span>`; }
 function draw(){ const p=P(); const on=ok()&&!p.hide; document.body.classList.toggle('di-on',on); if(!on){ el.classList.add('hidden'); return; } el.classList.remove('hidden');
