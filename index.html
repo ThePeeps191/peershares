@@ -45,6 +45,8 @@ input{caret-color:var(--accent);accent-color:var(--accent)}::placeholder{color:v
 .tri{width:.62em;height:.62em;fill:currentColor;margin-right:.28em;vertical-align:.02em}.tri.dn{transform:rotate(180deg)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+  .pc svg,.pcf svg{cursor:grab;touch-action:pan-y;user-select:none}
+  .pc-dragging svg{cursor:grabbing}
 </style>
 </head>
 <body>
@@ -1013,7 +1015,7 @@ function drawChart(fig, obs=S.observers){
     const W=svg.clientWidth, H=svg.clientHeight; if(!W||!H) return;
     const iv=fig._iv||pcIv(), small=H<220, R=small?52:62, L=6, T=(fig.querySelector('.pc-iv')?(small?36:40):(small?24:34))+(fig.querySelector('.pc-sty')?34:0), B=small?18:22;
     const sty=fig.querySelector('.pc-sty')?cStyle():'candles', asPct=!!fig.querySelector('.pc-sty') && cOpt('pct');
-    let C=candlesFromPts(all, iv, fig._n?Math.round(fig._n):(W<520?40:(small?60:100))); const fmt=asPct ? v=>(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(Math.abs(v)>=100?0:1)+'%' : v=>v>=1000?Math.round(v).toLocaleString():v.toFixed(2);
+    const zN=fig._n?Math.round(fig._n):(W<520?40:(small?60:100)); let C=pcWin(fig, candlesFromPts(all, iv, zN+Math.round(fig._off||0)), zN); const fmt=asPct ? v=>(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(Math.abs(v)>=100?0:1)+'%' : v=>v>=1000?Math.round(v).toLocaleString():v.toFixed(2);
     if(asPct && C.length){ const b0=C[0].o||1, tv=v=>(v/b0-1)*100; C=C.map(c=>({...c, o:tv(c.o), h:tv(c.h), l:tv(c.l), c:tv(c.c)})); }
     if(!C.length){ svg.innerHTML=''; if(leg) leg.innerHTML=''; return; }
     let lo=Math.min(...C.map(c=>c.l)), hi=Math.max(...C.map(c=>c.h)); const pad=Math.max((hi-lo)*.1, Math.abs(hi)*.01, .5); lo=asPct?lo-pad:Math.max(0,lo-pad); hi+=pad;
@@ -1131,8 +1133,11 @@ function pcHTML(pid, label){
 }
 document.addEventListener('click', e=>{ const b=e.target.closest('[data-pciv]'); if(!b) return; S.ui.pcIv=b.dataset.pciv; store.set('ps-pciv', S.ui.pcIv);
   for(const x of document.querySelectorAll('[data-pciv]')) x.setAttribute('aria-pressed', x.dataset.pciv===S.ui.pcIv);
-  for(const f of document.querySelectorAll('.pc,.pcf')){ f._iv=null; f._n=null; f._draw?.(); } });
+  for(const f of document.querySelectorAll('.pc,.pcf')){ f._iv=null; f._n=null; f._off=0; f._draw?.(); } });
 /* scroll / pinch on a chart zooms the time line; past a limit it steps to the next candle size (1M → 1H → 4H → 1D) */
+/* keep a window of n candles that ends `_off` candles before now (drag to pan back) */
+function pcWin(f, C, n){ const maxOff=Math.max(0, C.length-n); if((f._off||0)>maxOff) f._off=maxOff; const off=Math.round(f._off||0);
+  return C.slice(Math.max(0, C.length-off-n), C.length-off); }
 const PC_ZMIN=12, PC_ZMAX=160, PC_ZMAX_1D=400;
 document.addEventListener('wheel', e=>{
   const f=e.target.closest('.pc,.pcf'); if(!f || !e.target.closest('svg') || !f._draw) return;
@@ -1140,20 +1145,32 @@ document.addEventListener('wheel', e=>{
   const ks=Object.keys(PC_IV); let iv=f._iv||pcIv(), k=ks.indexOf(iv);
   const W=f.querySelector('svg').clientWidth||600, def=f.classList.contains('pc')?(W<520?60:120):(W<520?40:100);
   let n=(f._n||def)*Math.exp(Math.max(-1,Math.min(1,(e.deltaY||e.deltaX)/(e.ctrlKey?40:250))));
-  if(n>PC_ZMAX && k<ks.length-1){ const nx=ks[k+1]; n=Math.max(PC_ZMIN*2, n*PC_IV[iv]/PC_IV[nx]); iv=nx; }
-  else if(n<PC_ZMIN && k>0){ const pv=ks[k-1]; n=Math.min(PC_ZMAX/2, n*PC_IV[iv]/PC_IV[pv]); iv=pv; }
+  if(n>PC_ZMAX && k<ks.length-1){ const nx=ks[k+1]; f._off=(f._off||0)*PC_IV[iv]/PC_IV[nx]; n=Math.max(PC_ZMIN*2, n*PC_IV[iv]/PC_IV[nx]); iv=nx; }
+  else if(n<PC_ZMIN && k>0){ const pv=ks[k-1]; f._off=(f._off||0)*PC_IV[iv]/PC_IV[pv]; n=Math.min(PC_ZMAX/2, n*PC_IV[iv]/PC_IV[pv]); iv=pv; }
   n=Math.max(PC_ZMIN, Math.min(iv==='1D'?PC_ZMAX_1D:PC_ZMAX, n));
   f._iv=iv; f._n=n;
   for(const x of f.querySelectorAll('[data-pciv]')) x.setAttribute('aria-pressed', x.dataset.pciv===iv);
   f._draw();
 }, {passive:false});
+/* drag a chart left/right to pan through time; double-click jumps back to now */
+let pcDrag=null;
+document.addEventListener('pointerdown', e=>{ const f=e.target.closest('.pc,.pcf'), svg=e.target.closest('svg'); if(!f || !svg || !f._draw || e.button) return;
+  const W=svg.clientWidth||600, def=f.classList.contains('pc')?(W<520?60:120):(W<520?40:100);
+  pcDrag={f, x:e.clientX, off:f._off||0, per:(f._n||def)/Math.max(100,W-70), moved:false, raf:0}; });
+document.addEventListener('pointermove', e=>{ const d=pcDrag; if(!d) return; const dx=e.clientX-d.x; if(!d.moved && Math.abs(dx)<4) return;
+  d.moved=true; d.f.classList.add('pc-dragging'); d.f._off=Math.max(0, d.off+dx*d.per);
+  if(!d.raf) d.raf=requestAnimationFrame(()=>{ d.raf=0; d.f._draw(); }); });
+const pcDragEnd=()=>{ if(!pcDrag) return; const d=pcDrag; pcDrag=null; d.f.classList.remove('pc-dragging');
+  if(d.moved){ const stop=ev=>{ ev.stopPropagation(); ev.preventDefault(); }; document.addEventListener('click', stop, {capture:true, once:true}); setTimeout(()=>document.removeEventListener('click', stop, {capture:true}), 0); } };
+document.addEventListener('pointerup', pcDragEnd); document.addEventListener('pointercancel', pcDragEnd);
+document.addEventListener('dblclick', e=>{ const f=e.target.closest('.pc,.pcf'); if(!f || !e.target.closest('svg') || !f._draw) return; f._off=0; f._draw(); });
 
 function pcMount(obs=S.observers){ for(const f of document.querySelectorAll('.pc[data-pc]')) pcDraw(f, obs); }
 function pcDraw(box, obs){
   const svg=box.querySelector('svg'), leg=box.querySelector('.pc-leg'), tbl=box.querySelector('.pc-tbl'), pid=box.dataset.pc, p=S.byId[pid] || (pid===IDX ? idxPseudo() : isLevPid(pid) ? levPseudoOf(pid) : null);
   const draw=()=>{
     const W=svg.clientWidth; let H=svg.clientHeight; if(!W||!p) return;
-    const iv=box._iv||pcIv(), C=pcCandles(pid, iv, box._n?Math.round(box._n):(W<520?60:120)), R=62, L=8, T=(feat('ma')||feat('vwap')||feat('compare')?58:40)+(W<600?30:0), mainH=360+(W<600?30:0), B=24;
+    const iv=box._iv||pcIv(), zN=box._n?Math.round(box._n):(W<520?60:120), C=pcWin(box, pcCandles(pid, iv, zN+Math.round(box._off||0)), zN), R=62, L=8, T=(feat('ma')||feat('vwap')||feat('compare')?58:40)+(W<600?30:0), mainH=360+(W<600?30:0), B=24;
     const tot=mainH+(feat('rsi')?100:0)+(feat('shock')?190:0); if(svg.clientHeight!==tot) svg.style.height=tot+'px';
     H=tot;
     const fmt=v=>v>=1000?Math.round(v).toLocaleString():v.toFixed(2);
