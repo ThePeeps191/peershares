@@ -1000,7 +1000,8 @@ function stepPath(pts, x, y, xEnd){ if(!pts.length) return ''; let d=`M${x(pts[0
 function niceTicks(lo, hi, n){ const span=hi-lo||1, step0=span/n, mag=10**Math.floor(Math.log10(step0)), step=[1,2,2.5,5,10].map(m=>m*mag).find(s=>span/s<=n)||mag*10; const out=[]; for(let v=Math.ceil(lo/step)*step; v<=hi+1e-9; v+=step) out.push(r2(v)); return out; }
 function candlesFromPts(pts, iv, maxN){
   if(!pts.length) return []; const sp=[...pts].sort((a,b)=>a.t-b.t);
-  const last=bucketStart(Date.now(), iv), first=bucketStart(sp[0].t, iv); let i=0, price=sp[0].v; const out=[];
+  const last=bucketStart(Date.now(), iv); let first=bucketStart(sp[0].t, iv), i=0, price=sp[0].v; const out=[];
+  if(iv!=='1D'){ const f0=last-(maxN-1)*PC_IV[iv]; if(f0>first){ first=f0; while(i<sp.length && sp[i].t<first){ price=sp[i].v; i++; } } }
   for(let b=first; b<=last; b=bucketNext(b, iv)){ const e=bucketNext(b, iv), o=price; let h=o, l=o, c=o; const mk=[];
     while(i<sp.length && sp[i].t<e){ const v=sp[i].v; h=Math.max(h,v); l=Math.min(l,v); c=v; if(sp[i].m!==undefined) mk.push(sp[i]); i++; }
     price=c; out.push({t:b,o,h,l,c,mk}); }
@@ -1020,7 +1021,7 @@ function drawChart(fig, obs=S.observers){
     const last=C[n-1], lc=last.c>=last.o?PC.up:PC.down, ticks=niceTicks(lo,hi,small?3:4), step=Math.max(1,Math.ceil(n/(W<520?3:(small?4:6))));
     let s=`<rect width="${W}" height="${H}" fill="#000"/>`;
     s+=ticks.map(v=>`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="${PC.grid}"/><text x="${W-R+7}" y="${y(v)+4}" font-size="11" fill="${PC.axis}">${fmt(v)}</text>`).join('');
-    for(let i=0;i<n;i+=step){ const d=new Date(C[i].t); s+=`<line x1="${x(i)}" x2="${x(i)}" y1="${T-6}" y2="${H-B}" stroke="${PC.grid}"/>`+(small?'':`<text x="${x(i)}" y="${H-6}" text-anchor="middle" font-size="11" fill="${PC.axis}">${esc(iv==='1D'||d.getHours()===0?d.toLocaleDateString('en-CA',{month:'short',day:'numeric'}):d.toLocaleTimeString('en-US',{hour:'numeric'}))}</text>`); }
+    for(let i=0;i<n;i+=step){ const d=new Date(C[i].t); s+=`<line x1="${x(i)}" x2="${x(i)}" y1="${T-6}" y2="${H-B}" stroke="${PC.grid}"/>`+(small?'':`<text x="${x(i)}" y="${H-6}" text-anchor="middle" font-size="11" fill="${PC.axis}">${esc(iv==='1D'||(iv!=='1M'&&d.getHours()===0)?d.toLocaleDateString('en-CA',{month:'short',day:'numeric'}):d.toLocaleTimeString('en-US',iv==='1M'?{hour:'numeric',minute:'2-digit'}:{hour:'numeric'}))}</text>`); }
     s+=`<line x1="${W-R}" x2="${W-R}" y1="0" y2="${H}" stroke="#ffffff1a"/>`;
     if(sty==='line' || sty==='area'){ const d=C.map((c,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(c.c).toFixed(1)).join(''), up=last.c>=C[0].o, col=up?PC.up:PC.down;
       if(sty==='area'){ const gid='ga'+Math.random().toString(36).slice(2,8); s+=`<defs><linearGradient id="${gid}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".35"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs><path d="${d}L${x(n-1).toFixed(1)} ${H-B}L${x(0).toFixed(1)} ${H-B}Z" fill="url(#${gid})"/>`; }
@@ -1036,7 +1037,7 @@ function drawChart(fig, obs=S.observers){
     s+=`<g class="cx" opacity="0"><line class="cxv" y1="${T-6}" y2="${H-B}" stroke="#9598a1" stroke-dasharray="4 4"/><line class="cxh" x1="${L}" x2="${W-R}" stroke="#9598a1" stroke-dasharray="4 4"/><rect class="cxr" x="${W-R+1}" width="${R-2}" height="20" rx="2" fill="#363a45"/><text class="cxt" x="${W-R+5}" font-size="11.5" fill="#fff"></text></g>`;
     svg.innerHTML=s;
     const legend=(c,hover)=>{ if(!leg) return; const col=c.c>=c.o?PC.up:PC.down, ch=c.o?(c.c/c.o-1)*100:0;
-      const when=hover?` · ${esc(iv==='1D'?new Date(c.t).toLocaleDateString('en-CA',{month:'short',day:'numeric'}):new Date(c.t).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric'}))}`:'';
+      const when=hover?` · ${esc(iv==='1D'?new Date(c.t).toLocaleDateString('en-CA',{month:'short',day:'numeric'}):new Date(c.t).toLocaleString('en-US',iv==='1M'?{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}:{month:'short',day:'numeric',hour:'numeric'}))}`:'';
       leg.innerHTML=`<span><b>${esc(name)}</b> · ${iv}${when}</span><span>O <i style="color:${col}">${fmt(c.o)}</i> H <i style="color:${col}">${fmt(c.h)}</i> L <i style="color:${col}">${fmt(c.l)}</i> C <i style="color:${col}">${fmt(c.c)}</i> <i style="color:${col}">${ch>=0?'+':''}${ch.toFixed(2)}%</i></span>${hover&&c.mk.length?`<span class="pc-ev">${c.mk.slice(-2).map(m=>esc(m.label||'')).join(' · ')}</span>`:''}`; };
     legend(last);
     const X=svg.querySelector('.cx');
@@ -1084,7 +1085,7 @@ const FEATURES = [
 ];
 const feat = k => !!(S.league?.chart_features||{})[k];
 const PC = { up:'#00f08a', down:'#ff2e5b', grid:'#ffffff0d', axis:'#787b86', text:'#d1d4dc' };
-const PC_IV = { '1H':36e5, '4H':144e5, '1D':864e5 };
+const PC_IV = { '1M':6e4, '1H':36e5, '4H':144e5, '1D':864e5 };
 const pcIv = () => { const v=S.ui.pcIv || store.get('ps-pciv'); return PC_IV[v] ? v : '4H'; };
 const bucketStart = (t, iv) => iv==='1D' ? new Date(new Date(t).setHours(0,0,0,0)).getTime() : Math.floor(t/PC_IV[iv])*PC_IV[iv];
 const bucketNext = (b, iv) => { if(iv!=='1D') return b+PC_IV[iv]; const d=new Date(b); d.setDate(d.getDate()+1); return d.getTime(); };
@@ -1092,8 +1093,9 @@ const bucketNext = (b, iv) => { if(iv!=='1D') return b+PC_IV[iv]; const d=new Da
 function pcCandles(pid, iv, maxN=120){
   const ev=evOf(pid).filter(e=>e.event!=='study');
   if(!ev.length) return [];
-  const last=bucketStart(Date.now(), iv), first=bucketStart(ev[0].t, iv);
+  const last=bucketStart(Date.now(), iv); let first=bucketStart(ev[0].t, iv);
   let i=0, price=ev[0].old_price || ev[0].new_price || 100;
+  if(iv!=='1D'){ const f0=last-(maxN-1)*PC_IV[iv]; if(f0>first){ first=f0; while(i<ev.length && ev[i].t<first){ price=ev[i].new_price; i++; } } }
   const trades=(pid===IDX ? (S.idxTrades||[]) : isLevPid(pid) ? (S.levTrades||[]).filter(t=>t.fund_id===Number(pid.slice(4))) : S.trades.filter(t=>t.stock_id===pid)).map(t=>({t:new Date(t.created_at).getTime(), sh:Number(t.shares), px:Number(t.price)}));
   const out=[];
   for(let b=first; b<=last; b=bucketNext(b, iv)){
@@ -1154,7 +1156,7 @@ function pcDraw(box, obs){
     const ticks=niceTicks(lo,hi,5), last=C[n-1], lastUp=last.c>=last.o, lastCol=lastUp?PC.up:PC.down;
     const line=(s,col,w=1.4,dash='')=>{ let d='', on=false; s.forEach((v,i)=>{ if(v==null){ on=false; return; } d+=(on?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1); on=true; }); return d?`<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" ${dash?`stroke-dasharray="${dash}"`:''}/>`:''; };
     const tl=[]; const step=Math.max(1, Math.ceil(n/(W<520?4:7)));
-    for(let i=0;i<n;i+=step){ const d=new Date(C[i].t); tl.push(`<text x="${x(i)}" y="${mainH-7}" text-anchor="middle" font-size="11" fill="${PC.axis}">${iv==='1D'?esc(d.toLocaleDateString('en-CA',{month:'short',day:'numeric'})):esc(d.getHours()===0?d.toLocaleDateString('en-CA',{month:'short',day:'numeric'}):d.toLocaleTimeString('en-US',{hour:'numeric'}))}</text>`); }
+    for(let i=0;i<n;i+=step){ const d=new Date(C[i].t); tl.push(`<text x="${x(i)}" y="${mainH-7}" text-anchor="middle" font-size="11" fill="${PC.axis}">${iv==='1D'?esc(d.toLocaleDateString('en-CA',{month:'short',day:'numeric'})):esc((iv!=='1M'&&d.getHours()===0)?d.toLocaleDateString('en-CA',{month:'short',day:'numeric'}):d.toLocaleTimeString('en-US',iv==='1M'?{hour:'numeric',minute:'2-digit'}:{hour:'numeric'}))}</text>`); }
     const vmax=Math.max(1,...C.map(c=>c.vol));
     let s=`<rect x="0" y="0" width="${W}" height="${H}" fill="#000"/>`;
     s+=ticks.map(v=>`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="${PC.grid}"/><text x="${W-R+8}" y="${y(v)+4}" font-size="11" fill="${PC.axis}">${fmt(v)}</text>`).join('');
