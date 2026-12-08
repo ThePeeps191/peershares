@@ -493,6 +493,52 @@ dialog h2{margin-bottom:8px}
 @keyframes drop{from{transform:translateY(-120%);opacity:0}}
 .boot{padding:80px 20px;color:var(--mute);font-size:19px;text-align:center}
 </style>
+<style>
+/* ===== SCHOOLS: onboarding, search bars, tutorial ===== */
+.onb{max-width:760px;margin:0 auto}
+.onb .panel{margin-top:16px}
+.onb-inv{border:2px dashed var(--accent)}
+.onb-alt h2{font-size:20px}
+.onb-first{border:2px solid var(--up)}
+.onb-first h2{margin:6px 0 4px}
+.onb-more,.onb-code{margin-top:16px}
+.sl-list{margin-top:8px}
+.sp{display:grid;gap:18px}
+.sp-step{display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;align-items:start}
+.sp-n{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--ink);color:var(--bg);font-family:var(--cond);font-weight:800;font-size:19px;margin-top:38px}
+.sp-f label{margin-top:4px}
+.sp-list{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:4px;max-height:360px;overflow:auto;overscroll-behavior:contain}
+.sp-list:empty{display:none}
+.sp-opt{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;width:100%;text-align:left;border:0;border-radius:12px;padding:10px 12px;background:var(--card2);color:var(--ink);font:inherit;cursor:pointer}
+.sp-opt:hover,.sp-opt:focus-visible{background:color-mix(in srgb,var(--card2),var(--accent) 16%)}
+.sp-opt b{flex:1 1 100%;font-size:15px}
+.sp-opt .muted{font-size:13px;margin-right:auto}
+.sp-alt{background:transparent;box-shadow:inset 0 0 0 1.5px var(--line)}
+.sp-wait{padding:10px 12px;color:var(--mute);font-size:14px}
+.sp-none{padding:10px 12px;border-radius:12px;background:var(--card2)}
+.sp-none p{margin:0 0 8px}
+.sp-chosen{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 14px;border-radius:12px;background:var(--you);margin-top:6px}
+.tag.ok{background:color-mix(in srgb,var(--up) 18%,transparent);color:var(--up)}
+kbd{font:700 12px/1 Figtree,system-ui,sans-serif;padding:3px 7px;border-radius:6px;border:1.5px solid var(--line);background:var(--card2)}
+.hub-school{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:16px}
+.ls-school{display:grid;gap:12px}
+.ls-acts{display:flex;gap:8px;flex-wrap:wrap}
+/* tutorial */
+.tr{position:fixed;inset:0;z-index:10050;background:transparent}
+.tr-hole{position:fixed;border-radius:14px;box-shadow:0 0 0 3px var(--accent),0 0 0 9999px #000000b8;transition:all .3s var(--ease);pointer-events:none}
+.tr:has(.tr-hole[hidden]){background:#000000b8}
+.tr-skip{position:fixed;top:max(12px,env(safe-area-inset-top));right:12px;z-index:2;min-height:48px;padding:0 22px;border:0;border-radius:999px;background:#fff;color:#000;font:800 17px Figtree,system-ui,sans-serif;cursor:pointer;box-shadow:0 8px 24px #0008}
+.tr-skip:hover{background:#f7da45}
+.tr-card{position:fixed;background:var(--card);color:var(--ink);border-radius:20px;padding:18px 18px 14px;box-shadow:0 24px 60px -12px #000c;transition:top .3s var(--ease),left .3s var(--ease)}
+.tr-card.mid{left:50%!important;top:50%!important;transform:translate(-50%,-50%);width:min(400px,calc(100vw - 24px))}
+.tr-k{font-size:12px;font-weight:700;color:var(--mute);letter-spacing:.04em;text-transform:uppercase}
+.tr-t{font-size:20px;margin:4px 0 6px}
+.tr-x{margin:0;color:var(--mute);font-size:15px}
+.tr-row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+.tr-skip-in{display:none}
+@media(max-width:720px){.tr>.tr-skip{display:none}.tr-skip-in{display:block;position:static;width:100%;margin-top:12px;box-shadow:none;background:#f7da45}}
+
+</style>
 <dialog id="dlg"><form method="dialog" id="dlgForm"><h2 id="dlgTitle"></h2><div id="dlgBody"></div><p class="err" id="dlgErr" role="alert"></p><div class="dlg-actions"><button class="btn ghost" value="cancel" id="dlgCancel">Cancel</button><button class="btn primary" value="ok" id="dlgOk">OK</button></div></form></dialog>
 <div class="toasts" id="toasts" aria-live="polite" popover="manual"></div>
 <p class="boot" id="boot">Opening the market…</p>
@@ -529,7 +575,7 @@ function gradeMove(score, ref, sigma, momf, w, streak){ let z=0, core=0, drift=0
 const cappedMove = (raw, scale, cap) => { const c=Math.log(1+cap/100); return c*Math.tanh(raw*scale/c); };
 const lpct = r => (Math.exp(r)-1)*100;
 const mult = r => { const m=Math.exp(r); return m>=1 ? '×'+m.toFixed(2) : '÷'+(1/m).toFixed(2); };
-const RULE_DEFAULTS = {...PRESETS.fair, max_players:40, baseline_n:10, noise_pct:1, noise_hours:1, cooldown:30, fee:1};
+const RULE_DEFAULTS = {...PRESETS.fair, max_players:1000000, baseline_n:10, noise_pct:1, noise_hours:1, cooldown:30, fee:1};
 const RULE_INFO = {
   grade_scale:{label:'Grade scaling', min:0.5, max:10, step:0.05, unit:'×'},
   filings_day:{label:'Filings that move prices, per day', min:1, max:1000000, step:1, unit:''},
@@ -538,7 +584,7 @@ const RULE_INFO = {
   hold_hours:{label:'Hold time before selling', min:0, max:48, step:1, unit:' h'},
   position_cap:{label:'Most shares of one player', min:50, max:1000000000, step:50, unit:''},
   dividend:{label:'Dividend payout (of earnings)', min:0, max:100, step:5, unit:'%'},
-  max_players:{label:'Max players', min:1, max:100, step:1, unit:''},
+  max_players:{label:'Max players', min:1, max:1000000, step:1, unit:''},
   baseline_n:{label:'Usual = average of last … marks', min:5, max:50, step:1, unit:''},
   noise_pct:{label:'Market noise, biggest nudge', min:0, max:10, step:0.5, unit:'%'},
   noise_hours:{label:'Market noise runs', min:0, max:6, step:1, unit:''},
@@ -551,7 +597,7 @@ const presetOf = r => { const n=k=>Number(r[k]), within=P=>n('grade_scale')<=P.g
   return within(PRESETS.strict)?'strict':within(PRESETS.fair)?'fair':'chaos'; };
 const scaleText = v => `${+Number(v).toFixed(2)}×`;
 const rulesBadge = r => { const k=presetOf(r); return `<span class="tag ${k==='chaos'?'vote':''}">${k?PRESETS[k].name:'Custom rules'}</span>`; };
-const ruleText = (k,v) => (/^(filings_day|move_cap|daily_cap|position_cap)$/.test(k) && Number(v)>=1e6) ? 'no limit' : k==='cooldown' ? (v ? `one trade every ${v} s` : 'none') : k==='fee' ? (v ? `${v}% of every trade` : 'none') : k==='baseline_n' ? `average of last ${v} marks` : k==='noise_pct' ? (v ? `up to ±${v}%` : 'off') : k==='noise_hours' ? (v ? `every ${v===1?'hour':v+' hours'}, 7 AM–10 PM` : 'off') : k==='grade_scale' ? (v===1 ? '1× (standard)' : `${scaleText(v)} ${v<1?'(steadier stocks)':'(wilder stocks)'}`) : k==='max_players' ? `${v} player${v===1?'':'s'}` : k==='hold_hours' ? (v ? `${v} hour${v===1?'':'s'}` : 'none') : k==='position_cap' ? `${num(v)} shares` : k==='filings_day' ? `${v} a day` : k==='move_cap' ? `+${v}% (×${+(1+v/100).toFixed(2)}, or ÷${+(1+v/100).toFixed(2)} down)` : k==='daily_cap' ? `+${v}% (×${+(1+v/100).toFixed(2)})` : k==='dividend' ? `${v}% of earnings, weekly` : `${v}%`;
+const ruleText = (k,v) => (/^(filings_day|move_cap|daily_cap|position_cap)$/.test(k) && Number(v)>=1e6) ? 'no limit' : k==='cooldown' ? (v ? `one trade every ${v} s` : 'none') : k==='fee' ? (v ? `${v}% of every trade` : 'none') : k==='baseline_n' ? `average of last ${v} marks` : k==='noise_pct' ? (v ? `up to ±${v}%` : 'off') : k==='noise_hours' ? (v ? `every ${v===1?'hour':v+' hours'}, 7 AM–10 PM` : 'off') : k==='grade_scale' ? (v===1 ? '1× (standard)' : `${scaleText(v)} ${v<1?'(steadier stocks)':'(wilder stocks)'}`) : k==='max_players' ? (Number(v)>=1e6 ? 'no limit' : `${v} player${v===1?'':'s'}`) : k==='hold_hours' ? (v ? `${v} hour${v===1?'':'s'}` : 'none') : k==='position_cap' ? `${num(v)} shares` : k==='filings_day' ? `${v} a day` : k==='move_cap' ? `+${v}% (×${+(1+v/100).toFixed(2)}, or ÷${+(1+v/100).toFixed(2)} down)` : k==='daily_cap' ? `+${v}% (×${+(1+v/100).toFixed(2)})` : k==='dividend' ? `${v}% of earnings, weekly` : `${v}%`;
 const COMMON_SUBJECTS = ['Math','English','Science','Social Studies','Physics','Chemistry','Biology','French','Spanish','Phys Ed','Health','Computer Science','Art','Music','Drama','CTS'];
 const mySubjects = () => S.subj?.subjects || [];
 const takes = subject => mySubjects().includes(initcap(subject));
@@ -1059,14 +1105,15 @@ window.addEventListener('hashchange', ()=>{
 function render(){ renderChrome(); renderView(); }
 function renderView(){
   for(const o of S.observers) o.disconnect(); S.observers=[];
-  let r=route(); if(!S.me && r!=='rules' && r!=='admin' && r!=='settings' && !r.startsWith('adm-')) r='leagues';
+  let r=route(); if(needsOnboarding() && !/^(rules|settings|admin|school|leagues)$/.test(r)) r='school';
+  if(!S.me && r!=='rules' && r!=='admin' && r!=='settings' && r!=='school' && !r.startsWith('adm-')) r='leagues';
   const base=r.startsWith('stock-')||r.startsWith('lev-')||r==='fund'?'market':r==='lset'?'league':r;
   for(const a of document.querySelectorAll('.nav a')){ if(a.getAttribute('href')==='#'+base) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); }
   const v=$('#view');
   if(r.startsWith('stock-')) v.innerHTML = viewStock(r.slice(6));
   else if(r.startsWith('lev-')) v.innerHTML = viewLevFund(r.slice(4));
   else if(r.startsWith('adm-')) v.innerHTML = viewAdminLeague(r.slice(4));
-  else v.innerHTML = ({market:viewMarket, portfolio:viewPortfolio, file:viewFile, study:viewStudy, league:viewLeague, leagues:viewHub, rules:viewRules, admin:viewAdmin, fund:viewFund, lset:viewLeagueSettings, settings:viewSettings}[r]||viewMarket)();
+  else v.innerHTML = ({market:viewMarket, portfolio:viewPortfolio, file:viewFile, study:viewStudy, league:viewLeague, leagues:viewHub, rules:viewRules, admin:viewAdmin, fund:viewFund, lset:viewLeagueSettings, settings:viewSettings, school:viewSchool}[r]||viewMarket)();
   for(const t of v.querySelectorAll('table.stack')){ const hs=[...t.querySelectorAll('thead th')].map(th=>th.textContent); for(const tr of t.querySelectorAll('tbody tr')) [...tr.cells].forEach((c,i)=>c.dataset.l=hs[i]||''); }
   mountCharts(); bindView(r); enhanceTables(v);
 }
@@ -2196,7 +2243,7 @@ function viewLeague(){
   const myRank=rows.findIndex(r=>r.p.id===S.me.id)+1, boss=isCommish(), manage=boss&&S.ui.manage, commish=S.players.find(p=>p.user_id===L.created_by);
   return `<div class="head"><h1 style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span class="lg" style="--h:${Number(L.hue)||0};font-size:inherit"><i style="width:.45em;height:.45em;border-radius:.12em"></i>${esc(L.name)}</span></h1>
     ${L.description?`<p class="motto">${esc(L.description)}</p>`:''}
-    <p>You're ${ord(myRank)} of ${rows.length} by net worth. Everyone started at ${money(startNW(L))}. <span class="tag">${L.is_public?'Public':'Private'}</span> ${L.google_only?'<span class="tag">Google only</span> ':''}${L.require_screenshot?'<span class="tag">Screenshots (beta)</span> ':''}${commish?`<span class="tag">Run by ${esc(commish.display_name)}</span>`:''}</p></div>
+    <p>You're ${ord(myRank)} of ${rows.length} by net worth. Everyone started at ${money(startNW(L))}. <span class="tag">${L.is_public?'Public':'Private'}</span> ${L.google_only?'<span class="tag">Google only</span> ':''}${L.require_screenshot?'<span class="tag">Screenshots (beta)</span> ':''}${L.school_id?'<span class="tag" id="lgSchool">School league</span> ':''}${L.password_on?'<span class="tag">Password to join</span> ':''}${commish?`<span class="tag">Run by ${esc(commish.display_name)}</span>`:''}</p></div>
   <div class="grid2">
    <section><div class="scroll"><table><thead><tr><th class="n">Rank</th><th>Player</th><th class="n">Net worth</th><th class="n">Return</th>${manage?'<th></th>':''}</tr></thead><tbody>
     ${rows.map((r,i)=>{const ret=(r.nw/startNW(L)-1)*100; return `<tr class="click ${r.p.id===S.me.id?'me':''}" data-go="#stock-${esc(r.p.ticker)}" tabindex="0"><td class="n"><b>${i+1}</b></td><td><div class="who">${tk(r.p)}<span class="nm">${esc(r.p.display_name)}</span>${lockTag(r.p)}</div></td><td class="n">${money(r.nw)}</td><td class="n ${cls(ret)}">${pct(ret)}</td>${manage?`<td class="n">${r.p.user_id!==S.uid?`<button class="btn small ghost" data-kick="${esc(r.p.id)}">Remove</button>`:''}</td>`:''}</tr>`;}).join('')}
@@ -2204,8 +2251,8 @@ function viewLeague(){
    <div style="display:grid;gap:20px;align-content:start"><div class="panel"><h2>Invite friends</h2><p>${L.is_public?'Anyone can find this league under <b>All leagues</b>, or you can share the code.':'Share this code. Friends create an account, open <b>All leagues</b>, and enter it.'}</p>
     <div class="big" style="letter-spacing:.08em">${esc(L.code)}</div>
     <button class="btn primary" data-copy style="margin-top:14px">Copy invite code</button>
-    <p class="hint">This league holds up to ${rulesOf(L).max_players} players (${S.players.length} now)${S.players.length>=rulesOf(L).max_players?', so it\'s full':''}. Only members can see the stocks in this league.${L.require_approval?' You approve everyone who joins.':''}</p>
-    ${boss?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><a class="btn" href="#lset">League settings</a><button class="btn ghost" id="lCode">New invite code</button><button class="btn ghost" id="lManage" aria-pressed="${!!manage}">${manage?'Done managing':'Manage players'}</button></div>`:''}</div>
+    <p class="hint">${noLimit(rulesOf(L).max_players)?`No player limit (${S.players.length} now)`:`This league holds up to ${rulesOf(L).max_players} players (${S.players.length} now)${S.players.length>=rulesOf(L).max_players?', so it\'s full':''}`}. Only members can see the stocks in this league.${L.require_approval?' You approve everyone who joins.':''}</p>
+    ${boss?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><a class="btn" href="#lset">League settings</a><button class="btn ghost" id="lCode">New invite code</button><button class="btn ghost" id="lManage" aria-pressed="${!!manage}">${manage?'Done managing':'Manage players'}</button></div>`:S.staffOf[S.active]?'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><a class="btn" href="#lset">League settings</a></div>':''}</div>
    ${(()=>{ const r=rulesOf(L), k=presetOf(r); return `<div class="panel"><h2 style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">House rules ${rulesBadge(r)}</h2>
      <p class="hint" style="margin-top:0">${k?PRESETS[k].blurb:'The commissioner has set custom limits for this league.'}</p>
      <dl class="rules">${RULE_KEYS.map(x=>`<div><dt>${RULE_INFO[x].label}</dt><dd>${ruleText(x, r[x])}</dd></div>`).join('')}<div><dt>Index fund</dt><dd>${L.rule_index_fund===false?'closed to new buys':'open'}</dd></div><div><dt>Leveraged funds</dt><dd>${(S.levFunds||[]).length} listed, up to ${fmtMult(maxLev(L))}×${regPreset(L)==='chaos'?(L.allow_player_funds!==false?'; players can create their own':'; commissioner only'):''}</dd></div>${REGS.map(([k,t])=>`<div><dt>${t}</dt><dd>${regOn(L,k)?'on':'off'}</dd></div>`).join('')}<div><dt>Chart extras</dt><dd>${(f=>f.length?esc(f.join(', ')):'none')(FEATURES.filter(([k])=>feat(k)).map(([,t])=>t))}</dd></div></dl>
@@ -2227,6 +2274,8 @@ function viewLeague(){
    <button class="btn ghost" id="lLeave">Leave league</button></section>`;
 }
 function bindLeague(){
+  if(S.league?.school_id) schoolOf(S.league.school_id).then(x=>{ const t=$('#lgSchool'); if(t&&x) t.textContent=x.name; });
+  if(!isCommish() && !(S.active in S.staffOf)) checkStaff(S.active).then(v=>{ if(v && route()==='league') renderView(); });
   const mg=$('#lManage'); if(mg) mg.onclick=()=>{ S.ui.manage=!S.ui.manage; renderView(); };
   const more=$('#lMore'); if(more) more.onclick=()=>{ S.ui.feedAll=true; renderView(); };
   for(const b of document.querySelectorAll('[data-kick]')) b.onclick=e=>{ e.stopPropagation(); const p=S.byId[b.dataset.kick];
@@ -2256,13 +2305,15 @@ function viewHub(){
   const pub=S.publicLeagues.filter(l=>!l.joined);
   return `<div class="head"><h1>${lobby?'Pick a league to play in':'All your leagues'}</h1>
     ${S.isAdmin?'<p><a class="btn small" href="#admin">Front office</a></p>':''}<p>${lobby?'Join a friend\'s league with their invite code, hop into a public league, or start your own.':'Each league has its own cash, prices and shareholders, so money never moves between leagues. Your grades count in all of them.'}</p></div>
+  <div class="panel hub-school"><p style="margin:0">${S.account?.school?`<b>Your school:</b> ${schoolLine(S.account.school)}`:(store.get(onbKey())==='unaffiliated'?'You\'re playing without a school, so here are the public leagues, biggest first.':'Pick your school to see the leagues your classmates are in.')}</p>
+   <a class="btn small" href="#school">${S.account?.school?'Leagues at my school':'Find my school'}</a></div>
   ${lobby?'':`<div class="scroll"><table class="stack"><thead><tr><th>League</th><th>You</th><th class="n">Net worth</th><th class="n">Rank</th><th></th></tr></thead><tbody>
     ${S.mine.map(p=>{ const L=S.leagues[p.league_id], st=S.myStand[p.league_id]||{}; return `<tr class="click ${p.league_id===S.active?'me':''}" data-switch="${esc(p.league_id)}" tabindex="0"><td>${lg(L)} <span class="tag">${L?.is_public?'Public':'Private'}</span></td><td>${tk(p)}</td><td class="n">${money(st.nw)}</td><td class="n">${st.rank?`${ord(st.rank)} of ${st.of}`:'–'}</td><td class="n">${p.league_id===S.active?'<span class="tag">You\'re here</span>':'<span class="muted">Open</span>'}</td></tr>`; }).join('')}
   </tbody></table></div><p class="hint">${S.mine.length}/5 leagues.</p>`}
   ${S.myRequests.length?`<section class="block"><h2>Waiting for approval</h2><ul class="list">${S.myRequests.map(r=>`<li><span class="grow">${lg(S.leagues[r.league_id]||{name:'A league',hue:0})}<br><span class="muted" style="font-size:13px">as ${esc(r.ticker)} · asked ${ago(r.created_at)}</span></span><button class="btn small ghost" data-cancelreq="${esc(r.league_id)}">Cancel request</button></li>`).join('')}</ul><p class="hint">The commissioner lets people in. You'll see the league in your list once they do.</p></section>`:''}
   <div class="grid2">
-   <section class="block" style="margin-top:20px"><h2>Public leagues</h2>
-    ${pub.length?`<ul class="list">${pub.map(l=>`<li><span class="grow">${lg(l)}<br><span class="muted" style="font-size:14px">${esc(l.description||'No description')}</span></span><span class="tag">${l.members} / ${rulesOf(l).max_players} players</span><span class="tag">${money(l.start_cash)} start</span>${rulesBadge(rulesOf(l))}${l.google_only?'<span class="tag">Google only</span>':''}${l.require_screenshot?'<span class="tag">Screenshots (beta)</span>':''}${l.members>=rulesOf(l).max_players?'<button class="btn small" disabled>Full</button>':`<button class="btn small primary" data-joinpub="${esc(l.id)}">Join</button>`}${S.isAdmin?`<a class="btn small ghost" href="#host/${esc(l.id)}">Join as admin</a>`:''}</li>`).join('')}</ul>`
+   <section class="block" style="margin-top:20px"><h2>Public leagues</h2><p class="hint" style="margin:-6px 0 10px">Only public leagues are listed here, most players first.</p>
+    ${pub.length?`<ul class="list">${pub.map(l=>`<li><span class="grow">${lg(l)}<br><span class="muted" style="font-size:14px">${esc(l.description||'No description')}</span>${l.school_name?`<br><span class="muted" style="font-size:13px">${esc(l.school_name)}${l.school_place?' · '+esc(l.school_place):''}</span>`:''}</span><span class="tag">${playersText(l.members, rulesOf(l).max_players)}</span>${l.needs_password?'<span class="tag">Password</span>':''}<span class="tag">${money(l.start_cash)} start</span>${rulesBadge(rulesOf(l))}${l.google_only?'<span class="tag">Google only</span>':''}${l.require_screenshot?'<span class="tag">Screenshots (beta)</span>':''}${!noLimit(rulesOf(l).max_players)&&l.members>=rulesOf(l).max_players?'<button class="btn small" disabled>Full</button>':`<button class="btn small primary" data-joinpub="${esc(l.id)}">Join</button>`}${S.isAdmin?`<a class="btn small ghost" href="#host/${esc(l.id)}">Join as admin</a>`:''}</li>`).join('')}</ul>`
       :'<p class="muted">No public leagues to join right now. Start one and make it public.</p>'}</section>
    <div style="margin-top:20px;display:grid;gap:20px">
     <form class="panel" id="joinForm" novalidate><h2>Join with a code</h2>
@@ -2288,7 +2339,7 @@ function viewHub(){
 function rulesFields(r){
   return `<div class="tabs" role="tablist" style="margin-bottom:10px">${Object.entries(PRESETS).map(([k,v])=>`<button type="button" role="tab" data-preset="${k}" aria-selected="${presetOf(r)===k}">${v.name}</button>`).join('')}</div>
    <p class="hint" id="rBlurb" style="margin-top:0">${presetOf(r)?PRESETS[presetOf(r)].blurb:'Custom rules.'}</p>
-   <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 12px">${RULE_KEYS.filter(k=>!MARKET_KEYS.includes(k) && !TRADE_KEYS.includes(k)).map(k=>{ const I=RULE_INFO[k]; return `<div><label for="r-${k}">${I.label}</label><input type="number" id="r-${k}" data-rule="${k}" min="${I.min}" max="${I.max}" step="${I.step}" value="${r[k]}" inputmode="decimal"></div>`; }).join('')}</div>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 12px">${RULE_KEYS.filter(k=>!MARKET_KEYS.includes(k) && !TRADE_KEYS.includes(k) && k!=='max_players').map(k=>{ const I=RULE_INFO[k]; return `<div><label for="r-${k}">${I.label}</label><input type="number" id="r-${k}" data-rule="${k}" min="${I.min}" max="${I.max}" step="${I.step}" value="${r[k]}" inputmode="decimal"></div>`; }).join('')}</div><input type="hidden" id="r-max_players" data-rule="max_players" value="${r.max_players}">
    <h3 style="font-size:15px;margin:16px 0 0">Market</h3>
    <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 12px">
     <div style="grid-column:1/-1"><label for="r-baseline_n">Each student's usual = average of their last … marks</label><input type="number" id="r-baseline_n" data-rule="baseline_n" min="5" max="50" step="1" value="${r.baseline_n}" inputmode="numeric"></div>
@@ -2302,7 +2353,7 @@ function rulesFields(r){
    </div>
    <p class="hint">Each player can make one trade (stock or index fund) per this many seconds, and every buy or sell costs this share of the order. Together they stop bots and rapid flipping from out-trading real players. 0 turns either one off.</p>
    <p class="hint">Fewer marks in the usual make it react fast to recent results; more make it steady, so one mark barely moves it. Market noise randomly nudges every stock up or down by at most this much on the schedule you pick (7 AM to 10 PM), and buying or selling a stock pushes its price 0.05% per share. Both fade back toward the grade-based price over about a day.</p>
-   <p class="hint">Biggest rise from one filing: +200% means a stock can at most triple on one mark, and at most lose two thirds. Dividend payout is the share of each student's hidden weekly earnings paid to shareholders every Friday. Grade scaling multiplies every mark's move before the caps. Below 1× makes stocks steadier; above 1× makes them more volatile. Max players can be set below the current count: nobody is removed, but nobody new can join until there's room. Presets don't change max players.</p>`;
+   <p class="hint">Biggest rise from one filing: +200% means a stock can at most triple on one mark, and at most lose two thirds. Dividend payout is the share of each student's hidden weekly earnings paid to shareholders every Friday. Grade scaling multiplies every mark's move before the caps. Below 1× makes stocks steadier; above 1× makes them more volatile. The player limit (no limit by default) is under League settings → Players.</p>`;
 }
 function bindRulesFields(){
   const sync=()=>{ const r=readRules(), k=presetOf(r); for(const b of document.querySelectorAll('[data-preset]')) b.setAttribute('aria-selected', b.dataset.preset===k); $('#rBlurb').textContent=k?PRESETS[k].blurb:'Custom rules.'; };
@@ -2315,10 +2366,12 @@ function checkRules(r){ for(const k of RULE_KEYS){ const I=RULE_INFO[k]; if(!(r[
   if(r.baseline_n!==Math.round(r.baseline_n)) throw new Error('The usual must average a whole number of marks.');
   if(!NOISE_EVERY.includes(r.noise_hours)) throw new Error('Market noise runs off, or every 1, 2, 4 or 6 hours.');
   if(r.cooldown!==Math.round(r.cooldown)) throw new Error('Time between trades must be a whole number of seconds.'); }
-const rulesArgs = (L, r) => ({ p_league:L, p_filings_day:Math.round(r.filings_day), p_move_cap:r.move_cap, p_daily_cap:r.daily_cap, p_hold_hours:r.hold_hours, p_position_cap:Math.round(r.position_cap), p_dividend:r.dividend, p_grade_scale:r.grade_scale ?? 1, p_max_players:Math.round(r.max_players ?? 40) });
+const rulesArgs = (L, r) => ({ p_league:L, p_filings_day:Math.round(r.filings_day), p_move_cap:r.move_cap, p_daily_cap:r.daily_cap, p_hold_hours:r.hold_hours, p_position_cap:Math.round(r.position_cap), p_dividend:r.dividend, p_grade_scale:r.grade_scale ?? 1, p_max_players:Math.round(r.max_players ?? 1000000) });
 function viewLeagueSettings(){
   const L=S.league; if(!L) return '<div class="head"><h1>No league selected</h1></div>';
-  if(!isCommish()) return `<div class="head"><p style="margin:0"><a href="#league">League</a> / Settings</p><h1>League settings</h1><p>Only the league's commissioner can change settings.</p></div>`;
+  if(!isCommish()){ if(S.staffOf[L.id]) return `<div class="head"><p style="margin:0"><a href="#league">League</a> / Settings</p><h1>League settings</h1><p>As a co-owner you can change the player limit. Everything else is up to the league's owner.</p></div><div class="set-grid">${playersPanelHTML(L)}</div>`;
+    if(!(L.id in S.staffOf)) checkStaff(L.id).then(v=>{ if(v && route()==='lset') renderView(); });
+    return `<div class="head"><p style="margin:0"><a href="#league">League</a> / Settings</p><h1>League settings</h1><p>Only the league's owner and co-owners can change settings.</p></div>`; }
   const r=rulesOf(L), pre=regPreset(L), strict=pre==='strict', preName=pre==='custom'?'Custom rules':PRESETS[pre].name;
   const sw=(id,on,title,desc,dis)=>`<label class="toggle" style="align-items:flex-start"><input type="checkbox" id="${id}" ${on?'checked':''} ${dis?'disabled':''}><span><b>${title}</b><br><span class="muted" style="font-weight:500">${desc}</span></span></label>`;
   return `<div class="head"><p style="margin:0"><a href="#league">League</a> / Settings</p><h1>League settings</h1><p>Changes are posted to the league so everyone knows the rules they're playing under.</p></div>
@@ -2347,10 +2400,14 @@ function viewLeagueSettings(){
      <p class="hint" style="margin-top:0">${okPre?'Lets you and your co-leagues click any player\'s name or ticker to open a read-only report: their flags, suspicious patterns, trades, filings, holdings and graphs. Players never see this. Off until you turn it on.':'Only Strict and Fair play leagues can use player reports. Chaos leagues can\'t turn this on.'}</p>
      ${sw('sInspect', okPre&&!!L.staff_inspect, 'Allow player reports for the commissioner and co-leagues', 'Read-only. Nobody can trade or change anything from a report.', !okPre)}
      ${okPre?'<button class="btn primary" id="sInspectSave" style="margin-top:10px">Save</button>':''}</section>`; })()}
+   ${playersPanelHTML(L)}
+   ${schoolPanelsHTML(L)}
   </div>`;
 }
 function bindLeagueSettings(){
-  const L=S.league; if(!L || !isCommish()) return;
+  const L=S.league; if(!L) return;
+  if(!isCommish()){ if(S.staffOf[L.id]) bindPlayersPanel(L); return; }
+  bindSchoolPanels(L);
   $('#sGeneral')?.addEventListener('click', generalDialog);
   $('#sRules')?.addEventListener('click', ()=>rulesDialog(S.league));
   $('#sExtras')?.addEventListener('click', ()=>featuresDialog(S.league));
@@ -2387,11 +2444,13 @@ function rulesDialog(L){
   dialog({ title:`House rules for ${L.name}`, ok:'Save rules',
     body:`<p>Pick a preset or tune each limit. Every change is posted to the league, so players always know the rules they're playing under.</p>${rulesFields(rulesOf(L))}<p class="hint">Index funds and fair-play rules are on the League settings page.</p>`,
     onOpen: ()=>{ bindRulesFields();
+      if(L.school_id){ const c=document.querySelector('[data-preset="chaos"]'); if(c){ c.disabled=true; c.title='School leagues can\'t use Chaos rules'; } $('#rBlurb').insertAdjacentHTML('afterend','<p class="hint">This league is linked to a school, so it can\'t use Chaos rules.</p>'); }
       if(L.require_screenshot){ // screenshot leagues are locked to Strict (the database enforces this too)
         for(const b of document.querySelectorAll('[data-preset]')) b.disabled=b.dataset.preset!=='strict';
         for(const k of PRESET_KEYS){ const i=$('#r-'+k); if(i){ i.value=PRESETS.strict[k]; i.disabled=true; } }
         $('#rBlurb').textContent='Screenshot leagues always use Strict rules. You can still change max players, market settings, trading and the index fund.'; } },
     onOk: async()=>{ const r=readRules(); checkRules(r);
+      if(L.school_id && presetOf(r)==='chaos') throw new Error('School leagues can\'t use Chaos rules. Keep every limit within Fair play, or unlink the school in League settings first.');
       const { data, error } = await sb.rpc('set_league_rules', rulesArgs(L.id, r)); if(error) throw error;
       const cur=rulesOf(L); if(MARKET_KEYS.some(k=>Number(r[k])!==Number(cur[k]))){ const m=await sb.rpc('set_market_rules',{ p_league:L.id, p_baseline_n:Math.round(r.baseline_n), p_noise_pct:r.noise_pct, p_noise_hours:r.noise_hours }); if(m.error) throw m.error; data.changed=true; }
       if(TRADE_KEYS.some(k=>Number(r[k])!==Number(cur[k]))){ const t=await sb.rpc('set_trade_rules',{ p_league:L.id, p_cooldown:Math.round(r.cooldown), p_fee:r.fee }); if(t.error) throw t.error; data.changed=true; }
@@ -2432,13 +2491,21 @@ function subjectsDialog({first=false}={}){
       const { data, error } = await sb.rpc('set_subjects',{ p_subjects:list, p_averages:list.map(x=>known(x)?null:Number(avg[x])) }); if(error) throw error;
       S.subj=data; toast(`${data.subjects.length} subjects on file`, false, {title:'Prospectus filed', scrawl:'class act.'}); await loadAll(); render(); } });
 }
-function joinDialog(title, intro, call){
-  dialog({ title, ok:'List my stock', body:`<p>${intro}</p>`+profileFields(defaultProfile()), onOpen:bindProfilePreview,
-    onOk: async()=>{ const a=profileArgs(); profileCheck(a); const { data, error } = await call(a);
+const pwField = () => `<label for="jdPw">League password</label><input type="password" id="jdPw" maxlength="64" autocomplete="off"><p class="hint">The league's owner set a join password. Ask them for it.</p>`;
+function joinDialog(title, intro, call, o={}){
+  const extra = (o.code?`<label for="jdCode">Invite code</label><input type="text" id="jdCode" maxlength="6" autocapitalize="characters" spellcheck="false" placeholder="ABC234">`:'') + `<div id="jdPwSlot">${o.pw?pwField():''}</div>`;
+  dialog({ title, ok:'List my stock', body:`<p>${intro}</p>`+extra+profileFields(defaultProfile()),
+    onOpen:()=>{ bindProfilePreview(); $('#jdCode')?.addEventListener('input', e=>{ e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,''); }); },
+    onOk: async()=>{ const a=profileArgs(); profileCheck(a);
+      const x={ pw:$('#jdPw')?.value||null, code:($('#jdCode')?.value||'').trim()||null };
+      if(o.code && !/^[A-Z0-9]{6}$/.test(x.code||'')) throw new Error('Invite codes are 6 letters and numbers.');
+      if($('#jdPw') && !x.pw) throw new Error('Type the league password.');
+      const { data, error } = await call(a, x);
+      if(error && /PASSWORD_REQUIRED/.test(msgOf(error))){ if(!$('#jdPw')){ $('#jdPwSlot').innerHTML=pwField(); setTimeout(()=>$('#jdPw')?.focus(), 30); } throw new Error('This league needs a password to join. Type it above.'); }
       if(error && /PowerSchool homepage/i.test(msgOf(error))){ toast('This league requires screenshots. Scan your PowerSchool homepage, then join again.', true, {title:'One step first'}); setTimeout(()=>homeDialog(), 300); return; }
       if(error) throw error;
-      if(data.pending){ toast(`Asked to join ${data.name}. The commissioner will let you in.`, false, {title:'Request sent', scrawl:'fingers crossed.'}); store.del('ps-invite'); await loadAll(); return render(); }
-      store.del('ps-invite'); toast(`${a.p_ticker} is listed at P$100.00`); await switchLeague(data.league_id); location.hash='#market';
+      if(data.pending){ toast(`Asked to join ${data.name}. The commissioner will let you in.`, false, {title:'Request sent', scrawl:'fingers crossed.'}); store.del('ps-invite'); await loadAll(); o.onDone?.(data); return render(); }
+      store.del('ps-invite'); tour.queue(); toast(`${a.p_ticker} is listed at P$100.00`); await switchLeague(data.league_id); location.hash='#market'; o.onDone?.(data);
       if(!mySubjects().length) setTimeout(()=>subjectsDialog({first:true}), 400); } });
 }
 async function bindHub(){
@@ -2451,10 +2518,10 @@ async function bindHub(){
   $('#joinForm').addEventListener('submit', e=>{ e.preventDefault(); const code=$('#jCode').value.trim();
     if(!/^[A-Z0-9]{6}$/.test(code)) return $('#jErr').textContent='Invite codes are 6 letters and numbers.';
     joinDialog('Join with code '+code, 'Set up your stock for this league. You can use a different name, colour and icon in every league.',
-      a=>sb.rpc('join_league',{ p_code:code, p_league_id:null, p_display_name:a.p_display_name, p_ticker:a.p_ticker, p_player_hue:a.p_player_hue, p_icon:a.p_icon, p_motto:a.p_motto })); });
+      (a,x)=>joinRpc(code, null, a, x.pw)); });
   for(const b of document.querySelectorAll('[data-joinpub]')) b.onclick=()=>{ const l=S.publicLeagues.find(x=>x.id===b.dataset.joinpub);
-    joinDialog('Join '+l.name, `You'll start with ${money(l.start_cash)} cash and 20 founder shares.`,
-      a=>sb.rpc('join_league',{ p_code:null, p_league_id:l.id, p_display_name:a.p_display_name, p_ticker:a.p_ticker, p_player_hue:a.p_player_hue, p_icon:a.p_icon, p_motto:a.p_motto })); };
+    joinDialog('Join '+l.name, `You'll start with ${money(l.start_cash)} cash and 20 founder shares.${l.needs_password?' The owner set a join password.':''}`,
+      (a,x)=>joinRpc(null, l.id, a, x.pw), { pw:!!l.needs_password }); };
   for(const b of document.querySelectorAll('[data-cash]')) b.onclick=()=>{ $('#nCash').value=b.dataset.cash; };
   $('#nShot')?.addEventListener('change', e=>{ const on=e.target.checked, sel=$('#nRules'); if(!sel) return;
     if(on){ sel.dataset.prev=sel.value; sel.value='strict'; } else if(sel.dataset.prev) sel.value=sel.dataset.prev;
@@ -2474,8 +2541,9 @@ async function bindHub(){
         return r; }); });
   // public list loads after first paint
   const { data } = await sb.rpc('list_public_leagues');
-  const fresh = JSON.stringify(data||[]) !== JSON.stringify(S.publicLeagues);
-  S.publicLeagues = (data||[]).map(l=>({...l, start_cash:Number(l.start_cash)}));
+  const pubs = (data||[]).map(l=>({...l, start_cash:Number(l.start_cash)})).sort((a,b)=>b.members-a.members); // most players first
+  const fresh = JSON.stringify(pubs) !== JSON.stringify(S.publicLeagues);
+  S.publicLeagues = pubs;
   if(fresh && route()==='leagues' || fresh && !S.me) renderView();
 }
 
@@ -2834,6 +2902,7 @@ function bindView(r){
   if(r==='lset') bindLeagueSettings();
   if(r==='portfolio') bindBearClose();
   if(r==='settings') bindSettings();
+  if(r==='school') bindSchool();
   for(const b of document.querySelectorAll('[data-copy]')) b.onclick=async()=>{ try{ await navigator.clipboard.writeText(S.league.code); toast('Invite code copied'); }catch{ toast('Copy failed. The code is '+S.league.code, true); } };
   study.renderBadge();
 }
@@ -2890,6 +2959,10 @@ function viewSettings(){
    <section class="panel"><h2>Notifications</h2>
     ${swHTML('stQuiet', !!P.quiet, 'Quiet league pop-ups', 'Hide pop-ups when other players file grades, study or list. Votes, rule changes and your own confirmations still show.')}
    </section>
+   <section class="panel"><h2>Help and school</h2>
+    <p class="hint" style="margin-top:0">${S.account?.school?`Your school: <b style="color:var(--ink)">${esc(S.account.school.name)}</b>.`:'You haven\'t picked a school.'} The tutorial shows where to buy, sell, file grades and find these settings.</p>
+    <div class="set-row"><button type="button" class="btn small" id="stTour" ${S.me?'':'disabled'}>Replay tutorial</button><a class="btn small ghost" href="#school">${S.account?.school?'Change school':'Find my school'}</a></div>${S.me?'':'<p class="hint">Join a league first to take the tutorial.</p>'}
+   </section>
    <section class="panel"><h2>Sessions</h2>
     <p class="hint" style="margin-top:0">Logged in on a shared or school computer? Log out everywhere to end every session, including this one.</p>
     <div class="set-row"><button type="button" class="btn small" data-logout>Log out</button><button type="button" class="btn small sell" id="stAll">Log out everywhere</button></div>
@@ -2904,6 +2977,7 @@ function bindSettings(){
   $('#stTape').onchange=e=>setPref('tape', e.target.checked?null:false);
   $('#stMotion').onchange=e=>setPref('motion', e.target.checked?'reduce':null);
   $('#stQuiet').onchange=e=>setPref('quiet', e.target.checked||null);
+  $('#stTour')?.addEventListener('click', ()=>{ location.hash='#market'; setTimeout(()=>tour.replay(), 350); });
   renderLinks();
   for(const id of ['pvTrades','pvHoldings','pvSubjects','pvStudy']) $('#'+id).onchange=async e=>{ const box=e.target;
     const { data, error } = await sb.rpc('set_privacy',{ p_trades:$('#pvTrades').checked, p_holdings:$('#pvHoldings').checked, p_subjects:$('#pvSubjects').checked, p_study:$('#pvStudy').checked });
@@ -3229,6 +3303,386 @@ async function hostStart(){
   if(H.key) hostRefresh(); else hostRender();
   setInterval(()=>{ const a=document.activeElement, dlgOpen=[...document.querySelectorAll('dialog')].some(d=>d.open); if(document.visibilityState==='visible' && H.key && H.data && !dlgOpen && !(a && /INPUT|SELECT|TEXTAREA/.test(a.tagName))) hostRefresh(); }, 30000);
 }
+
+/* ---------- SCHOOLS: boards, schools, school leagues ----------
+   Board search: Wikidata + boards already in PeerShares (the `schools` edge function), plus boards found in
+   OpenStreetMap from the "operator" tag of schools around the place you typed (searched from your browser).
+   School search: schools already in PeerShares for that board, plus OpenStreetMap (Photon) results near the board.
+   Every pick is checked by the edge function before it's saved (Wikidata, or the official OpenStreetMap API). */
+const UNLIMITED = 1000000;
+const noLimit = n => Number(n) >= UNLIMITED;
+const playersText = (n, max) => noLimit(max) ? `${n} player${n===1?'':'s'}` : `${n} / ${max} players`;
+const schoolPlace = s => [s?.city, s?.region || s?.country].filter(Boolean).filter((x,i,a)=>a.indexOf(x)===i).join(', ');
+const schoolLine = s => s ? `${esc(s.name)}${schoolPlace(s)?` <span class="muted">· ${esc(schoolPlace(s))}</span>`:''}` : '';
+async function schoolFn(action, body={}){
+  const tok=S.session?.access_token;
+  const r=await fetch(SB_URL+'/functions/v1/schools',{ method:'POST', headers:{'Content-Type':'application/json', apikey:SB_KEY, ...(tok?{Authorization:'Bearer '+tok}:{})}, body:JSON.stringify({action, ...body}) });
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok || j.error) throw new Error(j.error || 'School search is down for a moment. Try again.');
+  return j; }
+const sNorm = s => String(s??'').normalize('NFKD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[’'`]/g,'').replace(/[^a-z0-9À-￿]+/g,' ').trim();
+const S_ALIAS = {st:'saint', ste:'sainte', sec:'secondary', hs:'high', elem:'elementary', jr:'junior', sr:'senior', mt:'mount'};
+function sMatch(q, ...fields){ const qt=sNorm(q).split(' ').filter(Boolean); if(!qt.length) return true;
+  const nt=fields.flatMap(f=>sNorm(f).split(' ').filter(Boolean)), nt2=nt.map(w=>S_ALIAS[w]||w);
+  return qt.every(w=>{ const w2=S_ALIAS[w]||w; return nt.some(n=>n.startsWith(w)) || nt2.some(n=>n.startsWith(w2)); }); }
+const kmBetween = (a,b,c,d) => { const r=Math.PI/180, x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2; return 12742*Math.asin(Math.sqrt(x)); };
+const TIMEOUT = ms => (typeof AbortSignal!=='undefined' && AbortSignal.timeout) ? AbortSignal.timeout(ms) : undefined;
+
+// OpenStreetMap search from the player's browser (Photon). Free, worldwide, no key.
+async function photonSchools(q, board){
+  const u=new URL('https://photon.komoot.io/api/'); u.searchParams.set('q', board && board.lat==null && board.place ? `${q} ${board.place}` : q); u.searchParams.set('limit','40');
+  for(const t of ['amenity:school','amenity:college','amenity:university']) u.searchParams.append('osm_tag', t);
+  if(board?.lat!=null){ u.searchParams.set('lat', board.lat); u.searchParams.set('lon', board.lon); u.searchParams.set('location_bias_scale','0.1'); u.searchParams.set('zoom','10'); }
+  const d=await (await fetch(u, {signal:TIMEOUT(8000)})).json();
+  let rows=(d.features||[]).map(f=>{ const p=f.properties||{}, [lon,lat]=f.geometry?.coordinates||[];
+    return { key:`osm:${p.osm_type}${p.osm_id}`, source:'osm', source_key:`${p.osm_type}${p.osm_id}`, name:p.name, kind:p.osm_value,
+      city:p.city||p.town||p.village||p.locality||p.county||p.district||null, region:p.state||null, country:p.country||null, country_code:p.countrycode||null, lat, lon }; }).filter(r=>r.name);
+  if(board?.lat!=null) rows=rows.filter(r=>r.lat!=null && kmBetween(board.lat, board.lon, r.lat, r.lon) < 120);
+  else if(board?.country_code) rows=rows.filter(r=>r.country_code===board.country_code);
+  return rows.filter(r=>sMatch(q, r.name, r.city)); }
+// boards from the operator tag of schools around a place (Photon finds the place, Overpass lists who runs its schools)
+async function osmBoardsNear(q){
+  const u=new URL('https://photon.komoot.io/api/'); u.searchParams.set('q', q); u.searchParams.set('limit','1');
+  for(const t of ['place:city','place:town','place:village','place:municipality']) u.searchParams.append('osm_tag', t);
+  const d=await (await fetch(u, {signal:TIMEOUT(6000)})).json(); const f=d.features?.[0]; if(!f) return [];
+  const p=f.properties, [lon,lat]=f.geometry.coordinates, ex=p.extent;
+  const area = ex ? `(${Math.min(ex[1],ex[3])},${Math.min(ex[0],ex[2])},${Math.max(ex[1],ex[3])},${Math.max(ex[0],ex[2])})` : `(around:15000,${lat},${lon})`;
+  const els=await overpassQ(`[out:json][timeout:15];nwr["amenity"~"^(school|college)$"]["operator"]${area};out tags 3000;`, 15000); if(!els) return [];
+  const by={}; for(const e of els){ const op=String(e.tags?.operator||'').trim(); if(op.length<4 || /^(private|public|independent|church|state|government|municipal|privat|privé|public school)$/i.test(op)) continue; const k=sNorm(op); (by[k] ||= {name:op, n:0}).n++; }
+  return Object.values(by).filter(b=>b.n>=2).sort((a,b)=>b.n-a.n).slice(0,12)
+    .map(b=>({ key:'osmop:'+b.name, name:b.name, place:[p.name,p.state].filter(Boolean).join(', '), country:p.country, country_code:p.countrycode, source:'osm', schools:b.n, lat, lon })); }
+async function overpassQ(q, ms){
+  for(const ep of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
+    try{ const r=await fetch(ep,{ method:'POST', body:'data='+encodeURIComponent(q), headers:{'Content-Type':'application/x-www-form-urlencoded'}, signal:TIMEOUT(ms) });
+      const d=await r.json(); if(Array.isArray(d.elements)) return d.elements; }catch(e){} }
+  return null; }
+// once per board per device: every school OpenStreetMap says this board operates, confirmed by the server and saved for everyone
+async function importBoardSchools(board){
+  if(!board?.id || board.lat==null) return 0; const k='ps-ovp-'+board.id, t=store.get(k); if(t && Date.now()-t < 30*864e5) return 0; store.set(k, Date.now());
+  const nm=String(board.name).replace(/[\\"^$.*+?()[\]{}|]/g,'.');
+  const wd=board.source==='wikidata' && board.source_key ? `nwr["amenity"~"^(school|college|university)$"]["operator:wikidata"="${board.source_key}"](around:150000,${board.lat},${board.lon});` : '';
+  const els=await overpassQ(`[out:json][timeout:25];(nwr["amenity"~"^(school|college|university)$"]["operator"~"^${nm}$",i](around:90000,${board.lat},${board.lon});${wd});out tags center 3000;`, 25000);
+  if(!els?.length) return 0;
+  const items=els.filter(e=>e.tags?.name).map(e=>({ id:e.type[0].toUpperCase()+e.id, city:e.tags['addr:city']||(board.place||'').split(',')[0]||null, region:e.tags['addr:province']||e.tags['addr:state']||null,
+    country:board.country, country_code:board.country_code, lat:e.lat??e.center?.lat, lon:e.lon??e.center?.lon }));
+  try{ return (await schoolFn('confirm_osm',{ board_id:board.id, items })).saved || 0; }catch(e){ return 0; } }
+
+/* ---- the two search bars (used by onboarding and League settings) ---- */
+const SP = {};   // per-picker state: {board, school, bq, sq, boards, schools, noBoard, busy}
+function pickerHTML(id, o={}){
+  return `<div class="sp" id="sp-${id}">
+    <div class="sp-step"><span class="sp-n">1</span><div class="sp-f"><label for="${id}-bq">School board or district</label>
+      <input type="search" id="${id}-bq" autocomplete="off" spellcheck="false" placeholder="Try Calgary, Vancouver, Toronto District…" aria-describedby="${id}-bh">
+      <p class="hint" id="${id}-bh">Search your city or your board's name. Every country works.</p>
+      <div class="sp-chosen" id="${id}-bc" hidden></div><ul class="sp-list" id="${id}-bl" role="listbox" aria-label="School boards"></ul></div></div>
+    <div class="sp-step"><span class="sp-n">2</span><div class="sp-f"><label for="${id}-sq">School name</label>
+      <input type="search" id="${id}-sq" autocomplete="off" spellcheck="false" placeholder="Pick a board first" disabled>
+      <p class="hint" id="${id}-sh">Type part of the name, like "Churchill high", or "high school" to see every high school.</p>
+      <div class="sp-chosen" id="${id}-sc" hidden></div><ul class="sp-list" id="${id}-sl" role="listbox" aria-label="Schools"></ul></div></div>
+    ${o.extra||''}</div>`; }
+function bindPicker(id, onPick){
+  const st=SP[id]={board:null, school:null, bq:'', sq:'', boards:[], osmBoards:[], schools:[], live:[], noBoard:false, seq:0, sseq:0};
+  const bq=$(`#${id}-bq`), sq=$(`#${id}-sq`), bl=$(`#${id}-bl`), sl=$(`#${id}-sl`); if(!bq) return st;
+  let bt=null, stt=null;
+  const boardItem=(b,i)=>`<li><button type="button" class="sp-opt" data-b="${i}"><b>${esc(b.name)}</b><span class="muted">${esc([b.place,b.country].filter(Boolean).join(', ')||b.about||'')}</span>${b.schools?`<span class="tag">${b.schools} schools on the map</span>`:''}${b.source==='user'?'<span class="tag">Added by a player</span>':''}</button></li>`;
+  const noBoardItem=`<li><button type="button" class="sp-opt sp-alt" data-b="none"><b>My school isn't part of a board</b><span class="muted">Independent, private, charter, college or university</span></button></li>`;
+  const renderBoards=()=>{ const q=st.bq.trim();
+    if(q.length<2){ bl.innerHTML=noBoardItem; return; }
+    const all=[...st.boards, ...st.osmBoards.filter(o=>!st.boards.some(b=>sNorm(b.name)===sNorm(o.name)))]; st.all=all;
+    bl.innerHTML = (st.busyB && !all.length ? '<li class="sp-wait">Searching…</li>' : '')
+      + all.map(boardItem).join('')
+      + (!st.busyB && !all.length ? `<li class="sp-none"><p>Search yielded no results for “${esc(q)}”. Would you like to add it as a new school board?</p><button type="button" class="btn small" data-addb>Add “${esc(q)}” as a board</button></li>` : (all.length && !st.busyB ? `<li class="sp-none"><button type="button" class="linkbtn" data-addb>Not listed? Add a new board</button></li>` : ''))
+      + noBoardItem;
+    for(const b of bl.querySelectorAll('[data-b]')) b.onclick=()=>chooseBoard(b.dataset.b);
+    for(const b of bl.querySelectorAll('[data-addb]')) b.onclick=()=>addBoardDialog(q); };
+  const searchBoards=()=>{ const q=st.bq.trim(), me=++st.seq; st.boards=[]; st.osmBoards=[]; if(q.length<2){ renderBoards(); return; }
+    st.busyB=true; renderBoards();
+    const a=schoolFn('boards',{q}).then(r=>{ if(me===st.seq){ st.boards=r.boards||[]; renderBoards(); } }).catch(e=>{ if(me===st.seq) toast(msgOf(e), true, {title:'School search'}); });
+    const b=osmBoardsNear(q).then(r=>{ if(me===st.seq){ st.osmBoards=r; renderBoards(); } }).catch(()=>{});
+    Promise.allSettled([a,b]).then(()=>{ if(me===st.seq){ st.busyB=false; renderBoards(); } }); };
+  const chosen=(box, html, clear)=>{ const el=$(box); el.hidden=!html; el.innerHTML=html?`<span>${html}</span><button type="button" class="linkbtn">${clear}</button>`:''; if(html) el.querySelector('button').onclick=()=>{ if(box.endsWith('-bc')) resetBoard(); else resetSchool(); }; };
+  const resetBoard=()=>{ st.board=null; st.noBoard=false; st.school=null; bq.hidden=false; $(`#${id}-bh`).hidden=false; chosen(`#${id}-bc`,''); sq.disabled=true; sq.value=''; sq.placeholder='Pick a board first'; sl.innerHTML=''; resetSchool(); renderBoards(); bq.focus(); onPick?.(null); };
+  const resetSchool=()=>{ st.school=null; sq.hidden=false; $(`#${id}-sh`).hidden=false; chosen(`#${id}-sc`,''); if(!sq.disabled) searchSchools(); onPick?.(null); };
+  const chooseBoard=async k=>{
+    if(k==='none'){ st.noBoard=true; st.board=null; }
+    else { const b=st.all[Number(k)]; if(!b) return;
+      try{ bl.innerHTML='<li class="sp-wait">Checking that board…</li>';
+        st.board = b.key.startsWith('osmop:') ? (await schoolFn('add_board',{ name:b.name, place:b.place, country:b.country })).board : (await schoolFn('pick_board',{ key:b.key })).board;
+        if(st.board && st.board.lat==null && b.lat!=null){ st.board.lat=b.lat; st.board.lon=b.lon; } if(st.board && !st.board.country_code && b.country_code) st.board.country_code=b.country_code;
+      }catch(e){ toast(msgOf(e), true, {title:'School board'}); renderBoards(); return; } }
+    bl.innerHTML=''; bq.hidden=true; $(`#${id}-bh`).hidden=true;
+    chosen(`#${id}-bc`, st.noBoard ? '<b>No board</b> <span class="muted">· independent, private, college or university</span>' : `<b>${esc(st.board.name)}</b>${st.board.place||st.board.country?` <span class="muted">· ${esc([st.board.place, st.board.country].filter(Boolean).join(', '))}</span>`:''}`, 'Change');
+    sq.disabled=false; sq.placeholder=st.noBoard?'Your school\'s name and city':'Type part of the name'; sq.focus(); searchSchools();
+    if(st.board) importBoardSchools(st.board).then(n=>{ if(n && st.board) searchSchools(); }); };
+  const schoolItem=(s,i)=>{ const lc=s.leagues||0;
+    return `<li><button type="button" class="sp-opt" data-s="${i}"><b>${esc(s.name)}</b><span class="muted">${esc(schoolPlace(s)||'')}${s.country&&!schoolPlace(s).includes(s.country)?' · '+esc(s.country):''}</span>
+      ${st.board ? (s.confirmed?`<span class="tag ok">✓ ${esc(st.board.name)}</span>`:`<span class="tag">Nearby school</span>`) : ''}${lc?`<span class="tag">${lc} league${lc===1?'':'s'}</span>`:''}${s.source==='user'?'<span class="tag">Added by a player</span>':''}</button></li>`; };
+  const renderSchools=()=>{ const q=st.sq.trim();
+    const known=new Set(st.schools.map(s=>s.source+':'+s.source_key));
+    const list=[...st.schools.filter(s=>sMatch(q, s.name, st.board?'':s.city, st.board?'':s.region, st.board?'':s.country)), ...st.live.filter(s=>!known.has(s.source+':'+s.source_key))];
+    list.sort((a,b)=>(b.leagues||0)-(a.leagues||0) || Number(!!b.confirmed)-Number(!!a.confirmed) || a.name.localeCompare(b.name)); st.list=list;
+    const tooShort = st.noBoard && q.length<3;
+    sl.innerHTML = (tooShort ? '<li class="sp-wait">Type at least 3 letters of your school\'s name.</li>' : '')
+      + (st.busyS && !list.length ? '<li class="sp-wait">Searching…</li>' : '')
+      + list.slice(0,300).map(schoolItem).join('')
+      + (list.length>300 ? `<li class="sp-wait">${list.length-300} more. Type more of the name to narrow it down.</li>` : '')
+      + (!st.busyS && !tooShort && !list.length ? `<li class="sp-none"><p>${q?`Search yielded no results for “${esc(q)}”.`:'No schools listed for this board yet.'} Would you like to add ${q?'it':'yours'} as a new school?</p><button type="button" class="btn small" data-adds>Add ${q?`“${esc(q)}”`:'my school'}</button></li>`
+        : (!st.busyS && list.length ? '<li class="sp-none"><button type="button" class="linkbtn" data-adds>Not listed? Add your school</button></li>' : ''));
+    for(const b of sl.querySelectorAll('[data-s]')) b.onclick=()=>chooseSchool(Number(b.dataset.s));
+    for(const b of sl.querySelectorAll('[data-adds]')) b.onclick=()=>addSchoolDialog(q); };
+  const searchSchools=()=>{ const q=st.sq.trim(), me=++st.sseq; st.live=[];
+    if(st.noBoard && q.length<3){ st.schools=[]; renderSchools(); return; }
+    st.busyS=true; renderSchools();
+    const tasks=[];
+    // schools already in PeerShares (with league counts), and a background sync of the board's Wikidata list
+    tasks.push(schoolFn('schools',{ board_id:st.board?.id||null, q: st.board ? '' : q }).then(async r=>{
+      const ids=(r.schools||[]).map(s=>s.id).filter(Boolean); let keys={};
+      for(let i=0;i<ids.length;i+=150){ const { data } = await sb.from('schools').select('id,source,source_key').in('id', ids.slice(i,i+150)); for(const x of data||[]) keys[x.id]=x; }
+      if(me!==st.sseq) return; st.schools=(r.schools||[]).map(s=>({...s, source_key:keys[s.id]?.source_key, source:keys[s.id]?.source||s.source})); renderSchools();
+      if(r.syncing) setTimeout(()=>{ if(me===st.sseq && st.board) searchSchools(); }, 9000); }).catch(e=>{ if(me===st.sseq) toast(msgOf(e), true, {title:'School search'}); }));
+    if(q.length>=3) tasks.push(photonSchools(q, st.board).then(r=>{ if(me===st.sseq){ st.live=r.map(x=>({...x, confirmed:false})); renderSchools(); } }).catch(()=>{}));
+    Promise.allSettled(tasks).then(()=>{ if(me===st.sseq){ st.busyS=false; renderSchools(); } }); };
+  const chooseSchool=async i=>{ const s=st.list[i]; if(!s) return;
+    sl.innerHTML='<li class="sp-wait">Checking that school…</li>';
+    try{ const { school } = await schoolFn('pick_school',{ key: s.id ? 'db:'+s.id : s.key, board_id:st.board?.id||null, hint:{ city:s.city, region:s.region, country:s.country, country_code:s.country_code, lat:s.lat, lon:s.lon } });
+      st.school=school; }catch(e){ toast(msgOf(e), true, {title:'School'}); renderSchools(); return; }
+    sl.innerHTML=''; sq.hidden=true; $(`#${id}-sh`).hidden=true; chosen(`#${id}-sc`, `<b>${esc(st.school.name)}</b> <span class="muted">· ${esc(schoolPlace(st.school))}</span>`, 'Change');
+    onPick?.(st.school, st.board); };
+  const addBoardDialog=q=>{ dialog({ title:'Add a school board', ok:'Add board',
+    body:`<p>Nothing in Wikidata or OpenStreetMap matched. Add your board so you and your classmates can find it.</p>
+      <label for="abN">Board's full name</label><input type="text" id="abN" maxlength="160" value="${esc(q)}" placeholder="Calgary Board of Education">
+      <label for="abP">City or region</label><input type="text" id="abP" maxlength="120" placeholder="Calgary, Alberta">
+      <label for="abC">Country</label><input type="text" id="abC" maxlength="80" placeholder="Canada">
+      <p class="hint">Use the official name. You can add 3 boards a day.</p>`,
+    onOk: async()=>{ const { board } = await schoolFn('add_board',{ name:$('#abN').value, place:$('#abP').value, country:$('#abC').value });
+      st.all=[board]; setTimeout(()=>chooseBoard('0'), 50); } }); };
+  const addSchoolDialog=q=>{ dialog({ title:'Add your school', ok:'Add school',
+    body:`<p>Add it once and everyone from your school can find it.</p>
+      <label for="asN">School's full name</label><input type="text" id="asN" maxlength="160" value="${esc(q)}" placeholder="Sir Winston Churchill High School">
+      <label for="asCi">City</label><input type="text" id="asCi" maxlength="80" value="${esc(st.board?.place?.split(',')[0]||'')}">
+      <label for="asR">Province or state (optional)</label><input type="text" id="asR" maxlength="80">
+      <label for="asCo">Country</label><input type="text" id="asCo" maxlength="80" value="${esc(st.board?.country||'')}">
+      <p class="hint">Use the official name, with "School", "High", "Secondary", "College" or similar in it. You can add 3 schools a day.</p>`,
+    onOk: async()=>{ const { school } = await schoolFn('add_school',{ board_id:st.board?.id||null, name:$('#asN').value, city:$('#asCi').value, region:$('#asR').value, country:$('#asCo').value });
+      st.school=school; sl.innerHTML=''; sq.hidden=true; $(`#${id}-sh`).hidden=true; chosen(`#${id}-sc`, `<b>${esc(school.name)}</b> <span class="muted">· ${esc(schoolPlace(school))}</span>`, 'Change'); onPick?.(school, st.board); } }); };
+  bq.addEventListener('input', ()=>{ st.bq=bq.value; clearTimeout(bt); bt=setTimeout(searchBoards, 380); });
+  sq.addEventListener('input', ()=>{ st.sq=sq.value; clearTimeout(stt); stt=setTimeout(searchSchools, 320); });
+  renderBoards();
+  return st; }
+
+/* ---- leagues of one school, biggest first ---- */
+const leaguePresetName = l => PRESETS[presetOf(rulesOf(l))]?.name || 'Custom rules';
+function schoolLeaguesHTML(list, school){
+  return `<ul class="list sl-list">${list.map(l=>{ const full=!noLimit(l.max_players) && l.members>=l.max_players;
+    const btn = l.joined ? `<button type="button" class="btn small" data-open-l="${esc(l.id)}">Open</button>`
+      : l.requested ? '<button type="button" class="btn small" disabled>Requested</button>'
+      : full ? '<button type="button" class="btn small" disabled>Full</button>'
+      : `<button type="button" class="btn small primary" data-join-l="${esc(l.id)}">${l.is_public?'Join':'Join with code'}</button>`;
+    return `<li><span class="grow">${lg(l)} <span class="tag">${l.is_public?'Public':'Private'}</span>${l.needs_password?'<span class="tag">Password</span>':''}${l.require_approval?'<span class="tag">Approval</span>':''}
+      <br><span class="muted" style="font-size:13px">${playersText(l.members, l.max_players)} · ${esc(leaguePresetName(l))}${l.commissioner?` · run by ${esc(l.commissioner)}`:''}</span></span>${btn}</li>`; }).join('')}</ul>`; }
+async function joinFromList(l, onDone){
+  const pw=!!l.needs_password;
+  joinDialog(l.is_public?`Join ${l.name}`:`Join ${l.name} with its invite code`, l.is_public?`You'll start with ${money(l.start_cash)} cash and 20 founder shares.`:'This league is private. Ask a member for its 6-character invite code.',
+    (a, x) => joinRpc(l.is_public?null:x.code, l.is_public?l.id:null, a, x.pw), { pw, code:!l.is_public, onDone }); }
+const joinRpc = (code, id, a, pw) => pw
+  ? sb.rpc('join_league_pw',{ p_code:code||null, p_league_id:id||null, p_display_name:a.p_display_name, p_ticker:a.p_ticker, p_player_hue:a.p_player_hue, p_icon:a.p_icon, p_motto:a.p_motto, p_password:pw })
+  : sb.rpc('join_league',{ p_code:code||null, p_league_id:id||null, p_display_name:a.p_display_name, p_ticker:a.p_ticker, p_player_hue:a.p_player_hue, p_icon:a.p_icon, p_motto:a.p_motto });
+
+/* ---- start a league for a school (never Chaos) ---- */
+function createSchoolLeague(school){
+  dialog({ title:`Start a league for ${school.name}`, ok:'Next: set up your stock',
+    body:`<label for="csN">League name</label><input type="text" id="csN" maxlength="40" placeholder="${esc((school.name.split(/\s+/).slice(0,3).join(' ')).slice(0,30))} League">
+      <label for="csD">Description (optional)</label><input type="text" id="csD" maxlength="140" placeholder="Our school's market">
+      <label for="csR">House rules</label><select id="csR"><option value="fair">Fair play: ${esc(PRESETS.fair.blurb)}</option><option value="strict">Strict: ${esc(PRESETS.strict.blurb)}</option></select>
+      <p class="hint">School leagues can be Fair play or Strict, never Chaos.</p>
+      <label for="csC">Starting cash (P$)</label><input type="number" id="csC" min="1000" max="1000000" step="1000" value="10000" inputmode="numeric">
+      <label class="toggle"><input type="checkbox" id="csP"> Public: anyone can find and join it under All leagues</label>
+      <p class="hint">No player limit, and no join password. You can set either one later in League settings.</p>`,
+    onOk: async()=>{ const name=$('#csN').value.trim(), cash=Number($('#csC').value), pre=$('#csR').value;
+      if(name.length<2) throw new Error('Give your league a name.');
+      if(!(cash>=1000 && cash<=1000000) || cash!==Math.round(cash)) throw new Error('Starting cash must be a whole number from P$1,000 to P$1,000,000.');
+      const L={ p_name:name, p_description:$('#csD').value.trim()||null, p_hue:Number(HUES[Math.floor(Math.random()*HUES.length)]), p_is_public:$('#csP').checked, p_start_cash:cash, p_require_screenshot:false };
+      setTimeout(()=>joinDialog('Your stock in '+name, `You'll run ${esc(name)} as its commissioner and start with ${money(cash)} cash.`,
+        async a=>{ const r=await sb.rpc('create_league',{ ...L, p_display_name:a.p_display_name, p_ticker:a.p_ticker, p_player_hue:a.p_player_hue, p_icon:a.p_icon, p_motto:a.p_motto });
+          if(r.error) return r;
+          if(pre!=='fair'){ const x=await sb.rpc('set_league_rules', rulesArgs(r.data.league_id, {...PRESETS[pre], max_players:UNLIMITED})); if(x.error) toast(`League made, but the rules didn't save: ${msgOf(x.error)}`, true); }
+          const s=await sb.rpc('set_league_school',{ p_league:r.data.league_id, p_school:school.id }); if(s.error) toast(`League made, but it isn't linked to the school yet: ${msgOf(s.error)}`, true);
+          return r; }, { onDone:()=>tour.queue() }), 80); } }); }
+
+/* ---- ONBOARDING (new accounts): find your school ---- */
+const onbKey = () => 'ps-onb:'+S.uid;
+const needsOnboarding = () => !!S.uid && !S.account?.school && !store.get(onbKey()) && !(S.mine||[]).length && !(typeof H!=='undefined' && H.on);
+function viewSchool(){
+  const cur=S.account?.school, inv=store.get('ps-invite'), ui=S.ui.onb ||= {};
+  return `<div class="onb">
+   <div class="head">${cur&&!ui.change?`<h1>Your school</h1><p>Leagues at your school, biggest first. Join one, or start your own.</p>`
+     :`<p class="note">step one</p><h1>Find your school</h1><p>PeerShares works best with classmates. Pick your school board, then your school, and we'll show the leagues already running there.</p>`}</div>
+   ${inv?`<div class="panel onb-inv"><b>You have an invite code: ${esc(inv)}</b><p class="hint" style="margin:4px 0 10px">Joining a friend's league? You can do that right away.</p><a class="btn small primary" href="#leagues" data-onb-done>Use invite code ${esc(inv)}</a></div>`:''}
+   ${cur && !ui.change ? `<div class="panel"><p style="margin:0">${schoolLine(cur)}${cur.board?`<br><span class="muted" style="font-size:14px">${esc(cur.board.name)}</span>`:''}</p>
+       <div class="set-row"><button type="button" class="btn small" id="onbChange">Change school</button><button type="button" class="btn small ghost" id="onbLeave">I'm not affiliated with any school</button></div></div>
+       <section class="block" id="onbLeagues"><p class="muted">Loading leagues…</p></section>`
+     : `<div class="panel">${pickerHTML('onb')}</div>
+       <div class="onb-alt panel"><h2>Not at a school?</h2><p class="hint" style="margin-top:0">Homeschooled, graduated, or just here to play? Skip this and pick from the public leagues instead.</p>
+         <button type="button" class="btn" id="onbUnaff">I'm unaffiliated with any institution</button></div>`}
+  </div>`; }
+async function bindSchool(){
+  const ui=S.ui.onb ||= {}, cur=S.account?.school;
+  for(const a of document.querySelectorAll('[data-onb-done]')) a.addEventListener('click', ()=>store.set(onbKey(), 'invite'));
+  const unaff=async()=>{ store.set(onbKey(), 'unaffiliated'); if(S.account?.school){ const { error } = await sb.rpc('set_my_school',{ p_school:null }); if(error) return toast(msgOf(error), true); S.account={...S.account, school:null}; }
+    tour.queue(); ui.change=false; toast('Showing public leagues, biggest first.', false, {title:'No school', scrawl:'free agent.'}); location.hash='#leagues'; };
+  $('#onbUnaff')?.addEventListener('click', unaff); $('#onbLeave')?.addEventListener('click', unaff);
+  $('#onbChange')?.addEventListener('click', ()=>{ ui.change=true; renderView(); });
+  if(!cur || ui.change){
+    bindPicker('onb', async school=>{ if(!school) return;
+      const { data, error } = await sb.rpc('set_my_school',{ p_school:school.id }); if(error) return toast(msgOf(error), true);
+      S.account={...S.account, school:data}; store.set(onbKey(), 'school'); ui.change=false; tour.queue();
+      if(location.hash!=='#school') location.hash='#school'; else renderView(); window.scrollTo(0,0); });
+    return; }
+  const box=$('#onbLeagues'); if(!box) return;
+  const { data, error } = await sb.rpc('school_leagues',{ p_school:cur.id });
+  if(!$('#onbLeagues')) return;
+  if(error){ box.innerHTML=`<p class="err">${esc(msgOf(error))}</p>`; return; }
+  const list=data||[];
+  box.innerHTML = list.length
+    ? `<h2>Leagues at ${esc(cur.name)}</h2><p class="hint" style="margin-top:-6px">Biggest first, so you land in the one your classmates are actually in.</p>${schoolLeaguesHTML(list, cur)}
+       <div class="panel onb-more"><p style="margin:0"><b>None of these look right?</b> If someone started a fake or unofficial league, start the real one. A school can have as many leagues as it likes.</p>
+       <div class="set-row"><button type="button" class="btn" id="onbNew">Start another league for ${esc(cur.name)}</button><span class="hint" style="align-self:center">or press <kbd>N</kbd></span></div></div>`
+    : `<div class="panel onb-first"><p class="note lg">you're first!</p><h2>You are the first person from ${esc(cur.name)}. Would you like to create a league?</h2>
+       <p class="hint">Your classmates will see it here when they pick your school.</p>
+       <div class="set-row"><button type="button" class="btn primary" id="onbNew">Create a league for ${esc(cur.name)}</button><a class="btn ghost" href="#leagues">Browse public leagues instead</a><span class="hint" style="align-self:center">or press <kbd>N</kbd></span></div></div>`;
+  box.insertAdjacentHTML('beforeend', `<form class="panel onb-code" id="onbCode" novalidate><h2>Have an invite code?</h2><div style="display:flex;gap:8px"><input type="text" id="onbCodeIn" maxlength="6" autocapitalize="characters" spellcheck="false" placeholder="ABC234" value="${esc(store.get('ps-invite')||'')}"><button class="btn primary">Join</button></div><p class="err" id="onbCodeErr" role="alert"></p></form>`);
+  $('#onbNew')?.addEventListener('click', ()=>createSchoolLeague(cur));
+  for(const b of box.querySelectorAll('[data-join-l]')) b.onclick=()=>joinFromList(list.find(l=>l.id===b.dataset.joinL), ()=>tour.queue());
+  for(const b of box.querySelectorAll('[data-open-l]')) b.onclick=()=>{ location.hash='#market'; switchLeague(b.dataset.openL); };
+  const ci=$('#onbCodeIn'); ci.addEventListener('input', e=>{ e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,''); });
+  $('#onbCode').addEventListener('submit', e=>{ e.preventDefault(); const code=ci.value.trim();
+    if(!/^[A-Z0-9]{6}$/.test(code)) return $('#onbCodeErr').textContent='Invite codes are 6 letters and numbers.';
+    joinDialog('Join with code '+code, 'Set up your stock for this league.', (a,x)=>joinRpc(code, null, a, x.pw), { onDone:()=>tour.queue() }); });
+}
+document.addEventListener('keydown', e=>{ if(e.key!=='n' && e.key!=='N') return; if(e.metaKey||e.ctrlKey||e.altKey) return;
+  if(route()!=='school' || $('#dlg').open || /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName||'')) return;
+  const b=$('#onbNew'); if(b){ e.preventDefault(); b.click(); } });
+
+/* ---- League settings: school link, join password, player limit ---- */
+S.staffOf = {};
+async function checkStaff(lid){ if(!lid || lid in S.staffOf) return S.staffOf[lid];
+  S.staffOf[lid]=false; const { data } = await sb.rpc('league_staff_list',{ p_league:lid });
+  S.staffOf[lid] = Array.isArray(data) && data.some(x=>x.user_id===S.uid); return S.staffOf[lid]; }
+const isStaff = () => isCommish() || !!S.staffOf[S.active];
+S.schoolCache = {};
+async function schoolOf(id){ if(!id) return null; if(S.schoolCache[id]) return S.schoolCache[id];
+  const { data } = await sb.from('schools').select('id,name,city,region,country,board_id').eq('id', id).maybeSingle(); if(data) S.schoolCache[id]=data; return data; }
+function playersPanelHTML(L){ const max=rulesOf(L).max_players, off=noLimit(max);
+  return `<section class="panel"><h2>Players</h2><p class="hint" style="margin-top:0">${S.players.length} in the league now. ${off?'No limit, the default for every league.':`Holds up to ${max}.`} The owner and co-owners can change this.</p>
+    <label class="toggle"><input type="checkbox" id="lsNoLimit" ${off?'checked':''}> No player limit</label>
+    <div id="lsMaxBox" ${off?'hidden':''}><label for="lsMax">Max players</label><input type="number" id="lsMax" min="1" max="999999" step="1" value="${off?Math.max(40,S.players.length):max}" inputmode="numeric">
+    <p class="hint">Set it below the current count and nobody is removed, but nobody new can join until there's room.</p></div>
+    <button class="btn primary" id="lsMaxSave" style="margin-top:10px">Save player limit</button></section>`; }
+function schoolPanelsHTML(L){ const chaos=regPreset(L)==='chaos';
+  return `<section class="panel" id="lsSchool"><h2>School</h2>
+     <p class="hint" style="margin-top:0" id="lsSchoolNow">${L.school_id?'Loading…':'Not linked to a school. Link one so classmates find this league when they pick their school.'}</p>
+     ${chaos ? `<p class="hint"><b>Chaos leagues can't be linked to a school.</b> Switch the house rules to Fair play or Strict first.</p>${L.school_id?'<div class="set-row"><button type="button" class="btn sell" id="lsUnlink">Unaffiliate from school</button></div>':''}`
+       : `<div class="ls-school">${pickerHTML('ls')}<div class="ls-acts"><button type="button" class="btn primary" id="lsLink" disabled>${L.school_id?'Switch to this school':'Link this school'}</button>${L.school_id?'<button type="button" class="btn sell" id="lsUnlink">Unaffiliate</button>':''}</div></div>
+          <p class="hint">School leagues always stay Fair play or Strict, never Chaos.</p>`}</section>
+   <section class="panel"><h2>Join password</h2>
+     <p class="hint" style="margin-top:0">Off by default in every game mode. When it's on, anyone joining (from search, a school list or an invite code) has to type the password.</p>
+     <label class="toggle" style="align-items:flex-start"><input type="checkbox" id="lsPw" ${L.password_on?'checked':''}><span><b>Require a password to join</b></span></label>
+     <div id="lsPwBox" ${L.password_on?'':'hidden'}>
+       <label for="lsPwNew">${L.password_on?'New password':'Password'}</label><input type="password" id="lsPwNew" maxlength="64" autocomplete="new-password" placeholder="${L.password_on?'Leave blank to keep the current one':'4 to 64 characters'}">
+       <label class="toggle" style="align-items:flex-start"><input type="checkbox" id="lsPwOut" ${L.password_outsiders_only?'checked':''} ${L.school_id?'':'disabled'}><span><b>Set a password ONLY for users unaffiliated with my institution</b><br><span class="muted" style="font-weight:500">${L.school_id?'Players whose school is this league\'s school join without it. Off by default.':'Link a school first to use this.'}</span></span></label>
+     </div>
+     <button class="btn primary" id="lsPwSave" style="margin-top:10px">Save join password</button></section>`; }
+function bindSchoolPanels(L){
+  if(L.school_id) schoolOf(L.school_id).then(s=>{ const el=$('#lsSchoolNow'); if(el) el.innerHTML = s ? `Linked to <b>${esc(s.name)}</b>${schoolPlace(s)?` · ${esc(schoolPlace(s))}`:''}.` : 'Linked to a school.'; });
+  let pick=null;
+  if($('#sp-ls')) bindPicker('ls', s=>{ pick=s; const b=$('#lsLink'); if(b) b.disabled=!s || s.id===L.school_id; });
+  const lk=$('#lsLink'); if(lk) lk.onclick=async()=>{ if(!pick) return; const { error } = await busy(lk,'Linking…',()=>sb.rpc('set_league_school',{ p_league:L.id, p_school:pick.id }));
+    if(error) return toast(msgOf(error), true); toast(`Linked to ${pick.name}. Classmates will see it when they pick your school.`, false, {title:'School linked', scrawl:'school spirit.'}); await loadAll(); render(); };
+  const ul=$('#lsUnlink'); if(ul) ul.onclick=()=>dialog({ title:'Unaffiliate from the school?', ok:'Unaffiliate', okClass:'sell',
+    body:`<p>This league stops showing up when people pick the school. Nobody is removed${L.password_outsiders_only?', and the "only for other schools" password setting switches to everyone':''}.</p>`,
+    onOk: async()=>{ const { error } = await sb.rpc('set_league_school',{ p_league:L.id, p_school:null }); if(error) throw error;
+      if(L.password_outsiders_only){ await sb.rpc('set_league_password',{ p_league:L.id, p_on:L.password_on, p_password:null, p_outsiders_only:false }); }
+      toast('No longer linked to a school'); await loadAll(); render(); } });
+  const pw=$('#lsPw'); if(pw) pw.onchange=()=>{ $('#lsPwBox').hidden=!pw.checked; };
+  const ps=$('#lsPwSave'); if(ps) ps.onclick=async()=>{ const on=pw.checked, val=$('#lsPwNew').value, out=!!$('#lsPwOut')?.checked && on;
+    if(on && !L.password_on && val.length<4) return toast('Passwords are 4 to 64 characters.', true);
+    const { data, error } = await busy(ps,'Saving…',()=>sb.rpc('set_league_password',{ p_league:L.id, p_on:on, p_password:val||null, p_outsiders_only:out }));
+    if(error) return toast(msgOf(error), true); $('#lsPwNew').value='';
+    toast(data?.changed ? (on ? (out?'Only players from other schools need the password now.':'New players need the password to join.') : 'No password needed to join.') : 'Nothing changed.'); await loadAll(); render(); };
+  bindPlayersPanel(L); }
+function bindPlayersPanel(L){
+  const nl=$('#lsNoLimit'); if(!nl) return; nl.onchange=()=>{ $('#lsMaxBox').hidden=nl.checked; };
+  const b=$('#lsMaxSave'); b.onclick=async()=>{ const v=nl.checked?UNLIMITED:Math.floor(Number($('#lsMax').value));
+    if(!nl.checked && !(v>=1 && v<UNLIMITED)) return toast('Max players must be a whole number of at least 1.', true);
+    const { data, error } = await busy(b,'Saving…',()=>sb.rpc('set_max_players',{ p_league:L.id, p_max:v })); if(error) return toast(msgOf(error), true);
+    toast(data?.changed ? (noLimit(v)?'No player limit.':`Up to ${v} players.`) : 'Nothing changed.'); await loadAll(); render(); }; }
+
+/* ---------- TUTORIAL ----------
+   Shown once a player is associated with a school (or chose to be unaffiliated) and is in a league.
+   To add a feature to the tutorial, add a step to TOUR below. Any page added to NAV (the main menu) gets a step
+   automatically, and so does any element marked data-tour="Title" data-tour-text="What it does".
+   Players who already finished or skipped the tutorial get a short "New on PeerShares" tour of just the new steps. */
+const TOUR = [
+  { id:'welcome', title:'Welcome to PeerShares', text:'A one-minute tour of where everything is. Skip it any time with the button at the top, and replay it from Settings.' },
+  { id:'live', at:['#live .lv'], go:'#market', title:'Your stock', text:'This is you: your price and this week\'s change. Tap it for your chart and shortcuts to file a grade or study.' },
+  { id:'market', at:['.nav a[href="#market"]'], go:'#market', title:'Market', text:'Every player in your league is a stock. The market lists them all, plus the league index fund. Tap any stock to open it.' },
+  { id:'buy', at:['[data-side="buy"]','#tGo'], go:()=>'#stock-'+tourStock(), title:'Where to buy', text:'On any stock\'s page, pick Buy, choose how many shares, then press the green button. Your total and the trading fee show before you confirm.' },
+  { id:'sell', at:['[data-side="sell"]'], go:()=>'#stock-'+tourStock(), title:'Where to sell', text:'Same panel, Sell tab. Pick how many shares to sell. Some leagues make you hold shares for a few hours before selling.' },
+  { id:'portfolio', at:['.nav a[href="#portfolio"]'], go:'#portfolio', title:'Portfolio', text:'Everything you own, what it\'s worth, and your dividends. Open any holding from here to sell it.' },
+  { id:'file', at:['.nav a[href="#file"]'], go:'#file', title:'File a grade', text:'Got a mark back? File it here. Beating your usual moves your price up; missing it moves it down.' },
+  { id:'study', at:['.nav a[href="#study"]'], go:'#study', title:'Study', text:'Start a focus timer. Finished sessions pay you a little P$ and show the league you\'re putting in the work.' },
+  { id:'league', at:['.nav a[href="#league"]'], go:'#league', title:'League', text:'Standings, the trading floor, house rules and your invite code. Owners find League settings here.' },
+  { id:'leagues', at:['.nav a[href="#leagues"]','#lsel'], title:'All leagues', text:'Switch leagues, join public ones (biggest first) or start your own. Each league has its own money.' },
+  { id:'settings', at:['.nav a[href="#settings"]','#hProfile'], title:'Settings', text:'Theme, text size, privacy, password and pop-ups. On a phone, tap your ticker at the top to find Settings.' },
+  { id:'profile', at:['#hProfile'], title:'Your profile', text:'Your name, colour, icon and subjects for this league, plus log out.' },
+];
+let TOUR_STOCK=null;
+function tourStock(){ if(TOUR_STOCK && S.byTk[TOUR_STOCK]) return TOUR_STOCK; const o=S.players.find(p=>p.id!==S.me?.id) || S.me; TOUR_STOCK=o?.ticker; return TOUR_STOCK; }
+function tourSteps(){
+  const steps=[...TOUR], have=new Set(steps.map(s=>s.id));
+  for(const [h,l] of NAV) if(!have.has(h) && h!=='more' && h!=='rules'){ steps.splice(steps.length-2, 0, { id:h, at:[`.nav a[href="#${h}"]`], go:'#'+h, title:l, text:`Your ${l} page.` }); have.add(h); }
+  for(const el of document.querySelectorAll('[data-tour]')){ const id='el:'+el.dataset.tour; if(!have.has(id)){ steps.push({ id, at:[`[data-tour="${CSS.escape(el.dataset.tour)}"]`], title:el.dataset.tour, text:el.dataset.tourText||'' }); have.add(id); } }
+  return steps; }
+const tour = (()=>{
+  const seenKey=()=>'ps-tour-seen:'+S.uid, pendKey=()=>'ps-tour-pending:'+S.uid;
+  let steps=[], i=0, el=null, mode='full';
+  const visible = e => { if(!e) return false; const r=e.getBoundingClientRect(); return r.width>0 && r.height>0 && getComputedStyle(e).visibility!=='hidden'; };
+  const target = s => { for(const q of s.at||[]){ for(const e of document.querySelectorAll(q)) if(visible(e)) return e; } return null; };
+  function close(markAll){ const seen=new Set(store.get(seenKey())||[]); for(const s of (markAll?tourSteps():steps)) seen.add(s.id); store.set(seenKey(), [...seen]); store.del(pendKey()); el?.remove(); el=null; document.removeEventListener('keydown', key, true); window.removeEventListener('resize', place); }
+  function key(e){ if(!el) return; if(e.key==='Escape'){ e.preventDefault(); close(true); } else if(e.key==='ArrowRight'){ e.preventDefault(); next(); } else if(e.key==='ArrowLeft'){ e.preventDefault(); back(); } }
+  function next(){ if(i>=steps.length-1){ close(true); toast(mode==='new'?'You\'re caught up.':'Tutorial done. Replay it any time from Settings.', false, {title:'Tour complete', scrawl:'class dismissed.'}); return; } i++; show(); }
+  function back(){ if(i>0){ i--; show(); } }
+  function place(){ if(!el) return; const s=steps[i], t=target(s), hole=el.querySelector('.tr-hole'), card=el.querySelector('.tr-card');
+    if(!t){ hole.hidden=true; card.classList.add('mid'); card.style.cssText=''; return; }
+    hole.hidden=false; card.classList.remove('mid'); const r=t.getBoundingClientRect(), pad=6;
+    Object.assign(hole.style,{ left:(r.left-pad)+'px', top:(r.top-pad)+'px', width:(r.width+pad*2)+'px', height:(r.height+pad*2)+'px' });
+    const cw=Math.min(360, innerWidth-24), ch=card.offsetHeight||200; let left=Math.min(Math.max(12, r.left+r.width/2-cw/2), innerWidth-cw-12);
+    let top = r.bottom+14+ch < innerHeight ? r.bottom+14 : Math.max(70, r.top-14-ch);
+    card.style.cssText=`left:${left}px;top:${top}px;width:${cw}px`; }
+  async function show(){ const s=steps[i]; if(!el) return;
+    const dest = typeof s.go==='function' ? s.go() : s.go;
+    if(dest && location.hash!==dest){ location.hash=dest; await new Promise(r=>setTimeout(r, 380)); }
+    let t=target(s); if(t){ t.scrollIntoView({block:'center', behavior:'instant'}); await new Promise(r=>setTimeout(r, 60)); }
+    el.querySelector('.tr-k').textContent = `${mode==='new'?'New · ':''}${i+1} of ${steps.length}`;
+    el.querySelector('.tr-t').textContent = s.title; el.querySelector('.tr-x').textContent = s.text;
+    el.querySelector('.tr-back').disabled = i===0; el.querySelector('.tr-next').textContent = i===steps.length-1 ? 'Done' : 'Next';
+    place(); el.querySelector('.tr-next').focus(); }
+  function start(m='full'){ if(el || !S.me || (typeof H!=='undefined' && H.on)) return;
+    const seen=new Set(store.get(seenKey())||[]); mode=m; steps = m==='new' ? tourSteps().filter(s=>!seen.has(s.id)) : tourSteps();
+    if(m==='new') steps = steps.filter(s=>s.id!=='welcome');
+    if(!steps.length) return; i=0;
+    el=document.createElement('div'); el.className='tr'; el.setAttribute('role','dialog'); el.setAttribute('aria-modal','true'); el.setAttribute('aria-label','PeerShares tutorial');
+    el.innerHTML=`<div class="tr-hole" hidden></div><button type="button" class="tr-skip">Skip tutorial ✕</button>
+      <div class="tr-card"><span class="tr-k"></span><h3 class="tr-t"></h3><p class="tr-x"></p><div class="tr-row"><button type="button" class="btn small ghost tr-back">Back</button><button type="button" class="btn small primary tr-next">Next</button></div><button type="button" class="tr-skip tr-skip-in">Skip tutorial ✕</button></div>`;
+    document.body.append(el); for(const b of el.querySelectorAll('.tr-skip')) b.onclick=()=>close(true); el.querySelector('.tr-next').onclick=next; el.querySelector('.tr-back').onclick=back;
+    el.addEventListener('click', e=>{ if(e.target===el) e.stopPropagation(); });
+    document.addEventListener('keydown', key, true); window.addEventListener('resize', place); show(); }
+  // waits until the player is in a league with no dialog open, then runs (or shows only what's new)
+  setInterval(()=>{ if(el || !S.uid || !S.me || $('#app').hidden || $('#dlg').open || (typeof H!=='undefined' && H.on) || route()==='school') return;
+    if(store.get(pendKey())){ start('full'); return; }
+    const seen=store.get(seenKey()); if(Array.isArray(seen) && seen.length && tourSteps().some(s=>!seen.includes(s.id))) start('new'); }, 1500);
+  return { start, queue(){ if(S.uid && !Array.isArray(store.get(seenKey()))) store.set(pendKey(), 1); }, replay(){ store.del(seenKey()); start('full'); } };
+})();
 
 /* ---------- start ---------- */
 if(sb){
