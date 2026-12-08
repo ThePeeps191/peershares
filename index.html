@@ -3338,11 +3338,11 @@ async function photonSchools(q, board){
   let rows=(d.features||[]).map(f=>{ const p=f.properties||{}, [lon,lat]=f.geometry?.coordinates||[];
     return { key:`osm:${p.osm_type}${p.osm_id}`, source:'osm', source_key:`${p.osm_type}${p.osm_id}`, name:p.name, kind:p.osm_value,
       city:p.city||p.town||p.village||p.locality||p.county||p.district||null, region:p.state||null, country:p.country||null, country_code:p.countrycode||null, lat, lon }; }).filter(r=>r.name);
-  if(board?.lat!=null) rows=rows.filter(r=>r.lat!=null && kmBetween(board.lat, board.lon, r.lat, r.lon) < 120);
-  else if(board?.country_code) rows=rows.filter(r=>r.country_code===board.country_code);
+  if(board && !board.biasOnly){ if(board.lat!=null) rows=rows.filter(r=>r.lat!=null && kmBetween(board.lat, board.lon, r.lat, r.lon) < 120);
+    else if(board.country_code) rows=rows.filter(r=>r.country_code===board.country_code); }
   rows=rows.filter(r=>sMatch(q, r.name, r.city));
   // no board picked: schools in the player's own country first (from the browser's language setting, e.g. en-CA)
-  if(!board){ const cc=myCountry(); if(cc) rows=rows.map((r,i)=>({r,i})).sort((a,b)=>Number(a.r.country_code!==cc)-Number(b.r.country_code!==cc) || a.i-b.i).map(x=>x.r); }
+  if(!board || board.biasOnly){ const cc=myCountry(); if(cc) rows=rows.map((r,i)=>({r,i})).sort((a,b)=>Number(a.r.country_code!==cc)-Number(b.r.country_code!==cc) || a.i-b.i).map(x=>x.r); }
   return rows; }
 function myCountry(){ try{ for(const l of [...(navigator.languages||[]), navigator.language]){ const m=/-([A-Z]{2})\b/i.exec(l||''); if(m) return m[1].toUpperCase(); } }catch(e){} return null; }
 // boards from the operator tag of schools around a place (Photon finds the place, Overpass lists who runs its schools)
@@ -3377,12 +3377,12 @@ const SP = {};   // per-picker state: {board, school, bq, sq, boards, schools, n
 function pickerHTML(id, o={}){
   return `<div class="sp" id="sp-${id}">
     <div class="sp-step"><span class="sp-n">1</span><div class="sp-f"><label for="${id}-bq">School board or district <span class="muted" style="font-weight:500">(optional)</span></label>
-      <input type="search" id="${id}-bq" autocomplete="off" spellcheck="false" placeholder="Try Calgary, Rundle, Webber Academy…" aria-describedby="${id}-bh">
-      <p class="hint" id="${id}-bh">Search a city, a board, or a private school's name. Every country works. Private or independent? You can skip this and search your school below.</p>
+      <input type="search" id="${id}-bq" autocomplete="off" spellcheck="false" placeholder="Try Los Angeles, New York, London…" aria-describedby="${id}-bh">
+      <p class="hint" id="${id}-bh">Search a city, a board, or a private school's name. Every country works. You can also skip this and just type your school's name below.</p>
       <div class="sp-chosen" id="${id}-bc" hidden></div><ul class="sp-list" id="${id}-bl" role="listbox" aria-label="School boards"></ul></div></div>
     <div class="sp-step"><span class="sp-n">2</span><div class="sp-f"><label for="${id}-sq">School name</label>
       <input type="search" id="${id}-sq" autocomplete="off" spellcheck="false" placeholder="Search any school by name">
-      <p class="hint" id="${id}-sh">Public, private, independent, college or university. Type part of the name, like "Churchill high" or "Rundle". With a board picked, "high school" lists every high school in it.</p>
+      <p class="hint" id="${id}-sh">Public, private, independent, college or university. Type part of the name, like "Churchill high" or "Rundle". You don't need a board for this. With one picked, "high school" lists every high school in it.</p>
       <div class="sp-chosen" id="${id}-sc" hidden></div><ul class="sp-list" id="${id}-sl" role="listbox" aria-label="Schools"></ul></div></div>
     ${o.extra||''}</div>`; }
 function bindPicker(id, onPick){
@@ -3426,12 +3426,12 @@ function bindPicker(id, onPick){
     if(st.board) importBoardSchools(st.board).then(n=>{ if(n && st.board) searchSchools(); }); };
   const schoolItem=(s,i)=>{ const lc=s.leagues||0;
     return `<li><button type="button" class="sp-opt" data-s="${i}"><b>${esc(s.name)}</b><span class="muted">${esc(schoolPlace(s)||'')}${s.country&&!schoolPlace(s).includes(s.country)?' · '+esc(s.country):''}</span>
-      ${st.board ? (s.confirmed?`<span class="tag ok">✓ ${esc(st.board.name)}</span>`:`<span class="tag">Nearby school</span>`) : ''}${lc?`<span class="tag">${lc} league${lc===1?'':'s'}</span>`:''}${s.source==='user'?'<span class="tag">Added by a player</span>':''}</button></li>`; };
+      ${st.board ? (s.confirmed?`<span class="tag ok">✓ ${esc(st.board.name)}</span>`:`<span class="tag">Not ${esc(st.board.name)}</span>`) : ''}${lc?`<span class="tag">${lc} league${lc===1?'':'s'}</span>`:''}${s.source==='user'?'<span class="tag">Added by a player</span>':''}</button></li>`; };
   const renderSchools=()=>{ const q=st.sq.trim();
     const known=new Set(st.schools.map(s=>s.source+':'+s.source_key));
     const list=[...st.schools.filter(s=>sMatch(q, s.name, st.board?'':s.city, st.board?'':s.region, st.board?'':s.country)), ...st.live.filter(s=>!known.has(s.source+':'+s.source_key))];
     list.sort((a,b)=>(b.leagues||0)-(a.leagues||0) || Number(!!b.confirmed)-Number(!!a.confirmed) || a.name.localeCompare(b.name)); st.list=list;
-    const tooShort = !st.board && q.length<3;
+    const tooShort = q.length<3 && !(st.board && !q);
     sl.innerHTML = (tooShort && q ? '<li class="sp-wait">Type at least 3 letters of your school\'s name.</li>' : '')
       + (tooShort && !q ? '' : st.busyS && !list.length ? '<li class="sp-wait">Searching…</li>' : '')
       + list.slice(0,300).map(schoolItem).join('')
@@ -3442,6 +3442,7 @@ function bindPicker(id, onPick){
     for(const b of sl.querySelectorAll('[data-adds]')) b.onclick=()=>addSchoolDialog(q); };
   const searchSchools=()=>{ const q=st.sq.trim(), me=++st.sseq; st.live=[];
     if(!st.board && q.length<3){ st.schools=[]; st.busyS=false; renderSchools(); return; }
+    if(st.board && q && q.length<3){ st.busyS=false; renderSchools(); return; }
     st.busyS=true; renderSchools();
     const tasks=[];
     // schools already in PeerShares (with league counts), and a background sync of the board's Wikidata list
@@ -3450,14 +3451,22 @@ function bindPicker(id, onPick){
       for(let i=0;i<ids.length;i+=150){ const { data } = await sb.from('schools').select('id,source,source_key').in('id', ids.slice(i,i+150)); for(const x of data||[]) keys[x.id]=x; }
       if(me!==st.sseq) return; st.schools=(r.schools||[]).map(s=>({...s, source_key:keys[s.id]?.source_key, source:keys[s.id]?.source||s.source})); renderSchools();
       if(r.syncing) setTimeout(()=>{ if(me===st.sseq && st.board) searchSchools(); }, 9000); }).catch(e=>{ if(me===st.sseq) toast(msgOf(e), true, {title:'School search'}); }));
-    if(q.length>=3) tasks.push(photonSchools(q, st.board).then(r=>{ if(me===st.sseq){ st.live=r.map(x=>({...x, confirmed:false})); renderSchools(); } }).catch(()=>{}));
+    if(q.length>=3) tasks.push(photonSchools(q, st.board ? {...st.board, biasOnly:true} : null).then(r=>{ if(me===st.sseq){ st.live=r.map(x=>({...x, confirmed:false})); renderSchools(); } }).catch(()=>{}));
     Promise.allSettled(tasks).then(()=>{ if(me===st.sseq){ st.busyS=false; renderSchools(); } }); };
   const chooseSchool=async s=>{ if(!s) return;
     sl.innerHTML='<li class="sp-wait">Checking that school…</li>';
-    try{ const { school } = await schoolFn('pick_school',{ key: s.id ? 'db:'+s.id : s.key, board_id:st.board?.id||null, hint:{ city:s.city, region:s.region, country:s.country, country_code:s.country_code, lat:s.lat, lon:s.lon } });
+    try{ const { school } = await schoolFn('pick_school',{ key: s.id ? 'db:'+s.id : s.key, board_id: st.board && s.confirmed ? st.board.id : null, hint:{ city:s.city, region:s.region, country:s.country, country_code:s.country_code, lat:s.lat, lon:s.lon } });
       st.school=school; }catch(e){ toast(msgOf(e), true, {title:'School'}); renderSchools(); return; }
     sl.innerHTML=''; sq.hidden=true; $(`#${id}-sh`).hidden=true; chosen(`#${id}-sc`, `<b>${esc(st.school.name)}</b> <span class="muted">· ${esc(schoolPlace(st.school))}</span>`, 'Change');
-    onPick?.(st.school, st.board); };
+    await syncBoardTo(st.school); onPick?.(st.school, st.board); };
+  // the board box always shows the chosen school's own board, or is cleared when the school isn't part of one
+  const syncBoardTo=async school=>{
+    if(school.board_id && st.board?.id===school.board_id) return;
+    let b=null; if(school.board_id){ const { data } = await sb.from('school_boards').select('*').eq('id', school.board_id).maybeSingle(); b=data; }
+    const had=st.board; st.board=b; st.noBoard=!b; bl.innerHTML='';
+    if(b){ bq.hidden=true; $(`#${id}-bh`).hidden=true; chosen(`#${id}-bc`, `<b>${esc(b.name)}</b>${b.place||b.country?` <span class="muted">· ${esc([b.place,b.country].filter(Boolean).join(', '))}</span>`:''}`, 'Change'); }
+    else { bq.hidden=false; bq.value=''; st.bq=''; $(`#${id}-bh`).hidden=false; chosen(`#${id}-bc`,'');
+      $(`#${id}-bh`).textContent = had ? `${school.name} isn't part of ${had.name}, so the board was cleared.` : 'This school isn\'t listed under a board.'; } };
   const addBoardDialog=q=>{ dialog({ title:'Add a school board', ok:'Add board',
     body:`<p>Nothing in Wikidata or OpenStreetMap matched. Add your board so you and your classmates can find it.</p>
       <label for="abN">Board's full name</label><input type="text" id="abN" maxlength="160" value="${esc(q)}" placeholder="Calgary Board of Education">
