@@ -2968,6 +2968,10 @@ function viewSettings(){
     <p class="hint" style="margin-top:0">Logged in on a shared or school computer? Log out everywhere to end every session, including this one.</p>
     <div class="set-row"><button type="button" class="btn small" data-logout>Log out</button><button type="button" class="btn small sell" id="stAll">Log out everywhere</button></div>
    </section>
+   <section class="panel"><h2>Delete account</h2>
+    <p class="hint" style="margin-top:0">Permanently deletes your account. You leave every league: your stocks are delisted and everyone holding them is paid the current price. Leagues you run pass to their longest-standing member; empty ones are deleted. This can't be undone.</p>
+    <div class="set-row"><button type="button" class="btn small sell" id="stDelete">Delete my account</button></div>
+   </section>
   </div>`;
 }
 function bindSettings(){
@@ -2978,6 +2982,14 @@ function bindSettings(){
   $('#stTape').onchange=e=>setPref('tape', e.target.checked?null:false);
   $('#stMotion').onchange=e=>setPref('motion', e.target.checked?'reduce':null);
   $('#stQuiet').onchange=e=>setPref('quiet', e.target.checked||null);
+  $('#stDelete')?.addEventListener('click', ()=>{ const uname=S.account?.username||'';
+    dialog({ title:'Delete your account?', ok:'Delete forever', okClass:'sell',
+      body:`<p>This permanently deletes <b>${esc(uname)}</b>. You leave all ${S.mine.length} of your leagues, your stocks are delisted, and your grades, subjects and study history are erased. There's no way to get it back.</p>
+        <label for="delConf">Type your username to confirm</label><input type="text" id="delConf" autocapitalize="none" spellcheck="false" autocomplete="off" placeholder="${esc(uname)}">`,
+      onOk: async()=>{ if($('#delConf').value.trim().toLowerCase()!==uname.toLowerCase()) throw new Error('Type your username exactly to confirm.');
+        const { error } = await sb.rpc('delete_my_account',{ p_confirm:$('#delConf').value.trim() }); if(error) throw error;
+        study.halt(); try{ for(const k of Object.keys(localStorage)) if(k.includes(S.uid)) localStorage.removeItem(k); }catch(e){}
+        await sb.auth.signOut(); toast('Your account has been deleted.', false, {title:'Account deleted', scrawl:'farewell.'}); } }); });
   $('#stTour')?.addEventListener('click', ()=>{ location.hash='#market'; setTimeout(()=>tour.replay(), 350); });
   renderLinks();
   for(const id of ['pvTrades','pvHoldings','pvSubjects','pvStudy']) $('#'+id).onchange=async e=>{ const box=e.target;
