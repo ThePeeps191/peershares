@@ -488,8 +488,9 @@ const SB_KEY = 'sb_publishable_CKLBZqGs1n05gPZ4wv_dDA_RzYXxqw7';
 const EMAIL_DOMAIN = 'players.peershares.local';
 const WEIGHTS = {quiz:.5, assignment:.75, test:1.25, exam:2};
 const MARKET_KEYS = ['baseline_n','noise_pct','noise_hours'];
-const RULE_KEYS = ['grade_scale','filings_day','move_cap','daily_cap','hold_hours','position_cap','dividend','max_players', ...MARKET_KEYS];
-const PRESET_KEYS = RULE_KEYS.filter(k=>k!=='max_players' && !MARKET_KEYS.includes(k));
+const TRADE_KEYS = ['cooldown','fee'];
+const RULE_KEYS = ['grade_scale','filings_day','move_cap','daily_cap','hold_hours','position_cap','dividend','max_players', ...MARKET_KEYS, ...TRADE_KEYS];
+const PRESET_KEYS = RULE_KEYS.filter(k=>k!=='max_players' && !MARKET_KEYS.includes(k) && !TRADE_KEYS.includes(k));
 const NOISE_EVERY = [0,1,2,4,6];
 const PRESETS = {
   fair:  {name:'Fair play', blurb:'The standard rules. Big swings, honest marks, hard to game.', grade_scale:1, filings_day:8, move_cap:200, daily_cap:300, hold_hours:6, position_cap:500, dividend:50},
@@ -511,7 +512,7 @@ function gradeMove(score, ref, sigma, momf, w, streak){ let z=0, core=0, drift=0
 const cappedMove = (raw, scale, cap) => { const c=Math.log(1+cap/100); return c*Math.tanh(raw*scale/c); };
 const lpct = r => (Math.exp(r)-1)*100;
 const mult = r => { const m=Math.exp(r); return m>=1 ? '×'+m.toFixed(2) : '÷'+(1/m).toFixed(2); };
-const RULE_DEFAULTS = {...PRESETS.fair, max_players:40, baseline_n:10, noise_pct:1, noise_hours:1};
+const RULE_DEFAULTS = {...PRESETS.fair, max_players:40, baseline_n:10, noise_pct:1, noise_hours:1, cooldown:30, fee:1};
 const RULE_INFO = {
   grade_scale:{label:'Grade scaling', min:0.5, max:2, step:0.05, unit:'×'},
   filings_day:{label:'Filings that move prices, per day', min:1, max:30, step:1, unit:''},
@@ -524,12 +525,14 @@ const RULE_INFO = {
   baseline_n:{label:'Usual = average of last … marks', min:5, max:50, step:1, unit:''},
   noise_pct:{label:'Market noise, biggest nudge', min:0, max:10, step:0.5, unit:'%'},
   noise_hours:{label:'Market noise runs', min:0, max:6, step:1, unit:''},
+  cooldown:{label:'Time between trades', min:0, max:600, step:5, unit:' s'},
+  fee:{label:'Trading fee', min:0, max:5, step:0.1, unit:'%'},
 };
 const rulesOf = L => L ? ('rules' in L && L.rules ? Object.fromEntries(RULE_KEYS.map(k=>[k, Number(L.rules[k] ?? RULE_DEFAULTS[k])])) : Object.fromEntries(RULE_KEYS.map(k=>[k, Number(L['rule_'+k] ?? RULE_DEFAULTS[k])]))) : {...RULE_DEFAULTS};
 const presetOf = r => Object.keys(PRESETS).find(k=>PRESET_KEYS.every(x=>Number(PRESETS[k][x])===Number(r[x])));
 const scaleText = v => `${+Number(v).toFixed(2)}×`;
 const rulesBadge = r => { const k=presetOf(r); return `<span class="tag ${k==='chaos'?'vote':''}">${k?PRESETS[k].name:'Custom rules'}</span>`; };
-const ruleText = (k,v) => k==='baseline_n' ? `average of last ${v} marks` : k==='noise_pct' ? (v ? `up to ±${v}%` : 'off') : k==='noise_hours' ? (v ? `every ${v===1?'hour':v+' hours'}, 7 AM–10 PM` : 'off') : k==='grade_scale' ? (v===1 ? '1× (standard)' : `${scaleText(v)} ${v<1?'(steadier stocks)':'(wilder stocks)'}`) : k==='max_players' ? `${v} player${v===1?'':'s'}` : k==='hold_hours' ? (v ? `${v} hour${v===1?'':'s'}` : 'none') : k==='position_cap' ? `${v.toLocaleString()} shares` : k==='filings_day' ? `${v} a day` : k==='move_cap' ? `+${v}% (×${+(1+v/100).toFixed(2)}, or ÷${+(1+v/100).toFixed(2)} down)` : k==='daily_cap' ? `+${v}% (×${+(1+v/100).toFixed(2)})` : k==='dividend' ? `${v}% of earnings, weekly` : `${v}%`;
+const ruleText = (k,v) => k==='cooldown' ? (v ? `one trade every ${v} s` : 'none') : k==='fee' ? (v ? `${v}% of every trade` : 'none') : k==='baseline_n' ? `average of last ${v} marks` : k==='noise_pct' ? (v ? `up to ±${v}%` : 'off') : k==='noise_hours' ? (v ? `every ${v===1?'hour':v+' hours'}, 7 AM–10 PM` : 'off') : k==='grade_scale' ? (v===1 ? '1× (standard)' : `${scaleText(v)} ${v<1?'(steadier stocks)':'(wilder stocks)'}`) : k==='max_players' ? `${v} player${v===1?'':'s'}` : k==='hold_hours' ? (v ? `${v} hour${v===1?'':'s'}` : 'none') : k==='position_cap' ? `${v.toLocaleString()} shares` : k==='filings_day' ? `${v} a day` : k==='move_cap' ? `+${v}% (×${+(1+v/100).toFixed(2)}, or ÷${+(1+v/100).toFixed(2)} down)` : k==='daily_cap' ? `+${v}% (×${+(1+v/100).toFixed(2)})` : k==='dividend' ? `${v}% of earnings, weekly` : `${v}%`;
 const COMMON_SUBJECTS = ['Math','English','Science','Social Studies','Physics','Chemistry','Biology','French','Spanish','Phys Ed','Health','Computer Science','Art','Music','Drama','CTS'];
 const mySubjects = () => S.subj?.subjects || [];
 const takes = subject => mySubjects().includes(initcap(subject));
@@ -1228,6 +1231,13 @@ function viewStock(ticker){
     <section class="block"><h2>Shareholders</h2>${holders.length?`<ul class="list">${holders.map(x=>{const o=S.byId[x.owner_id]; return `<li>${tk(o)}<span>${esc(o?.display_name)}</span><span class="num" style="margin-left:auto">${x.shares} sh</span></li>`;}).join('')}</ul>`:'<p class="muted">Nobody owns this yet. Be the first.</p>'}</section>
   </div>${ownershipHTML(p)}`;
 }
+// seconds until this player may trade again (stocks + index fund share one cooldown; the server has the final say)
+function myCooldownLeft(){ const cd=rulesOf(S.league).cooldown; if(!cd || !S.me) return 0;
+  let last=0; for(const t of [...S.trades, ...S.idxTrades]) if(t.player_id===S.me.id) last=Math.max(last, +new Date(t.created_at));
+  return last ? Math.max(0, Math.ceil((last + cd*1000 - Date.now())/1000)) : 0; }
+const feeOf = gross => r2(gross*rulesOf(S.league).fee/100);
+let CD_TIMER=null;
+const cooldownRetick = (el, fn) => { clearTimeout(CD_TIMER); CD_TIMER=setTimeout(()=>{ if(document.body.contains(el)) fn(); }, 1000); };
 function bindStock(ticker){
   const p=S.byTk[ticker]; if(!p) return;
   const q=$('#qty'), go=$('#tGo');
@@ -1235,14 +1245,16 @@ function bindStock(ticker){
   const fresh=()=>S.trades.filter(t=>t.player_id===S.me.id && t.stock_id===p.id && t.side==='buy' && Date.now()-new Date(t.created_at)<rulesOf(S.league).hold_hours*3600e3).reduce((a,t)=>a+t.shares,0);
   const sellable=()=>Math.max(0, own()-fresh());
   // each share pushes the price 0.05% (max 5% a trade); the order fills at the average of the before and after price
-  const quote=(n, side)=>{ const after=Math.min(1e6, Math.max(5, r2(p.price*Math.exp(Math.min(.05, .0005*n)*(side==='buy'?1:-1))))), fill=r2((p.price+after)/2); return {after, fill, total:r2(n*fill)}; };
+  // the league's trading fee is added to buys and taken off sells
+  const quote=(n, side)=>{ const after=Math.min(1e6, Math.max(5, r2(p.price*Math.exp(Math.min(.05, .0005*n)*(side==='buy'?1:-1))))), fill=r2((p.price+after)/2), gross=r2(n*fill), fee=feeOf(gross); return {after, fill, fee, total: side==='buy' ? r2(gross+fee) : r2(gross-fee)}; };
   const maxBuy=()=>{ let n=Math.max(0,Math.min(1000, Math.floor(S.me.cash/p.price), rulesOf(S.league).position_cap-own())); while(n>0 && quote(n,'buy').total>S.me.cash) n--; return n; };
   const upd=()=>{ let n=Math.floor(Number(q.value)); const side=S.ui.side; S.ui.qty=n||1;
     const qt=quote(n||0, side), total=qt.total; $('#tTotal').textContent=money(total);
     let msg='', ok=n>=1 && n<=1000;
     if(side==='buy'){ if(total>S.me.cash){ ok=false; msg=`You have ${money(S.me.cash)} cash.`; } else if(own()+n>rulesOf(S.league).position_cap){ ok=false; msg=`This league's limit: ${rulesOf(S.league).position_cap.toLocaleString()} shares of any one player.`; } else msg=`Cash after: ${money(S.me.cash-total)}`; }
     else { if(n>own()){ ok=false; msg= own() ? `You own ${own()} shares.` : `You don't own any ${p.ticker}. PeerShares has no short selling.`; } else if(n>sellable()){ ok=false; msg=`In this league, shares can be sold ${rulesOf(S.league).hold_hours} hours after you buy them. You can sell ${sellable()} now.`; } else msg=`Cash after: ${money(S.me.cash+total)}`; }
-    if(ok && n>0) msg=`Fills around ${money(qt.fill)} a share; your order ${side==='buy'?'pushes':'pulls'} ${p.ticker} to ${money(qt.after)}. ${msg}`;
+    if(ok && n>0) msg=`Fills around ${money(qt.fill)} a share; your order ${side==='buy'?'pushes':'pulls'} ${p.ticker} to ${money(qt.after)}.${qt.fee?` Fee ${money(qt.fee)} (${rulesOf(S.league).fee}%).`:''} ${msg}`;
+    const wait=myCooldownLeft(); if(ok && wait>0){ ok=false; msg=`Next trade in ${wait} s. This league allows one trade every ${rulesOf(S.league).cooldown} s.`; cooldownRetick(go, upd); }
     $('#tHint').textContent=msg; go.disabled=!ok; go.textContent=`${side==='buy'?'Buy':'Sell'} ${n||0} ${p.ticker}`; };
   q.addEventListener('input', upd);
   for(const b of document.querySelectorAll('[data-q]')) b.onclick=()=>{ const v=b.dataset.q; q.value = v==='max' ? (S.ui.side==='buy'?maxBuy():own()) || 1 : Math.max(1,(Math.floor(Number(q.value))||0)+Number(v)); upd(); };
@@ -1290,11 +1302,13 @@ function bindFund(){
   const own=()=>myFund()?.shares||0;
   const fresh=()=>S.idxTrades.filter(t=>t.player_id===S.me.id && t.side==='buy' && Date.now()-new Date(t.created_at)<R.hold_hours*3600e3).reduce((a,t)=>a+t.shares,0);
   const sellable=()=>Math.max(0, own()-fresh());
-  const maxBuy=()=>Math.max(0,Math.min(1000, Math.floor(S.me.cash/price), R.position_cap-own()));
-  const upd=()=>{ const n=Math.floor(Number(q.value)), side=S.ui.side; S.ui.qty=n||1; const total=r2((n||0)*price); $('#fTotal').textContent=money(total);
+  const maxBuy=()=>Math.max(0,Math.min(1000, Math.floor(S.me.cash/(price*(1+R.fee/100))), R.position_cap-own()));
+  const upd=()=>{ const n=Math.floor(Number(q.value)), side=S.ui.side; S.ui.qty=n||1; const gross=r2((n||0)*price), fee=feeOf(gross), total=side==='buy'?r2(gross+fee):r2(gross-fee); $('#fTotal').textContent=money(total);
     let msg='', ok=n>=1 && n<=1000;
     if(side==='buy'){ if(!fundOn()){ ok=false; msg='The fund is closed to new buys in this league.'; } else if(total>S.me.cash){ ok=false; msg=`You have ${money(S.me.cash)} cash.`; } else if(own()+n>R.position_cap){ ok=false; msg=`This league's limit: ${R.position_cap.toLocaleString()} shares of the fund.`; } else msg=`Cash after: ${money(S.me.cash-total)}`; }
     else { if(n>own()){ ok=false; msg= own()?`You own ${own()} shares.`:"You don't own any of the fund yet."; } else if(n>sellable()){ ok=false; msg=`In this league, shares can be sold ${R.hold_hours} hours after you buy them. You can sell ${sellable()} now.`; } else msg=`Cash after: ${money(S.me.cash+total)}`; }
+    if(ok && fee) msg=`Fee ${money(fee)} (${R.fee}%). ${msg}`;
+    const wait=myCooldownLeft(); if(ok && wait>0){ ok=false; msg=`Next trade in ${wait} s. This league allows one trade every ${R.cooldown} s.`; cooldownRetick(go, upd); }
     $('#fHint').textContent=msg; go.disabled=!ok; go.className='btn '+side; go.textContent=`${side==='buy'?'Buy':'Sell'} ${n||0} INDEX`; };
   q.addEventListener('input', upd);
   for(const b of document.querySelectorAll('[data-fq]')) b.onclick=()=>{ const v=b.dataset.fq; q.value = v==='max' ? (S.ui.side==='buy'?maxBuy():sellable()) || 1 : Math.max(1,(Math.floor(Number(q.value))||0)+Number(v)); upd(); };
@@ -1813,13 +1827,19 @@ function viewHub(){
 function rulesFields(r){
   return `<div class="tabs" role="tablist" style="margin-bottom:10px">${Object.entries(PRESETS).map(([k,v])=>`<button type="button" role="tab" data-preset="${k}" aria-selected="${presetOf(r)===k}">${v.name}</button>`).join('')}</div>
    <p class="hint" id="rBlurb" style="margin-top:0">${presetOf(r)?PRESETS[presetOf(r)].blurb:'Custom rules.'}</p>
-   <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 12px">${RULE_KEYS.filter(k=>!MARKET_KEYS.includes(k)).map(k=>{ const I=RULE_INFO[k]; return `<div><label for="r-${k}">${I.label}</label><input type="number" id="r-${k}" data-rule="${k}" min="${I.min}" max="${I.max}" step="${I.step}" value="${r[k]}" inputmode="decimal"></div>`; }).join('')}</div>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 12px">${RULE_KEYS.filter(k=>!MARKET_KEYS.includes(k) && !TRADE_KEYS.includes(k)).map(k=>{ const I=RULE_INFO[k]; return `<div><label for="r-${k}">${I.label}</label><input type="number" id="r-${k}" data-rule="${k}" min="${I.min}" max="${I.max}" step="${I.step}" value="${r[k]}" inputmode="decimal"></div>`; }).join('')}</div>
    <h3 style="font-size:15px;margin:16px 0 0">Market</h3>
    <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 12px">
     <div style="grid-column:1/-1"><label for="r-baseline_n">Each student's usual = average of their last … marks</label><input type="number" id="r-baseline_n" data-rule="baseline_n" min="5" max="50" step="1" value="${r.baseline_n}" inputmode="numeric"></div>
     <div><label for="r-noise_pct">Biggest nudge (%)</label><input type="number" id="r-noise_pct" data-rule="noise_pct" min="0" max="10" step="0.5" value="${r.noise_pct}" inputmode="decimal"></div>
     <div><label for="r-noise_hours">Noise runs</label><select id="r-noise_hours" data-rule="noise_hours">${NOISE_EVERY.map(h=>`<option value="${h}" ${Number(r.noise_hours)===h?'selected':''}>${h?`every ${h===1?'hour':h+' hours'}`:'off'}</option>`).join('')}</select></div>
    </div>
+   <h3 style="font-size:15px;margin:16px 0 0">Trading</h3>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 12px">
+    <div><label for="r-cooldown">Seconds between trades</label><input type="number" id="r-cooldown" data-rule="cooldown" min="0" max="600" step="5" value="${r.cooldown}" inputmode="numeric"></div>
+    <div><label for="r-fee">Trading fee (%)</label><input type="number" id="r-fee" data-rule="fee" min="0" max="5" step="0.1" value="${r.fee}" inputmode="decimal"></div>
+   </div>
+   <p class="hint">Each player can make one trade (stock or index fund) per this many seconds, and every buy or sell costs this share of the order. Together they stop bots and rapid flipping from out-trading real players. 0 turns either one off.</p>
    <p class="hint">Fewer marks in the usual make it react fast to recent results; more make it steady, so one mark barely moves it. Market noise randomly nudges every stock up or down by at most this much on the schedule you pick (7 AM to 10 PM), and buying or selling a stock pushes its price 0.05% per share. Both fade back toward the grade-based price over about a day.</p>
    <p class="hint">Biggest rise from one filing: +200% means a stock can at most triple on one mark, and at most lose two thirds. Dividend payout is the share of each student's hidden weekly earnings paid to shareholders every Friday. Grade scaling multiplies every mark's move before the caps. Below 1× makes stocks steadier; above 1× makes them more volatile. Max players can be set below the current count: nobody is removed, but nobody new can join until there's room. Presets don't change max players.</p>`;
 }
@@ -1832,7 +1852,8 @@ function readRules(){ return Object.fromEntries(RULE_KEYS.map(k=>[k, Number($('#
 function checkRules(r){ for(const k of RULE_KEYS){ const I=RULE_INFO[k]; if(!(r[k]>=I.min && r[k]<=I.max)) throw new Error(`${I.label} must be ${I.min} to ${I.max}${I.unit.trim()?I.unit.trim()==='h'?' hours':I.unit:''}.`); }
   if(r.max_players!==Math.round(r.max_players)) throw new Error('Max players must be a whole number.');
   if(r.baseline_n!==Math.round(r.baseline_n)) throw new Error('The usual must average a whole number of marks.');
-  if(!NOISE_EVERY.includes(r.noise_hours)) throw new Error('Market noise runs off, or every 1, 2, 4 or 6 hours.'); }
+  if(!NOISE_EVERY.includes(r.noise_hours)) throw new Error('Market noise runs off, or every 1, 2, 4 or 6 hours.');
+  if(r.cooldown!==Math.round(r.cooldown)) throw new Error('Time between trades must be a whole number of seconds.'); }
 const rulesArgs = (L, r) => ({ p_league:L, p_filings_day:Math.round(r.filings_day), p_move_cap:r.move_cap, p_daily_cap:r.daily_cap, p_hold_hours:r.hold_hours, p_position_cap:Math.round(r.position_cap), p_dividend:r.dividend, p_grade_scale:r.grade_scale ?? 1, p_max_players:Math.round(r.max_players ?? 40) });
 function rulesDialog(L){
   dialog({ title:`House rules for ${L.name}`, ok:'Save rules',
@@ -1841,6 +1862,7 @@ function rulesDialog(L){
     onOk: async()=>{ const r=readRules(); checkRules(r);
       const { data, error } = await sb.rpc('set_league_rules', rulesArgs(L.id, r)); if(error) throw error;
       const cur=rulesOf(L); if(MARKET_KEYS.some(k=>Number(r[k])!==Number(cur[k]))){ const m=await sb.rpc('set_market_rules',{ p_league:L.id, p_baseline_n:Math.round(r.baseline_n), p_noise_pct:r.noise_pct, p_noise_hours:r.noise_hours }); if(m.error) throw m.error; data.changed=true; }
+      if(TRADE_KEYS.some(k=>Number(r[k])!==Number(cur[k]))){ const t=await sb.rpc('set_trade_rules',{ p_league:L.id, p_cooldown:Math.round(r.cooldown), p_fee:r.fee }); if(t.error) throw t.error; data.changed=true; }
       const fundWant=$('#rFund').checked; if(fundWant!==(L.rule_index_fund!==false)){ const f=await sb.rpc('set_index_fund',{ p_league:L.id, p_on:fundWant }); if(f.error) throw f.error; data.changed=true; }
       toast(data.changed?'House rules updated. Everyone sees the change.':'No changes.', false, data.changed?{title:'Rulebook amended', scrawl:'new house, new rules.'}:undefined); await loadAll(); render(); } });
 }
