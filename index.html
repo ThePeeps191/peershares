@@ -3239,6 +3239,7 @@ const css=document.createElement('style'); css.textContent=`
 .pi h2{margin:26px 0 10px;font-size:20px}.pi h2 small{font-size:13px;color:var(--mute,#888);font-weight:600;margin-left:6px}
 .pi-top{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.pi-top h1{margin:0;font-size:26px}
 .pi-x{position:sticky;top:0;float:right;border:0;border-radius:999px;background:#222;color:#fff;font:700 14px system-ui;padding:8px 14px;cursor:pointer;z-index:3}
+.pi-va{margin-left:auto;border:0;border-radius:999px;background:#f7da45;color:#000;font:800 13px system-ui;padding:8px 14px;cursor:pointer;margin-right:90px}.pi-va:disabled{opacity:.6}
 .pi-ro{display:inline-block;background:#f7da45;color:#000;font:800 11px system-ui;padding:3px 8px;border-radius:6px}
 .pi-nav{position:sticky;top:-24px;z-index:2;background:var(--bg,#0b0b0c);display:flex;gap:6px;flex-wrap:wrap;padding:10px 0;margin-top:12px;border-bottom:1px solid #222}
 .pi-nav a{color:inherit;text-decoration:none;font:700 13px system-ui;padding:6px 12px;border-radius:999px;background:#1a1b1f}
@@ -3342,7 +3343,7 @@ async function openPI(pid){ const p=S.byId[pid]; if(!p) return; document.querySe
   const ruleCount={}; flags.forEach(f=>ruleCount[f.rule]=(ruleCount[f.rule]||0)+1);
   const dayKeys=Object.keys(A.days).sort().slice(-30);
   sh.querySelector('.pi').innerHTML=`<button class="pi-x">✕ Close</button>
-   <div class="pi-top">${tk(p)}<h1>${esc(p.display_name)}</h1><span class="pi-ro">Admin · read-only report</span></div>
+   <div class="pi-top">${tk(p)}<h1>${esc(p.display_name)}</h1><span class="pi-ro">Admin · read-only report</span><button class="pi-va" type="button">👁 View as this player</button></div>
    <p class="note">${esc(S.league?.name||'')} · joined ${p.created_at?dt(tms(p.created_at)):'—'}${p.fair===false?' · not in fair play':''}${p.hidden&&p.hidden.length?' · hides some stats from players':''}</p>
    <nav class="pi-nav"><a href="#pi-ov">Overview</a><a href="#pi-fl">Flags${openF.length?`<span class="n">${openF.length}</span>`:''}</a><a href="#pi-su">Suspicious${A.sus.length?`<span class="n">${A.sus.length}</span>`:''}</a><a href="#pi-gr">Graphs</a><a href="#pi-ho">Holdings</a><a href="#pi-tr">Trades</a><a href="#pi-fi">Filings</a>${bears.length?'<a href="#pi-be">Bear positions</a>':''}</nav>
    <div id="pi-ov" class="pi-kpis"><div><small>Rank</small><b>${rank?`#${rank} of ${rk.length}`:'—'}</b></div><div><small>Net worth</small><b>${money(A.nw)}</b></div><div><small>Return since start</small><b class="${cls(ret)}">${pct(ret)}</b></div>
@@ -3366,6 +3367,10 @@ async function openPI(pid){ const p=S.byId[pid]; if(!p) return; document.querySe
    ${A.filings.length?`<div class="tw"><table><thead><tr><th>When</th><th>Type</th><th>Subject</th><th>Assignment</th><th class="r">Before</th><th class="r">After</th><th class="r">Move</th></tr></thead><tbody>${[...A.filings].reverse().map(e=>`<tr class="${e.event==='correction'||Math.abs(e.move_pct)>=20?'sus':''}"><td>${dt(e.t)}</td><td>${e.event==='correction'?'Correction':'Filing'}${e.kind?` · ${esc(e.kind)}`:''}</td><td>${esc(e.subject||'')}</td><td>${esc(e.assignment||'')}</td><td class="r">${money(e.old_price)}</td><td class="r">${money(e.new_price)}</td><td class="r ${cls(e.move_pct)}">${pct(e.move_pct)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">No filings.</p>'}
    ${bears.length?`<h2 id="pi-be">Bear positions</h2><div class="tw"><table><thead><tr><th>Opened</th><th>Who</th><th>Against</th><th class="r">Stake</th><th class="r">Open price</th><th>Status</th></tr></thead><tbody>${bears.map(b=>{ const o=S.byId[b.owner_id], s=S.byId[b.stock_id]; return `<tr><td>${dt(tms(b.opened_at||b.created_at))}</td><td>${o?tk(o):'?'}</td><td>${s?tk(s):'?'}</td><td class="r">${money(b.stake)}</td><td class="r">${money(b.open_price)}</td><td>${esc(b.status||'')}</td></tr>`; }).join('')}</tbody></table></div>`:''}`;
   sh.querySelector('.pi-x').onclick=()=>sh.remove();
+  sh.querySelector('.pi-va').onclick=async()=>{ const b=sh.querySelector('.pi-va'); b.disabled=true; b.textContent='Opening…';
+    try{ const m=store.get('ps-admin-as')||{}; m[H.league]=String(pid); store.set('ps-admin-as',m); const sel=document.getElementById('abAs'); if(sel) sel.value=String(pid);
+      await hostApplyViewAs(); sh.remove(); hostRender(); scrollTo({top:0,behavior:'smooth'}); toast(`Viewing as ${p.display_name}. This is exactly what they see. Pick "Spectator" in the top bar to go back.`); }
+    catch(e){ b.disabled=false; b.textContent='👁 View as this player'; toast(msgOf(e),true); } };
   const tog=r=>{ const d=r.nextElementSibling; if(!d?.classList.contains('pi-drow')) return; d.hidden=!d.hidden; r.classList.toggle('open',!d.hidden); };
   sh.querySelectorAll('tr.pi-exp').forEach(r=>{ r.onclick=ev=>{ if(ev.target.closest('.pi-name,a')) return; tog(r); }; r.onkeydown=ev=>{ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); tog(r); } }; });
   const obs=[]; for(const f of sh.querySelectorAll('.fig[data-pts]')){ try{ drawChart(f,obs); }catch(e){ console.warn(e); } }
