@@ -1518,7 +1518,7 @@ function bindShotBox(onRead){ let busyRead=false;
 function filedToast(data){
   const here=(data.leagues||[]).find(x=>x.league_id===S.active)||{}, mvp=Number(here.move_pct ?? data.move_pct);
   const elsewhere=(data.leagues||[]).filter(x=>x.league_id!==S.active).map(x=>`${pctT(Number(x.move_pct))} in ${S.leagues[x.league_id]?.name||'another league'}${x.limited?' (capped)':''}`);
-  toast(data.event==='baseline' ? `${data.subject} baseline set. +P$20 honesty bonus.` : `${S.me.ticker} ${pctT(mvp)} here${here.limited?' (capped)':''}${elsewhere.length?`, ${elsewhere.join(', ')}`:''}. +P$20 honesty bonus.`, false,
+  toast(data.event==='baseline' ? `${data.subject} baseline set. +P$20 honesty bonus.` : `${S.me.ticker} ${pctT(mvp)} here${here.limited?' (capped)':''}${here.pending?', landing in about an hour':''}${elsewhere.length?`, ${elsewhere.join(', ')}`:''}. +P$20 honesty bonus.`, false,
     {title:'Earnings filed', scrawl: data.event==='baseline'?'on the books.':mvp>3?'beat expectations!':mvp>0?'solid quarter.':'shake it off.'}); }
 // File a grade from a screenshot. With an assignment picked, only the score is read; otherwise the name, class and type are read too.
 function scanFilingDialog(a=null){
@@ -1786,7 +1786,7 @@ function bindPanel(){
         const here=(data.leagues||[]).find(x=>x.league_id===S.active)||{};
         const mvp=Number(here.move_pct ?? data.move_pct);
         const elsewhere=(data.leagues||[]).filter(x=>x.league_id!==S.active).map(x=>`${pctT(Number(x.move_pct))} in ${S.leagues[x.league_id]?.name||'another league'}${x.limited?' (capped)':''}`);
-        toast(data.event==='baseline' ? `${data.subject} baseline set. +P$20 honesty bonus.` : `${S.me.ticker} ${pctT(mvp)} here${here.limited?' (capped)':''}${elsewhere.length?`, ${elsewhere.join(', ')}`:''}. +P$20 honesty bonus${Number(here.dividends_paid)>0?`, ${money(here.dividends_paid)} paid in dividends`:''}.`, false, {title:'Earnings filed', scrawl: data.event==='baseline'?'on the books.':mvp>3?'beat expectations!':mvp>0?'solid quarter.':'shake it off.'});
+        toast(data.event==='baseline' ? `${data.subject} baseline set. +P$20 honesty bonus.` : `${S.me.ticker} ${pctT(mvp)} here${here.limited?' (capped)':''}${here.pending?', landing in about an hour':''}${elsewhere.length?`, ${elsewhere.join(', ')}`:''}. +P$20 honesty bonus${Number(here.dividends_paid)>0?`, ${money(here.dividends_paid)} paid in dividends`:''}.`, false, {title:'Earnings filed', scrawl: data.event==='baseline'?'on the books.':mvp>3?'beat expectations!':mvp>0?'solid quarter.':'shake it off.'});
         ui.got=''; ui.out=null; await loadAll(); render(); } });
   };
 }
