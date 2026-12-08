@@ -2341,6 +2341,10 @@ function viewLeagueSettings(){
      <p class="hint" style="margin-top:0">${strict?'Strict leagues never allow bear positions. Switch the house rules to another preset to offer them.':esc(bearRulesText(bearRules(L)))+(pre==='chaos'?' On by default in Chaos leagues.':' Off until you turn it on.')}</p>
      ${sw('sBears', bearRules(L).on, 'Allow bear positions', 'Players can bet that someone else\'s stock will fall, risking only what they put up. Nobody sees who holds them. Turning this off stops new ones; open ones stay until they close or expire.', strict)}
      ${strict?'':'<button class="btn primary" id="sBearsSave" style="margin-top:10px">Save</button>'}</section>
+   ${(()=>{ const okPre=pre==='strict'||pre==='fair'; return `<section class="panel"><h2>Player reports for league staff</h2>
+     <p class="hint" style="margin-top:0">${okPre?'Lets you and your co-leagues click any player\'s name or ticker to open a read-only report: their flags, suspicious patterns, trades, filings, holdings and graphs. Players never see this. Off until you turn it on.':'Only Strict and Fair play leagues can use player reports. Chaos and custom-rule leagues can\'t turn this on.'}</p>
+     ${sw('sInspect', okPre&&!!L.staff_inspect, 'Allow player reports for the commissioner and co-leagues', 'Read-only. Nobody can trade or change anything from a report.', !okPre)}
+     ${okPre?'<button class="btn primary" id="sInspectSave" style="margin-top:10px">Save</button>':''}</section>`; })()}
   </div>`;
 }
 function bindLeagueSettings(){
@@ -2353,6 +2357,7 @@ function bindLeagueSettings(){
     if(error){ toast(msgOf(error), true); return; }
     toast(data?.changed?'Fair-play rules saved. Everyone in the league sees the change.':'Nothing changed.'); await loadAll(); render(); };
   for(const b of document.querySelectorAll('[data-levtoggle]')) b.onclick=async()=>{ const f=S.levById[Number(b.dataset.levtoggle)]; const { error } = await busy(b, '…', ()=>sb.rpc('set_lev_open',{ p_fund:f.id, p_open:!f.open })); if(error){ toast(msgOf(error), true); return; } await loadAll(); render(); };
+  const si=$('#sInspectSave'); if(si) si.onclick=async()=>{ const on=$('#sInspect').checked; if(on===!!L.staff_inspect){ toast('Nothing changed.'); return; } const { error } = await busy(si, 'Saving…', ()=>sb.rpc('set_staff_inspect',{ p_league:L.id, p_on:on })); if(error){ toast(msgOf(error), true); return; } toast(on?'Player reports are on for you and your co-leagues.':'Player reports are off.'); S.inspectKey=null; await loadAll(); render(); };
   const bs=$('#sBearsSave'); if(bs) bs.onclick=async()=>{ const on=$('#sBears').checked; if(on===bearRules(L).on){ toast('Nothing changed.'); return; } const { error } = await busy(bs, 'Saving…', ()=>sb.rpc('set_bears',{ p_league:L.id, p_on:on })); if(error){ toast(msgOf(error), true); return; } toast('Saved. Everyone in the league sees the change.'); await loadAll(); render(); };
   const ps=$('#sPlayersSave'); if(ps) ps.onclick=async()=>{ const on=$('#sPlayers').checked; if(on===(L.allow_player_funds!==false)){ toast('Nothing changed.'); return; } const { error } = await busy(ps, 'Saving…', ()=>sb.rpc('set_player_funds',{ p_league:L.id, p_on:on })); if(error){ toast(msgOf(error), true); return; } toast('Saved. Everyone in the league sees the change.'); await loadAll(); render(); };
   const fb=$('#sFunds'); if(fb) fb.onclick=async()=>{ const f=$('#sFund').checked; let changed=false;
@@ -3234,6 +3239,7 @@ if(sb){
 const css=document.createElement('style'); css.textContent=`
 .pi-name{cursor:pointer;text-decoration:underline dotted rgba(247,218,69,.7);text-underline-offset:3px;text-decoration-thickness:1.5px}
 .pi-name:hover{color:#f7da45}
+.pi tr.pi-row{cursor:pointer}.pi tr.pi-row:hover td{background:rgba(247,218,69,.06)}
 .tk.pi-tkl{cursor:pointer;text-decoration:none;box-shadow:0 0 0 1px rgba(247,218,69,.55)}.tk.pi-tkl:hover{box-shadow:0 0 0 2px #f7da45}
 .pi-sheet{position:fixed;inset:0;z-index:10002;background:rgba(0,0,0,.6);display:flex;justify-content:center;align-items:flex-start;overflow:auto;padding:24px 12px}
 .pi{width:min(1100px,100%);background:var(--bg,#0b0b0c);border:1px solid #2a2b30;border-radius:20px;padding:20px 22px 30px;box-shadow:0 30px 80px rgba(0,0,0,.6);position:relative}
@@ -3267,7 +3273,13 @@ const css=document.createElement('style'); css.textContent=`
 .pi .note{color:var(--mute,#888);font-size:12.5px;margin:6px 0 0;font-family:system-ui,sans-serif}
 @media(max-width:640px){.pi{padding:16px 12px 24px;border-radius:16px}.pi-sheet{padding:10px 6px}}`;
 document.head.appendChild(css);
-const on=()=>typeof H!=='undefined'&&H.on&&H.data&&S.players?.length;
+const isHost=()=>typeof H!=='undefined'&&H.on&&!!H.data;
+const lid=()=>isHost()?H.data.league:S.active;
+function staffCheck(){ if(isHost()||!S.league||!S.active||!S.me) return; const L=S.league, k=S.active+'|'+!!L.staff_inspect+'|'+regPreset(L);
+  if(S.inspectKey===k) return; S.inspectKey=k; S.inspectOK=false;
+  if(!L.staff_inspect||!/^(strict|fair)$/.test(regPreset(L))) return;
+  sb.rpc('can_inspect',{ p_league:S.active }).then(({data})=>{ if(S.inspectKey===k){ S.inspectOK=data===true; if(S.inspectOK) wrap(); } }); }
+const on=()=>!!S.players?.length&&(isHost()||(S.inspectOK===true&&!!S.league?.staff_inspect&&/^(strict|fair)$/.test(regPreset(S.league))));
 const dt=ms=>new Date(ms).toLocaleString('en-CA',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 const tms=x=>typeof x==='number'?x:new Date(x).getTime();
 const rx=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
@@ -3276,7 +3288,7 @@ function nameRe(){ const ps=S.players.filter(p=>p.display_name&&String(p.display
   if(key!==reKey){ reKey=key; const byName={}; ps.forEach(p=>byName[String(p.display_name)]=p.id); const names=Object.keys(byName).sort((a,b)=>b.length-a.length);
     reCache=names.length?{re:new RegExp('(^|[^\\w@])('+names.map(rx).join('|')+')(?![\\w])','g'),byName}:null; } return reCache; }
 const SKIP='script,style,input,textarea,select,option,button,#di,.pi-top,.pi-nav,.wl-sheet,.pi-name,.tk,svg,.pc-leg,.adminbar,code';
-function wrap(){ if(!on()) return; const R=nameRe(); if(!R) return;
+function wrap(){ if(!on()){ document.querySelectorAll('span.pi-name').forEach(x=>x.replaceWith(x.textContent)); return; } const R=nameRe(); if(!R) return;
   for(const root of [document.getElementById('host'),document.getElementById('app'),document.querySelector('.pi-sheet')]){ if(!root||root.hidden) continue;
     const tw=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>!n.nodeValue.trim()||n.parentElement?.closest(SKIP)?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT}), list=[];
     while(tw.nextNode()) list.push(tw.currentNode);
@@ -3284,7 +3296,7 @@ function wrap(){ if(!on()) return; const R=nameRe(); if(!R) return;
       const f=document.createDocumentFragment(); let last=0, m;
       while((m=R.re.exec(v))){ const st=m.index+m[1].length; f.append(v.slice(last,st)); const sp=document.createElement('span'); sp.className='pi-name'; sp.dataset.pid=R.byName[m[2]]; sp.textContent=m[2]; sp.title='Open player report'; sp.tabIndex=0; f.append(sp); last=st+m[2].length; }
       f.append(v.slice(last)); n.replaceWith(f); } } }
-let q=0; new MutationObserver(()=>{ if(!q) q=requestAnimationFrame(()=>{ q=0; wrap(); }); }).observe(document.body,{childList:true,subtree:true,characterData:true});
+let q=0; new MutationObserver(()=>{ if(!q) q=requestAnimationFrame(()=>{ q=0; try{ staffCheck(); }catch(e){} wrap(); }); }).observe(document.body,{childList:true,subtree:true,characterData:true});
 const act=ev=>{ const s=ev.target.closest?.('.pi-name'); if(!s||!on()) return; ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation(); openPI(s.dataset.pid); };
 document.addEventListener('click',act,true);
 document.addEventListener('keydown',ev=>{ if(ev.key==='Enter'&&ev.target.classList?.contains('pi-name')) act(ev); if(ev.key==='Escape') document.querySelector('.pi-sheet')?.remove(); },true);
@@ -3329,22 +3341,22 @@ function flagEv(f,pid){ const d=f.details||{}, ids=a=>(Array.isArray(a)?a:a!=nul
   return {events:ev,trades:tr}; }
 function kv(d){ const ent=Object.entries(d||{}).filter(([k,v])=>v==null||typeof v!=='object'); return ent.length?`<div class="pi-kv">${ent.map(([k,v])=>`<span><b>${esc(k.replace(/_/g,' '))}</b> ${esc(String(v))}</span>`).join('')}</div>`:''; }
 function drop(ev,extra=''){ const body=extra+evTable(ev.events||[])+trTable(ev.trades||[]); return body||'<p class="empty">No matching records are loaded for this item. They may be older than the data the admin view loads.</p>'; }
-async function openPI(pid){ const p=S.byId[pid]; if(!p) return; document.querySelector('.pi-sheet')?.remove();
-  const sh=document.createElement('div'); sh.className='pi-sheet'; sh.innerHTML='<div class="pi"><p class="empty">Loading player report…</p></div>'; document.body.appendChild(sh);
+async function openPI(pid){ const p=S.byId[pid]; if(!p) return; const cur=document.querySelector('.pi-sheet'); if(cur&&cur.dataset.pid===String(pid)){ cur.scrollTo({top:0,behavior:'smooth'}); return; } document.querySelector('.pi-sheet')?.remove();
+  const sh=document.createElement('div'); sh.className='pi-sheet'; sh.dataset.pid=String(pid); sh.innerHTML='<div class="pi"><p class="empty">Loading player report…</p></div>'; document.body.appendChild(sh);
   sh.addEventListener('click',ev=>{ if(ev.target===sh) sh.remove(); });
   let flags=[], flagErr='';
-  try{ const { data, error } = await sb.rpc('league_flags',{ p_league:H.data.league, p_status:'all' }); if(error) throw error; flags=(data||[]).filter(f=>sameId(f.player?.id,pid)); }catch(e){ flagErr=msgOf(e); }
+  try{ const { data, error } = await sb.rpc('league_flags',{ p_league:lid(), p_status:'all' }); if(error) throw error; flags=(data||[]).filter(f=>sameId(f.player?.id,pid)); }catch(e){ flagErr=msgOf(e); }
   if(!sh.isConnected) return;
   const A=analyze(p), rk=hostRanked(), rank=rk.findIndex(x=>x.p.id===pid)+1, st=S.standings[pid]||{}, c7=change7(p), start=startNW(S.league), ret=(A.nw/start-1)*100;
   const hold=S.holdings.filter(h=>h.owner_id===pid&&h.shares>0&&S.byId[h.stock_id]).map(h=>{ const s=S.byId[h.stock_id]; return {s,h,val:h.shares*s.price,pl:h.shares*s.price-h.cost}; }).sort((a,b)=>b.val-a.val);
   const holders=S.holdings.filter(h=>h.stock_id===pid&&h.shares>0&&S.byId[h.owner_id]).map(h=>({o:S.byId[h.owner_id],h})).sort((a,b)=>b.h.shares-a.h.shares);
-  const bears=(H.data.bear_positions||[]).filter(b=>sameId(b.owner_id,pid)||sameId(b.stock_id,pid));
+  const bears=(isHost()?H.data.bear_positions||[]:[]).filter(b=>sameId(b.owner_id,pid)||sameId(b.stock_id,pid));
   const openF=flags.filter(f=>f.status==='open'||(f.appeals||[]).some(a=>a.status==='open')), doneF=flags.filter(f=>!openF.includes(f));
   const flagRows=fs=>fs.length?`<div class="tw"><table><thead><tr><th>When</th><th>Severity</th><th>Rule</th><th>What happened</th><th>Status</th></tr></thead><tbody>${fs.map(f=>`<tr class="flg pi-exp" tabindex="0"><td><span class="pi-car">▸</span>${dt(tms(f.created_at))}</td><td><span class="sev ${esc(f.severity||'low')}">${esc(f.severity||'—')}</span></td><td>${esc(f.rule||'')}</td><td>${esc(f.summary||'')}${f.review_note?`<div class="note">Review: ${esc(f.review_note)}</div>`:''}${(f.appeals||[]).map(a=>`<div class="note">Appeal (${esc(a.status)}): ${esc(a.message||'')}${a.response?` → ${esc(a.response)}`:''}</div>`).join('')}</td><td>${esc(f.status||'')}</td></tr><tr class="pi-drow" hidden><td colspan="5"><div class="pi-drop">${kv(f.details)}${drop(flagEv(f,pid))}</div></td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">None.</p>';
   const ruleCount={}; flags.forEach(f=>ruleCount[f.rule]=(ruleCount[f.rule]||0)+1);
   const dayKeys=Object.keys(A.days).sort().slice(-30);
   sh.querySelector('.pi').innerHTML=`<button class="pi-x">✕ Close</button>
-   <div class="pi-top">${tk(p)}<h1>${esc(p.display_name)}</h1><span class="pi-ro">Admin · read-only report</span><button class="pi-va" type="button">👁 View as this player</button></div>
+   <div class="pi-top">${tk(p)}<h1>${esc(p.display_name)}</h1><span class="pi-ro">${isHost()?'Admin':'League staff'} · read-only report</span>${isHost()?'<button class="pi-va" type="button">👁 View as this player</button>':''}</div>
    <p class="note">${esc(S.league?.name||'')} · joined ${p.created_at?dt(tms(p.created_at)):'—'}${p.fair===false?' · not in fair play':''}${p.hidden&&p.hidden.length?' · hides some stats from players':''}</p>
    <nav class="pi-nav"><a href="#pi-ov">Overview</a><a href="#pi-fl">Flags${openF.length?`<span class="n">${openF.length}</span>`:''}</a><a href="#pi-su">Suspicious${A.sus.length?`<span class="n">${A.sus.length}</span>`:''}</a><a href="#pi-gr">Graphs</a><a href="#pi-ho">Holdings</a><a href="#pi-tr">Trades</a><a href="#pi-fi">Filings</a>${bears.length?'<a href="#pi-be">Bear positions</a>':''}</nav>
    <div id="pi-ov" class="pi-kpis"><div><small>Rank</small><b>${rank?`#${rank} of ${rk.length}`:'—'}</b></div><div><small>Net worth</small><b>${money(A.nw)}</b></div><div><small>Return since start</small><b class="${cls(ret)}">${pct(ret)}</b></div>
@@ -3368,9 +3380,11 @@ async function openPI(pid){ const p=S.byId[pid]; if(!p) return; document.querySe
    ${A.filings.length?`<div class="tw"><table><thead><tr><th>When</th><th>Type</th><th>Subject</th><th>Assignment</th><th class="r">Before</th><th class="r">After</th><th class="r">Move</th></tr></thead><tbody>${[...A.filings].reverse().map(e=>`<tr class="${e.event==='correction'||Math.abs(e.move_pct)>=20?'sus':''}"><td>${dt(e.t)}</td><td>${e.event==='correction'?'Correction':'Filing'}${e.kind?` · ${esc(e.kind)}`:''}</td><td>${esc(e.subject||'')}</td><td>${esc(e.assignment||'')}</td><td class="r">${money(e.old_price)}</td><td class="r">${money(e.new_price)}</td><td class="r ${cls(e.move_pct)}">${pct(e.move_pct)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">No filings.</p>'}
    ${bears.length?`<h2 id="pi-be">Bear positions</h2><div class="tw"><table><thead><tr><th>Opened</th><th>Who</th><th>Against</th><th class="r">Stake</th><th class="r">Open price</th><th>Status</th></tr></thead><tbody>${bears.map(b=>{ const o=S.byId[b.owner_id], s=S.byId[b.stock_id]; return `<tr><td>${dt(tms(b.opened_at||b.created_at))}</td><td>${o?tk(o):'?'}</td><td>${s?tk(s):'?'}</td><td class="r">${money(b.stake)}</td><td class="r">${money(b.open_price)}</td><td>${esc(b.status||'')}</td></tr>`; }).join('')}</tbody></table></div>`:''}`;
   sh.querySelector('.pi-x').onclick=()=>sh.remove();
-  sh.querySelectorAll('.tw .tk, .pi-card .tk, .pi-drop .tk').forEach(c=>{ const t=c.textContent.trim(), q=S.players.find(x=>x.ticker===t); if(q&&!sameId(q.id,pid)){ c.classList.add('pi-name','pi-tkl'); c.dataset.pid=q.id; c.title='Open '+q.display_name+"'s report"; c.tabIndex=0; } });
+  sh.querySelectorAll('.tw .tk, .pi-card .tk, .pi-drop .tk').forEach(c=>{ const t=([...c.childNodes].filter(n=>n.nodeType===3).map(n=>n.nodeValue).join('')||c.textContent).trim(), q=S.players.find(x=>x.ticker===t); if(q){ c.classList.add('pi-name','pi-tkl'); c.dataset.pid=q.id; c.title='Open '+q.display_name+"'s report"; c.tabIndex=0; } });
   wrap();
-  sh.querySelector('.pi-va').onclick=async()=>{ const b=sh.querySelector('.pi-va'); b.disabled=true; b.textContent='Opening…';
+  sh.querySelectorAll('.tw tbody tr:not(.pi-exp):not(.pi-drow), .pi-card tbody tr').forEach(r=>{ const l=r.querySelector('.pi-name'); if(!l) return; r.classList.add('pi-row'); r.title='Open '+(S.byId[l.dataset.pid]?.display_name||'player')+"'s report";
+    r.addEventListener('click',ev=>{ if(ev.target.closest('.pi-name,a,button')) return; openPI(l.dataset.pid); }); });
+  if(sh.querySelector('.pi-va')) sh.querySelector('.pi-va').onclick=async()=>{ const b=sh.querySelector('.pi-va'); b.disabled=true; b.textContent='Opening…';
     try{ const m=store.get('ps-admin-as')||{}; m[H.league]=String(pid); store.set('ps-admin-as',m); const sel=document.getElementById('abAs'); if(sel) sel.value=String(pid);
       await hostApplyViewAs(); sh.remove(); hostRender(); scrollTo({top:0,behavior:'smooth'}); toast(`Viewing as ${p.display_name}. This is exactly what they see. Pick "Spectator" in the top bar to go back.`); }
     catch(e){ b.disabled=false; b.textContent='👁 View as this player'; toast(msgOf(e),true); } };
