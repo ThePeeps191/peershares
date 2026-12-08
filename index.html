@@ -762,6 +762,20 @@ const evs = () => S.events.filter(e=>e.event!=='study');
 const seriesOf = pid => evs().filter(e=>e.player_id===pid);
 function priceAt(pid, t){ let p=null; for(const e of S.events){ if(e.t>t) break; if(e.player_id===pid) p=e.new_price; } return p; }
 function change7(p){ const base = priceAt(p.id, Date.now()-7*864e5) ?? 100; return (p.price/base-1)*100; }
+/* the league index / index fund treated like a stock, so it gets the same pro chart and stats */
+const IDX='__IDX';
+function leagueIdxPts(){ const cur={}, out=[]; let prev=null;
+  for(const e of evs()){ cur[e.player_id]=e.new_price; const vals=Object.values(cur), v=r2(vals.reduce((a,b)=>a+b,0)/vals.length), who=S.byId[e.player_id];
+    const m=prev==null?undefined:(v/prev-1)*100; if(prev!=null && Math.abs(v-prev)<0.005){ continue; }
+    out.push({t:e.t, v, label: prev==null?'Index opened':`${who?.ticker||'A player'} moved the index ${pctT(m)}`, m}); prev=v; }
+  if(!out.length) out.push({t:Date.now(), v:100, label:'Index opened'});
+  return out; }
+const idxPts = () => (typeof H!=='undefined' && H.on) ? leagueIdxPts() : fundPts();
+function idxPseudo(){ const pts=idxPts(), last=pts[pts.length-1]?.v ?? 100, hostIdx=(typeof H!=='undefined' && H.on);
+  return { id:IDX, ticker: hostIdx?'INDEX':'FUND', display_name: hostIdx?'League index':(fundName(S.league)+' fund'), price:last }; }
+function evOf(pid){ if(pid!==IDX) return S.events.filter(e=>e.player_id===pid);
+  const pts=idxPts(); return pts.map((p,i)=>({t:p.t, player_id:IDX, event: i===0?'ipo':'filing', old_price: i?pts[i-1].v:p.v, new_price:p.v, move_pct: p.m ?? 0, assignment:p.label})); }
+function idxChange7(){ const pts=idxPts(), cut=Date.now()-7*864e5; let base=pts[0]?.v ?? 100; for(const p of pts){ if(p.t>cut) break; base=p.v; } return ((pts[pts.length-1]?.v??100)/base-1)*100; }
 const holding = (owner, stock) => S.holdings.find(h=>h.owner_id===owner && h.stock_id===stock);
 
 /* ---------- boot ---------- */
@@ -985,11 +999,11 @@ const bucketStart = (t, iv) => iv==='1D' ? new Date(new Date(t).setHours(0,0,0,0
 const bucketNext = (b, iv) => { if(iv!=='1D') return b+PC_IV[iv]; const d=new Date(b); d.setDate(d.getDate()+1); return d.getTime(); };
 
 function pcCandles(pid, iv, maxN=120){
-  const ev=S.events.filter(e=>e.player_id===pid && e.event!=='study');
+  const ev=evOf(pid).filter(e=>e.event!=='study');
   if(!ev.length) return [];
   const last=bucketStart(Date.now(), iv), first=bucketStart(ev[0].t, iv);
   let i=0, price=ev[0].old_price || ev[0].new_price || 100;
-  const trades=S.trades.filter(t=>t.stock_id===pid).map(t=>({t:new Date(t.created_at).getTime(), sh:Number(t.shares), px:Number(t.price)}));
+  const trades=(pid===IDX ? (S.idxTrades||[]) : S.trades.filter(t=>t.stock_id===pid)).map(t=>({t:new Date(t.created_at).getTime(), sh:Number(t.shares), px:Number(t.price)}));
   const out=[];
   for(let b=first; b<=last; b=bucketNext(b, iv)){
     const e=bucketNext(b, iv), o=price; let h=o, l=o, c=o; const moves=[];
@@ -1009,7 +1023,7 @@ function rsi(closes, n=14){ const out=closes.map(()=>null); let g=0, l=0;
     else { g=(g*(n-1)+up)/n; l=(l*(n-1)+dn)/n; out[i]=l===0?100:100-100/(1+g/l); } }
   return out; }
 function leagueAvgAt(t){ const ps=S.players; if(!ps.length) return null; let s=0; for(const p of ps){ s+=priceAt(p.id, t) ?? (S.events.some(e=>e.player_id===p.id && e.t<=t) ? p.price : 100); } return s/ps.length; }
-function moveStats(pid){ const mv=S.events.filter(e=>e.player_id===pid && /^(filing|correction)$/.test(e.event)).map(e=>Number(e.move_pct)).filter(x=>Math.abs(x)>0.004);
+function moveStats(pid){ const mv=evOf(pid).filter(e=>/^(filing|correction)$/.test(e.event)).map(e=>Number(e.move_pct)).filter(x=>Math.abs(x)>0.004);
   const up=mv.filter(x=>x>0), dn=mv.filter(x=>x<0).map(Math.abs), avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
   return {mv, up, dn, avgUp:avg(up), avgDn:avg(dn), maxUp:up.length?Math.max(...up):0, maxDn:dn.length?Math.max(...dn):0, sd:stdev(mv)}; }
 
@@ -1028,7 +1042,7 @@ document.addEventListener('click', e=>{ const b=e.target.closest('[data-pciv]');
 
 function pcMount(obs=S.observers){ for(const f of document.querySelectorAll('.pc[data-pc]')) pcDraw(f, obs); }
 function pcDraw(box, obs){
-  const svg=box.querySelector('svg'), leg=box.querySelector('.pc-leg'), tbl=box.querySelector('.pc-tbl'), pid=box.dataset.pc, p=S.byId[pid];
+  const svg=box.querySelector('svg'), leg=box.querySelector('.pc-leg'), tbl=box.querySelector('.pc-tbl'), pid=box.dataset.pc, p=S.byId[pid] || (pid===IDX ? idxPseudo() : null);
   const draw=()=>{
     const W=svg.clientWidth; let H=svg.clientHeight; if(!W||!p) return;
     const iv=pcIv(), C=pcCandles(pid, iv, W<520?60:120), R=62, L=8, T=(feat('ma')||feat('vwap')||feat('compare')?58:40)+(W<600?30:0), mainH=360+(W<600?30:0), B=24;
@@ -1040,7 +1054,7 @@ function pcDraw(box, obs){
     const bandU=feat('bands')?closes.map((_,i)=>i<19?null:ma20[i]+2*stdev(closes.slice(i-19,i+1))):null, bandL=feat('bands')?closes.map((_,i)=>i<19?null:ma20[i]-2*stdev(closes.slice(i-19,i+1))):null;
     let cv=0, cp=0; const vwap=feat('vwap')?C.map(c=>{ cv+=c.vol; cp+=c.pv; return cv?cp/cv:null; }):null;
     const cmp=feat('compare')?(()=>{ const raw=C.map(c=>leagueAvgAt(bucketNext(c.t,iv)-1)); const base=raw.find(x=>x); return base?raw.map(x=>x==null?null:x/base*C[0].o):null; })():null;
-    const now0=bucketStart(Date.now(),'1D'), today=S.events.filter(e=>e.player_id===pid && e.event!=='study' && e.t>=now0);
+    const now0=bucketStart(Date.now(),'1D'), today=evOf(pid).filter(e=>e.event!=='study' && e.t>=now0);
     const dayH=today.length?Math.max(...today.map(e=>Math.max(e.old_price||e.new_price,e.new_price))):null, dayL=today.length?Math.min(...today.map(e=>Math.min(e.old_price||e.new_price,e.new_price))):null;
     const vals=[...C.flatMap(c=>[c.h,c.l])]; for(const s of [ma5,ma20,bandU,bandL,vwap,cmp]) if(s) for(const v of s) if(v!=null) vals.push(v);
     let lo=Math.min(...vals), hi=Math.max(...vals); const pad=Math.max((hi-lo)*.08, hi*.01, .5); lo=Math.max(0,lo-pad); hi+=pad;
@@ -1118,8 +1132,8 @@ function pcDraw(box, obs){
 }
 
 /* stats strip, ownership, heatmap (league features) */
-function statsStrip(p){ if(!feat('stats')) return '';
-  const ev=S.events.filter(e=>e.player_id===p.id && e.event!=='study'), now0=bucketStart(Date.now(),'1D');
+function statsStrip(p, force){ if(!feat('stats') && !force) return '';
+  const ev=evOf(p.id).filter(e=>e.event!=='study'), now0=bucketStart(Date.now(),'1D');
   const today=ev.filter(e=>e.t>=now0), prices=ev.flatMap(e=>[e.old_price||e.new_price, e.new_price]).filter(Boolean);
   const dH=today.length?Math.max(...today.flatMap(e=>[e.old_price||e.new_price,e.new_price])):p.price, dL=today.length?Math.min(...today.flatMap(e=>[e.old_price||e.new_price,e.new_price])):p.price;
   const M=moveStats(p.id), avg=M.mv.length?M.mv.reduce((a,b)=>a+b,0)/M.mv.length:0;
@@ -1156,7 +1170,7 @@ function spark(pid, c){ const s=seriesOf(pid).map(e=>e.new_price); if(s.length<2
 const isMarketEv = e => e.event==='tick' || e.event==='noise' || e.event==='trade';   // market moves: on charts, not in feeds
 const divYield = e => `${Number(e.move_pct).toFixed(2)}% yield`;
 function reportHTML(e){ return `<li><span>${e.event==='correction'?`<b>${esc(e.assignment||e.subject)}</b> <span class="muted">corrected after a vote or fix</span>`:e.event==='filing'?(e.assignment?`<b>${esc(e.assignment)}</b>`:`<b>${esc(e.subject)}</b> ${esc(String(KIND[e.kind]||'').toLowerCase())}`):e.event==='baseline'?`<b>${esc(e.subject)}</b> baseline set`:e.event==='study'?`Studied for ${Number(e.minutes)} minutes`:e.event==='dividend'?`<b>Dividend paid</b> <span class="muted">${divYield(e)}, price goes ex-dividend</span>`:'Listed at P$100.00'}</span>${/^(filing|correction)$/.test(e.event)?`<span class="pill ${cls(e.move_pct)}">${pct(e.move_pct)}</span><span class="num muted">${money(e.new_price)}</span>`:''}<span class="when">${ago(e.created_at)}</span></li>`; }
-function eventLabel(e){ if(e.event==='ipo') return 'Listed'; if(e.event==='tick') return 'Market move'; if(e.event==='noise') return `Market noise ${pctT(e.move_pct)}`; if(e.event==='trade') return `Trading pressure ${pctT(e.move_pct)}`; if(e.event==='dividend') return `Ex-dividend, ${divYield(e)}`; if(e.event==='baseline') return `${e.subject} baseline set`; if(e.event==='study') return `Studied ${e.minutes} min`; if(e.event==='correction') return `${e.assignment||e.subject} correction ${pctT(e.move_pct)}`; return `${e.assignment||e.subject+' '+String(KIND[e.kind]||e.kind).toLowerCase()} ${pctT(e.move_pct)}`; }
+function eventLabel(e){ if(e.player_id===IDX) return e.assignment||'Index move'; if(e.event==='ipo') return 'Listed'; if(e.event==='tick') return 'Market move'; if(e.event==='noise') return `Market noise ${pctT(e.move_pct)}`; if(e.event==='trade') return `Trading pressure ${pctT(e.move_pct)}`; if(e.event==='dividend') return `Ex-dividend, ${divYield(e)}`; if(e.event==='baseline') return `${e.subject} baseline set`; if(e.event==='study') return `Studied ${e.minutes} min`; if(e.event==='correction') return `${e.assignment||e.subject} correction ${pctT(e.move_pct)}`; return `${e.assignment||e.subject+' '+String(KIND[e.kind]||e.kind).toLowerCase()} ${pctT(e.move_pct)}`; }
 
 /* ---------- MARKET ---------- */
 function viewMarket(){
@@ -1195,7 +1209,7 @@ function viewMarket(){
     <div class="w full"><h3 style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${FUND_TK} ${esc(fundName(S.league))} fund ${fundOn()?'':'<span class="tag off">Closed to new buys</span>'}</h3>
       <div style="display:flex;gap:14px;align-items:baseline;flex-wrap:wrap"><div class="v">${money(S.idxLevel)}</div><div class="s ${cls(fundChange7())}">${pct(fundChange7())} this week</div>
       <span class="s muted" style="margin-left:auto">${myFund()?`You own ${myFund().shares}`:'Bet on the whole league at once'}</span><a class="btn small ${fundOn()?'primary':''}" href="#fund">${myFund()||!fundOn()?'Open the fund':'Buy the index'}</a></div>
-      ${chartFig(fundPts(), 150, 'Index fund price over time')}
+      <a href="#fund" style="display:block;text-decoration:none;color:inherit" aria-label="Open the index fund">${chartFig(fundPts(), 150, 'Index fund price over time', false)}</a>
       <p class="hint" style="margin-top:8px">Moves with the whole league: when anyone's stock moves, the fund moves by that much divided by the number of players.</p></div>
   </div>
   ${heatmapHTML(p=>'#stock-'+esc(p.ticker))}
@@ -1285,8 +1299,8 @@ function viewFund(){
     <p>One share follows the whole league. Whenever anyone's stock moves, the fund moves by that move divided by the ${S.players.length} players here. New players joining or leaving don't move it. It pays no dividends: it's the steady option.</p></div>
   <div class="grid2">
     <div><div class="stat"><div>Price<b>${money(S.idxLevel)}</b></div><div>7 days<b class="${cls(c)}">${pct(c)}</b></div><div>Since it opened<b class="${cls(all)}">${pct(all)}</b></div><div>Shares held<b>${tot}</b></div></div>
-      ${chartFig(fundPts(), 320, 'Index fund price history')}
-      <p class="hint">Each step is a stock in the league moving. Hover to see whose.</p></div>
+      ${statsStrip(idxPseudo())}${pcHTML(IDX, 'Index fund chart')}
+      <p class="hint">Each candle shows where the fund opened, went highest and lowest, and closed. Dots mark moves caused by a stock in the league. Hover to see whose.</p></div>
     <div class="panel">
       <h2>Trade the index</h2>
       ${fundOn()?'':'<p class="hint" style="margin-top:4px">The commissioner has closed the fund to new buys. You can still sell what you own.</p>'}
@@ -2720,7 +2734,7 @@ function hostMarket(){
    <div class="w wide"><h3>Leading by net worth</h3>${lead?`<div class="v" style="white-space:normal;overflow-wrap:anywhere">${money(lead.nw)}</div><div class="s">${tk(lead.p)} <span class="muted">${esc(lead.p.display_name)}</span></div>`:'<p class="muted">No players yet.</p>'}</div>
    <div class="w"><h3>Leading by stock price</h3>${topPx?`<div class="v" style="white-space:normal;overflow-wrap:anywhere">${money(topPx.p.price)}</div><div class="s">${tk(topPx.p)} <span class="muted">${esc(topPx.p.display_name)}</span></div><div class="s ${cls(topPx.c)}">${pct(topPx.c)} this week</div>`:'<p class="muted">No players yet.</p>'}</div>
    <div class="w"><h3>Top gainers <span class="muted" style="font-weight:500">· 7 days</span></h3>${gainRow(topGain,'No gainers this week.')}</div>
-   <div class="w full"><h3>League index</h3><div style="display:flex;gap:14px;align-items:baseline;flex-wrap:wrap"><div class="v">${money(idxNow)}</div><div class="s ${cls(idxChg)}">${pct(idxChg)} this week</div></div>
+   <div class="w full"><h3>League index</h3><div style="display:flex;gap:14px;align-items:baseline;flex-wrap:wrap"><div class="v">${money(idxNow)}</div><div class="s ${cls(idxChg)}">${pct(idxChg)} this week</div><a class="btn small" href="${esc(hostHref(L.id,'index'))}" style="margin-left:auto">Open the index</a></div>
     ${idx.length>1 ? chartFig(idx, 150, 'League index over time') : '<p class="hint">The average price of every stock. It starts moving once someone files a grade.</p>'}</div>
   </div>
   ${heatmapHTML(p=>esc(hostHref(L.id,'stock',p.ticker)))}
@@ -2729,6 +2743,21 @@ function hostMarket(){
    <tbody>${rows}</tbody></table></div><p class="hint">Select a stock to see its chart, holdings and trades.</p>`:'<p class="muted">Nobody has listed in this league yet.</p>'}</section>`;
 }
 
+function hostIndex(){
+  const L=S.league, p=idxPseudo(), pts=idxPts(), c=idxChange7(), all=(p.price/100-1)*100;
+  const steps=pts.slice(1).reverse().slice(0,25);
+  const contrib={}; for(const x of pts.slice(1)){ const tkr=(x.label||'').split(' ')[0]; if(!contrib[tkr]) contrib[tkr]=0; contrib[tkr]+=x.m||0; }
+  const top=Object.entries(contrib).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1])).slice(0,10);
+  return `<div class="head"><p style="margin:0"><a href="#host">All leagues</a> / <a href="${esc(hostHref(L.id))}">${esc(L.name)}</a> / League index</p>
+    <h1 style="margin-top:8px">League index</h1><p>The average price of every stock in ${esc(L.name)}. Every time a stock moves, the index moves by its share of that move.</p></div>
+  <div class="stat"><div>Level<b>${money(p.price)}</b></div><div>7 days<b class="${cls(c)}">${pct(c)}</b></div><div>Since it opened<b class="${cls(all)}">${pct(all)}</b></div><div>Stocks in it<b>${S.players.length}</b></div></div>
+  ${statsStrip(p)}${pcHTML(IDX, 'League index chart')}
+  <p class="hint">Each candle shows where the index opened, went highest and lowest, and closed. Dots mark moves caused by a stock in the league.</p>
+  <div class="grid2" style="margin-top:10px">
+   <section class="block"><h2>Recent moves</h2>${steps.length?`<ul class="list">${steps.map(x=>`<li><span>${esc(x.label)}</span><span class="num muted" style="margin-left:auto">${esc(ago(x.t))}</span></li>`).join('')}</ul>`:'<p class="muted">No moves yet.</p>'}</section>
+   <section class="block"><h2>Biggest drivers</h2>${top.length?`<ul class="list">${top.map(([t,m])=>{ const sp=S.byTk[t]; return `<li>${sp?`<a href="${esc(hostHref(L.id,'stock',t))}" style="text-decoration:none;color:inherit" class="who">${tk(sp)}<span class="nm">${esc(sp.display_name)}</span></a>`:`<span>${esc(t)}</span>`}<span class="pill ${cls(m)}" style="margin-left:auto">${pctT(m)}</span></li>`; }).join('')}</ul><p class="hint">Total index points each stock has added or taken away.</p>`:'<p class="muted">No moves yet.</p>'}</section>
+  </div>`;
+}
 function hostStock(ticker){
   const L=S.league, p=S.byTk[ticker];
   if(!p) return `<div class="head"><h1>No stock called ${esc(ticker)} in ${esc(L.name)}</h1><p><a href="${esc(hostHref(L.id))}">Back to the market</a></p></div>`;
@@ -2796,7 +2825,7 @@ function hostRender(){
   if(!H.key || !H.data){ v.innerHTML=hostGate(); bindHostGate(); return; }
   if(!lid) v.innerHTML=hostOverview();
   else if(!S.league || !sameId(S.league.id, lid)) v.innerHTML=`<div class="head"><h1>That league isn't here anymore</h1><p><a href="#host">Back to all leagues</a></p></div>`;
-  else v.innerHTML = sub==='tools' ? viewAdminLeague(S.league.id) : sub==='stock' ? hostStock(arg) : sub==='standings' ? hostStandings() : sub==='activity' ? hostActivity() : hostMarket();
+  else v.innerHTML = sub==='tools' ? viewAdminLeague(S.league.id) : sub==='stock' ? hostStock(arg) : sub==='index' ? hostIndex() : sub==='standings' ? hostStandings() : sub==='activity' ? hostActivity() : hostMarket();
   for(const t of v.querySelectorAll('table.stack')){ const hs=[...t.querySelectorAll('thead th')].map(th=>th.textContent); for(const tr of t.querySelectorAll('tbody tr')) [...tr.cells].forEach((c,i)=>c.dataset.l=hs[i]||''); }
   mountCharts(); enhanceTables(v);
   for(const tr of v.querySelectorAll('[data-go]')){ tr.onclick=()=>location.hash=tr.dataset.go; tr.onkeydown=e=>{ if(e.key==='Enter') location.hash=tr.dataset.go; }; }
