@@ -1325,8 +1325,10 @@ function levTableHTML(host){
     return `<tr class="click" data-go="${esc(href(f))}" tabindex="0"><td><div class="who">${levChip(f)}<span class="nm">${esc(f.name)}</span>${!f.open?'<span class="tag off">Closed</span>':''}${frozen?'<span class="tag off">Frozen</span>':''}</div></td>
       <td class="hide-s">${levSpark(f.id, cls(r.c)==='flat'?'mute':cls(r.c))}</td><td class="n price">${money(f.price)}</td><td class="n ${cls(r.c)}">${pct(r.c)}</td><td class="n hide-s">${own(f)||'–'}</td></tr>`; }).join('');
   const none = (S.levFunds||[]).length ? '' : `<tr><td colspan="5"><p class="hint" style="margin:4px 0">No leveraged funds in this league yet.${regPreset(L)==='chaos'?'':' The owner can create one in League settings.'}</p></td></tr>`;
-  const foot = !host && canCreateLev(L) ? `<tfoot><tr><td colspan="5"><button type="button" class="btn small primary" data-levcreate>+ Create a leveraged fund or ETF</button> <span class="hint">Up to ${fmtMult(maxLev(L))}× on the index or any player's stock.</span></td></tr></tfoot>` : '';
-  return `<section class="block"><h2>Leveraged</h2><div class="scroll"><table>
+  const foot = !host && canCreateLev(L) ? `<tfoot><tr><td colspan="5"><button type="button" class="btn small primary" data-levcreate>+ Create a leveraged fund or ETF</button></td></tr></tfoot>` : '';
+  const hid=!!store.get('ps-hide-lev'), tog=`<button type="button" class="btn small ghost" data-levhide style="margin-left:auto;font-size:13px">${hid?'Show':'Hide'}</button>`;
+  if(hid) return `<section class="block"><h2 style="display:flex;align-items:center;gap:10px">Leveraged ${tog}</h2><p class="hint" style="margin-top:0">Hidden. Only you see this choice.</p></section>`;
+  return `<section class="block"><h2 style="display:flex;align-items:center;gap:10px">Leveraged ${tog}</h2><div class="scroll"><table>
     <thead><tr><th>Fund</th><th class="hide-s">Trend</th><th class="n">Price</th><th class="n">7 days</th><th class="n hide-s">${host?'Shares held':'You own'}</th></tr></thead>
     <tbody>${body}${none}</tbody>${foot}</table></div>
     <p class="hint">Leveraged funds move a multiple of what they follow, both ways. They can drop fast. Prices never go below P$5.</p></section>`;
@@ -1343,6 +1345,7 @@ function createLevDialog(){ const L=S.league, chaos=regPreset(L)==='chaos', max=
       const { data, error } = await sb.rpc('create_lev_fund',{ p_league:L.id, p_kind:st?'stock':'index', p_stock:st?k:null, p_name:st?null:$('#lvName').value, p_mult:Number($('#lvMult').value) });
       if(error) throw error; toast(`${data.name} is listed at P$100.`, false, {title:'New fund listed', scrawl:'to the moon?'}); await loadAll(); location.hash='#lev-'+data.id; render(); } });
 }
+document.addEventListener('click', e=>{ if(!e.target.closest('[data-levhide]')) return; e.preventDefault(); e.stopPropagation(); store.set('ps-hide-lev', !store.get('ps-hide-lev')); const y=window.scrollY; if(typeof H!=='undefined' && H.on) hostRender(); else renderView(); window.scrollTo(0,y); }, true);
 document.addEventListener('click', e=>{ if(e.target.closest('[data-levcreate]')){ e.preventDefault(); e.stopPropagation(); createLevDialog(); } }, true);
 
 function viewLevFund(id){
