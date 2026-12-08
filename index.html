@@ -537,6 +537,7 @@ kbd{font:700 12px/1 Figtree,system-ui,sans-serif;padding:3px 7px;border-radius:6
 .tr-row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
 .tr-skip-in{display:none}
 @media(max-width:720px){.tr>.tr-skip{display:none}.tr-skip-in{display:block;position:static;width:100%;margin-top:12px;box-shadow:none;background:#f7da45}}
+.sp-sub{padding:8px 4px 2px;font-size:12px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
 
 </style>
 <dialog id="dlg"><form method="dialog" id="dlgForm"><h2 id="dlgTitle"></h2><div id="dlgBody"></div><p class="err" id="dlgErr" role="alert"></p><div class="dlg-actions"><button class="btn ghost" value="cancel" id="dlgCancel">Cancel</button><button class="btn primary" value="ok" id="dlgOk">OK</button></div></form></dialog>
@@ -3339,7 +3340,11 @@ async function photonSchools(q, board){
       city:p.city||p.town||p.village||p.locality||p.county||p.district||null, region:p.state||null, country:p.country||null, country_code:p.countrycode||null, lat, lon }; }).filter(r=>r.name);
   if(board?.lat!=null) rows=rows.filter(r=>r.lat!=null && kmBetween(board.lat, board.lon, r.lat, r.lon) < 120);
   else if(board?.country_code) rows=rows.filter(r=>r.country_code===board.country_code);
-  return rows.filter(r=>sMatch(q, r.name, r.city)); }
+  rows=rows.filter(r=>sMatch(q, r.name, r.city));
+  // no board picked: schools in the player's own country first (from the browser's language setting, e.g. en-CA)
+  if(!board){ const cc=myCountry(); if(cc) rows=rows.map((r,i)=>({r,i})).sort((a,b)=>Number(a.r.country_code!==cc)-Number(b.r.country_code!==cc) || a.i-b.i).map(x=>x.r); }
+  return rows; }
+function myCountry(){ try{ for(const l of [...(navigator.languages||[]), navigator.language]){ const m=/-([A-Z]{2})\b/i.exec(l||''); if(m) return m[1].toUpperCase(); } }catch(e){} return null; }
 // boards from the operator tag of schools around a place (Photon finds the place, Overpass lists who runs its schools)
 async function osmBoardsNear(q){
   const u=new URL('https://photon.komoot.io/api/'); u.searchParams.set('q', q); u.searchParams.set('limit','1');
@@ -3349,7 +3354,7 @@ async function osmBoardsNear(q){
   const area = ex ? `(${Math.min(ex[1],ex[3])},${Math.min(ex[0],ex[2])},${Math.max(ex[1],ex[3])},${Math.max(ex[0],ex[2])})` : `(around:15000,${lat},${lon})`;
   const els=await overpassQ(`[out:json][timeout:15];nwr["amenity"~"^(school|college)$"]["operator"]${area};out tags 3000;`, 15000); if(!els) return [];
   const by={}; for(const e of els){ const op=String(e.tags?.operator||'').trim(); if(op.length<4 || /^(private|public|independent|church|state|government|municipal|privat|privé|public school)$/i.test(op)) continue; const k=sNorm(op); (by[k] ||= {name:op, n:0}).n++; }
-  return Object.values(by).filter(b=>b.n>=2).sort((a,b)=>b.n-a.n).slice(0,12)
+  return Object.values(by).sort((a,b)=>b.n-a.n).slice(0,15)
     .map(b=>({ key:'osmop:'+b.name, name:b.name, place:[p.name,p.state].filter(Boolean).join(', '), country:p.country, country_code:p.countrycode, source:'osm', schools:b.n, lat, lon })); }
 async function overpassQ(q, ms){
   for(const ep of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
@@ -3371,13 +3376,13 @@ async function importBoardSchools(board){
 const SP = {};   // per-picker state: {board, school, bq, sq, boards, schools, noBoard, busy}
 function pickerHTML(id, o={}){
   return `<div class="sp" id="sp-${id}">
-    <div class="sp-step"><span class="sp-n">1</span><div class="sp-f"><label for="${id}-bq">School board or district</label>
-      <input type="search" id="${id}-bq" autocomplete="off" spellcheck="false" placeholder="Try Calgary, Vancouver, Toronto District…" aria-describedby="${id}-bh">
-      <p class="hint" id="${id}-bh">Search your city or your board's name. Every country works.</p>
+    <div class="sp-step"><span class="sp-n">1</span><div class="sp-f"><label for="${id}-bq">School board or district <span class="muted" style="font-weight:500">(optional)</span></label>
+      <input type="search" id="${id}-bq" autocomplete="off" spellcheck="false" placeholder="Try Calgary, Rundle, Webber Academy…" aria-describedby="${id}-bh">
+      <p class="hint" id="${id}-bh">Search a city, a board, or a private school's name. Every country works. Private or independent? You can skip this and search your school below.</p>
       <div class="sp-chosen" id="${id}-bc" hidden></div><ul class="sp-list" id="${id}-bl" role="listbox" aria-label="School boards"></ul></div></div>
     <div class="sp-step"><span class="sp-n">2</span><div class="sp-f"><label for="${id}-sq">School name</label>
-      <input type="search" id="${id}-sq" autocomplete="off" spellcheck="false" placeholder="Pick a board first" disabled>
-      <p class="hint" id="${id}-sh">Type part of the name, like "Churchill high", or "high school" to see every high school.</p>
+      <input type="search" id="${id}-sq" autocomplete="off" spellcheck="false" placeholder="Search any school by name">
+      <p class="hint" id="${id}-sh">Public, private, independent, college or university. Type part of the name, like "Churchill high" or "Rundle". With a board picked, "high school" lists every high school in it.</p>
       <div class="sp-chosen" id="${id}-sc" hidden></div><ul class="sp-list" id="${id}-sl" role="listbox" aria-label="Schools"></ul></div></div>
     ${o.extra||''}</div>`; }
 function bindPicker(id, onPick){
@@ -3389,20 +3394,25 @@ function bindPicker(id, onPick){
   const renderBoards=()=>{ const q=st.bq.trim();
     if(q.length<2){ bl.innerHTML=noBoardItem; return; }
     const all=[...st.boards, ...st.osmBoards.filter(o=>!st.boards.some(b=>sNorm(b.name)===sNorm(o.name)))]; st.all=all;
-    bl.innerHTML = (st.busyB && !all.length ? '<li class="sp-wait">Searching…</li>' : '')
+    const sch=st.boardSchools||[];
+    bl.innerHTML = (st.busyB && !all.length && !sch.length ? '<li class="sp-wait">Searching…</li>' : '')
       + all.map(boardItem).join('')
-      + (!st.busyB && !all.length ? `<li class="sp-none"><p>Search yielded no results for “${esc(q)}”. Would you like to add it as a new school board?</p><button type="button" class="btn small" data-addb>Add “${esc(q)}” as a board</button></li>` : (all.length && !st.busyB ? `<li class="sp-none"><button type="button" class="linkbtn" data-addb>Not listed? Add a new board</button></li>` : ''))
+      + (sch.length ? `<li class="sp-sub">Schools named “${esc(q)}”</li>` + sch.map((x,i)=>`<li><button type="button" class="sp-opt" data-bs="${i}"><b>${esc(x.name)}</b><span class="muted">${esc([schoolPlace(x), x.country].filter(Boolean).join(' · '))}</span><span class="tag">${esc(x.kind==='university'?'University':x.kind==='college'?'College':'School')}</span></button></li>`).join('') : '')
+      + (!st.busyB && !all.length && !sch.length ? `<li class="sp-none"><p>Search yielded no results for “${esc(q)}”. Would you like to add it as a new school board?</p><button type="button" class="btn small" data-addb>Add “${esc(q)}” as a board</button></li>` : (all.length && !st.busyB ? `<li class="sp-none"><button type="button" class="linkbtn" data-addb>Not listed? Add a new board</button></li>` : ''))
       + noBoardItem;
     for(const b of bl.querySelectorAll('[data-b]')) b.onclick=()=>chooseBoard(b.dataset.b);
+    for(const b of bl.querySelectorAll('[data-bs]')) b.onclick=()=>{ const x=(st.boardSchools||[])[Number(b.dataset.bs)]; if(!x) return; st.noBoard=true; st.board=null; bl.innerHTML=''; bq.hidden=true; $(`#${id}-bh`).hidden=true;
+      chosen(`#${id}-bc`, '<b>No board</b> <span class="muted">· picked the school directly</span>', 'Change'); chooseSchool(x); };
     for(const b of bl.querySelectorAll('[data-addb]')) b.onclick=()=>addBoardDialog(q); };
-  const searchBoards=()=>{ const q=st.bq.trim(), me=++st.seq; st.boards=[]; st.osmBoards=[]; if(q.length<2){ renderBoards(); return; }
+  const searchBoards=()=>{ const q=st.bq.trim(), me=++st.seq; st.boards=[]; st.osmBoards=[]; st.boardSchools=[]; if(q.length<2){ renderBoards(); return; }
     st.busyB=true; renderBoards();
+    const c=q.length>=3 ? photonSchools(q, null).then(r=>{ if(me===st.seq){ st.boardSchools=r.slice(0,10); renderBoards(); } }).catch(()=>{}) : null;
     const a=schoolFn('boards',{q}).then(r=>{ if(me===st.seq){ st.boards=r.boards||[]; renderBoards(); } }).catch(e=>{ if(me===st.seq) toast(msgOf(e), true, {title:'School search'}); });
     const b=osmBoardsNear(q).then(r=>{ if(me===st.seq){ st.osmBoards=r; renderBoards(); } }).catch(()=>{});
-    Promise.allSettled([a,b]).then(()=>{ if(me===st.seq){ st.busyB=false; renderBoards(); } }); };
+    Promise.allSettled([a,b,c]).then(()=>{ if(me===st.seq){ st.busyB=false; renderBoards(); } }); };
   const chosen=(box, html, clear)=>{ const el=$(box); el.hidden=!html; el.innerHTML=html?`<span>${html}</span><button type="button" class="linkbtn">${clear}</button>`:''; if(html) el.querySelector('button').onclick=()=>{ if(box.endsWith('-bc')) resetBoard(); else resetSchool(); }; };
-  const resetBoard=()=>{ st.board=null; st.noBoard=false; st.school=null; bq.hidden=false; $(`#${id}-bh`).hidden=false; chosen(`#${id}-bc`,''); sq.disabled=true; sq.value=''; sq.placeholder='Pick a board first'; sl.innerHTML=''; resetSchool(); renderBoards(); bq.focus(); onPick?.(null); };
-  const resetSchool=()=>{ st.school=null; sq.hidden=false; $(`#${id}-sh`).hidden=false; chosen(`#${id}-sc`,''); if(!sq.disabled) searchSchools(); onPick?.(null); };
+  const resetBoard=()=>{ st.board=null; st.noBoard=false; st.school=null; bq.hidden=false; $(`#${id}-bh`).hidden=false; chosen(`#${id}-bc`,''); sq.value=''; st.sq=''; sq.placeholder='Search any school by name'; sl.innerHTML=''; resetSchool(); renderBoards(); bq.focus(); onPick?.(null); };
+  const resetSchool=()=>{ st.school=null; sq.hidden=false; $(`#${id}-sh`).hidden=false; chosen(`#${id}-sc`,''); searchSchools(); onPick?.(null); };
   const chooseBoard=async k=>{
     if(k==='none'){ st.noBoard=true; st.board=null; }
     else { const b=st.all[Number(k)]; if(!b) return;
@@ -3421,17 +3431,17 @@ function bindPicker(id, onPick){
     const known=new Set(st.schools.map(s=>s.source+':'+s.source_key));
     const list=[...st.schools.filter(s=>sMatch(q, s.name, st.board?'':s.city, st.board?'':s.region, st.board?'':s.country)), ...st.live.filter(s=>!known.has(s.source+':'+s.source_key))];
     list.sort((a,b)=>(b.leagues||0)-(a.leagues||0) || Number(!!b.confirmed)-Number(!!a.confirmed) || a.name.localeCompare(b.name)); st.list=list;
-    const tooShort = st.noBoard && q.length<3;
-    sl.innerHTML = (tooShort ? '<li class="sp-wait">Type at least 3 letters of your school\'s name.</li>' : '')
-      + (st.busyS && !list.length ? '<li class="sp-wait">Searching…</li>' : '')
+    const tooShort = !st.board && q.length<3;
+    sl.innerHTML = (tooShort && q ? '<li class="sp-wait">Type at least 3 letters of your school\'s name.</li>' : '')
+      + (tooShort && !q ? '' : st.busyS && !list.length ? '<li class="sp-wait">Searching…</li>' : '')
       + list.slice(0,300).map(schoolItem).join('')
       + (list.length>300 ? `<li class="sp-wait">${list.length-300} more. Type more of the name to narrow it down.</li>` : '')
       + (!st.busyS && !tooShort && !list.length ? `<li class="sp-none"><p>${q?`Search yielded no results for “${esc(q)}”.`:'No schools listed for this board yet.'} Would you like to add ${q?'it':'yours'} as a new school?</p><button type="button" class="btn small" data-adds>Add ${q?`“${esc(q)}”`:'my school'}</button></li>`
         : (!st.busyS && list.length ? '<li class="sp-none"><button type="button" class="linkbtn" data-adds>Not listed? Add your school</button></li>' : ''));
-    for(const b of sl.querySelectorAll('[data-s]')) b.onclick=()=>chooseSchool(Number(b.dataset.s));
+    for(const b of sl.querySelectorAll('[data-s]')) b.onclick=()=>chooseSchool(st.list[Number(b.dataset.s)]);
     for(const b of sl.querySelectorAll('[data-adds]')) b.onclick=()=>addSchoolDialog(q); };
   const searchSchools=()=>{ const q=st.sq.trim(), me=++st.sseq; st.live=[];
-    if(st.noBoard && q.length<3){ st.schools=[]; renderSchools(); return; }
+    if(!st.board && q.length<3){ st.schools=[]; st.busyS=false; renderSchools(); return; }
     st.busyS=true; renderSchools();
     const tasks=[];
     // schools already in PeerShares (with league counts), and a background sync of the board's Wikidata list
@@ -3442,7 +3452,7 @@ function bindPicker(id, onPick){
       if(r.syncing) setTimeout(()=>{ if(me===st.sseq && st.board) searchSchools(); }, 9000); }).catch(e=>{ if(me===st.sseq) toast(msgOf(e), true, {title:'School search'}); }));
     if(q.length>=3) tasks.push(photonSchools(q, st.board).then(r=>{ if(me===st.sseq){ st.live=r.map(x=>({...x, confirmed:false})); renderSchools(); } }).catch(()=>{}));
     Promise.allSettled(tasks).then(()=>{ if(me===st.sseq){ st.busyS=false; renderSchools(); } }); };
-  const chooseSchool=async i=>{ const s=st.list[i]; if(!s) return;
+  const chooseSchool=async s=>{ if(!s) return;
     sl.innerHTML='<li class="sp-wait">Checking that school…</li>';
     try{ const { school } = await schoolFn('pick_school',{ key: s.id ? 'db:'+s.id : s.key, board_id:st.board?.id||null, hint:{ city:s.city, region:s.region, country:s.country, country_code:s.country_code, lat:s.lat, lon:s.lon } });
       st.school=school; }catch(e){ toast(msgOf(e), true, {title:'School'}); renderSchools(); return; }
@@ -3516,7 +3526,7 @@ function viewSchool(){
   const cur=S.account?.school, inv=store.get('ps-invite'), ui=S.ui.onb ||= {};
   return `<div class="onb">
    <div class="head">${cur&&!ui.change?`<h1>Your school</h1><p>Leagues at your school, biggest first. Join one, or start your own.</p>`
-     :`<p class="note">step one</p><h1>Find your school</h1><p>PeerShares works best with classmates. Pick your school board, then your school, and we'll show the leagues already running there.</p>`}</div>
+     :`<p class="note">step one</p><h1>Find your school</h1><p>PeerShares works best with classmates. Search your school board, or go straight to your school's name. Public, private, independent, college or university all work, and we'll show the leagues already running there.</p>`}</div>
    ${inv?`<div class="panel onb-inv"><b>You have an invite code: ${esc(inv)}</b><p class="hint" style="margin:4px 0 10px">Joining a friend's league? You can do that right away.</p><a class="btn small primary" href="#leagues" data-onb-done>Use invite code ${esc(inv)}</a></div>`:''}
    ${cur && !ui.change ? `<div class="panel"><p style="margin:0">${schoolLine(cur)}${cur.board?`<br><span class="muted" style="font-size:14px">${esc(cur.board.name)}</span>`:''}</p>
        <div class="set-row"><button type="button" class="btn small" id="onbChange">Change school</button><button type="button" class="btn small ghost" id="onbLeave">I'm not affiliated with any school</button></div></div>
