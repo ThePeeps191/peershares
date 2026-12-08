@@ -3234,6 +3234,7 @@ if(sb){
 const css=document.createElement('style'); css.textContent=`
 .pi-name{cursor:pointer;text-decoration:underline dotted rgba(247,218,69,.7);text-underline-offset:3px;text-decoration-thickness:1.5px}
 .pi-name:hover{color:#f7da45}
+.tk.pi-tkl{cursor:pointer;text-decoration:none;box-shadow:0 0 0 1px rgba(247,218,69,.55)}.tk.pi-tkl:hover{box-shadow:0 0 0 2px #f7da45}
 .pi-sheet{position:fixed;inset:0;z-index:10002;background:rgba(0,0,0,.6);display:flex;justify-content:center;align-items:flex-start;overflow:auto;padding:24px 12px}
 .pi{width:min(1100px,100%);background:var(--bg,#0b0b0c);border:1px solid #2a2b30;border-radius:20px;padding:20px 22px 30px;box-shadow:0 30px 80px rgba(0,0,0,.6);position:relative}
 .pi h2{margin:26px 0 10px;font-size:20px}.pi h2 small{font-size:13px;color:var(--mute,#888);font-weight:600;margin-left:6px}
@@ -3274,9 +3275,9 @@ let reCache=null, reKey='';
 function nameRe(){ const ps=S.players.filter(p=>p.display_name&&String(p.display_name).length>=3), key=ps.map(p=>p.id+p.display_name).join('|');
   if(key!==reKey){ reKey=key; const byName={}; ps.forEach(p=>byName[String(p.display_name)]=p.id); const names=Object.keys(byName).sort((a,b)=>b.length-a.length);
     reCache=names.length?{re:new RegExp('(^|[^\\w@])('+names.map(rx).join('|')+')(?![\\w])','g'),byName}:null; } return reCache; }
-const SKIP='script,style,input,textarea,select,option,button,#di,.pi-sheet,.wl-sheet,.pi-name,.tk,svg,.pc-leg,.adminbar,code';
+const SKIP='script,style,input,textarea,select,option,button,#di,.pi-top,.pi-nav,.wl-sheet,.pi-name,.tk,svg,.pc-leg,.adminbar,code';
 function wrap(){ if(!on()) return; const R=nameRe(); if(!R) return;
-  for(const root of [document.getElementById('host'),document.getElementById('app')]){ if(!root||root.hidden) continue;
+  for(const root of [document.getElementById('host'),document.getElementById('app'),document.querySelector('.pi-sheet')]){ if(!root||root.hidden) continue;
     const tw=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>!n.nodeValue.trim()||n.parentElement?.closest(SKIP)?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT}), list=[];
     while(tw.nextNode()) list.push(tw.currentNode);
     for(const n of list){ const v=n.nodeValue; R.re.lastIndex=0; if(!R.re.test(v)) continue; R.re.lastIndex=0;
@@ -3367,6 +3368,8 @@ async function openPI(pid){ const p=S.byId[pid]; if(!p) return; document.querySe
    ${A.filings.length?`<div class="tw"><table><thead><tr><th>When</th><th>Type</th><th>Subject</th><th>Assignment</th><th class="r">Before</th><th class="r">After</th><th class="r">Move</th></tr></thead><tbody>${[...A.filings].reverse().map(e=>`<tr class="${e.event==='correction'||Math.abs(e.move_pct)>=20?'sus':''}"><td>${dt(e.t)}</td><td>${e.event==='correction'?'Correction':'Filing'}${e.kind?` · ${esc(e.kind)}`:''}</td><td>${esc(e.subject||'')}</td><td>${esc(e.assignment||'')}</td><td class="r">${money(e.old_price)}</td><td class="r">${money(e.new_price)}</td><td class="r ${cls(e.move_pct)}">${pct(e.move_pct)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">No filings.</p>'}
    ${bears.length?`<h2 id="pi-be">Bear positions</h2><div class="tw"><table><thead><tr><th>Opened</th><th>Who</th><th>Against</th><th class="r">Stake</th><th class="r">Open price</th><th>Status</th></tr></thead><tbody>${bears.map(b=>{ const o=S.byId[b.owner_id], s=S.byId[b.stock_id]; return `<tr><td>${dt(tms(b.opened_at||b.created_at))}</td><td>${o?tk(o):'?'}</td><td>${s?tk(s):'?'}</td><td class="r">${money(b.stake)}</td><td class="r">${money(b.open_price)}</td><td>${esc(b.status||'')}</td></tr>`; }).join('')}</tbody></table></div>`:''}`;
   sh.querySelector('.pi-x').onclick=()=>sh.remove();
+  sh.querySelectorAll('.tw .tk, .pi-card .tk, .pi-drop .tk').forEach(c=>{ const t=c.textContent.trim(), q=S.players.find(x=>x.ticker===t); if(q&&!sameId(q.id,pid)){ c.classList.add('pi-name','pi-tkl'); c.dataset.pid=q.id; c.title='Open '+q.display_name+"'s report"; c.tabIndex=0; } });
+  wrap();
   sh.querySelector('.pi-va').onclick=async()=>{ const b=sh.querySelector('.pi-va'); b.disabled=true; b.textContent='Opening…';
     try{ const m=store.get('ps-admin-as')||{}; m[H.league]=String(pid); store.set('ps-admin-as',m); const sel=document.getElementById('abAs'); if(sel) sel.value=String(pid);
       await hostApplyViewAs(); sh.remove(); hostRender(); scrollTo({top:0,behavior:'smooth'}); toast(`Viewing as ${p.display_name}. This is exactly what they see. Pick "Spectator" in the top bar to go back.`); }
