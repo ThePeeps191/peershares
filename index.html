@@ -3572,7 +3572,9 @@ const P=()=>{ try{ return {...D,...JSON.parse(localStorage.getItem(K)||'{}')}; }
 const put=p=>{ try{ localStorage.setItem(K,JSON.stringify(p)); }catch(e){} draw(); };
 const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fm=n=>'P$'+Number(n||0).toLocaleString('en-CA',{minimumFractionDigits:2,maximumFractionDigits:2});
-const ok=()=>typeof S!=='undefined'&&S.me&&!(typeof H!=='undefined'&&H.on);
+const host=()=>typeof H!=='undefined'&&H.on;
+const ok=()=>typeof S!=='undefined'&&(host()?!!(H.data&&S.players?.length):!!S.me);
+const realMe=()=>S.me&&S.me.id!=='__spectator'&&S.players.some(p=>p.id===S.me.id)?S.me:null;
 const el=document.createElement('div'); el.id='di'; el.setAttribute('role','button'); el.setAttribute('aria-label','Live ticker. Tap to customize.'); el.tabIndex=0;
 el.innerHTML='<div class="di-c"></div><div class="di-p"></div>';
 const mount=()=>{ if(!el.isConnected) document.body.appendChild(el); draw(); }; setTimeout(()=>document.body?mount():document.addEventListener('DOMContentLoaded',mount),0);
@@ -3581,7 +3583,9 @@ function spark(vals){ if(vals.length<2) vals=[vals[0]??100,vals[0]??100]; vals=v
   return `<svg class="di-sp" viewBox="0 0 54 20"><path d="${d}" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`; }
 const chg=n=>`<span class="di-ch ${n>0.004?'di-up':n<-0.004?'di-dn':''}">${n>0?'+':''}${n.toFixed(1)}%</span>`;
 function data(p){ try{
-  if(p.mode==='stock'){ const s=S.players.find(x=>x.ticker===p.ticker)||S.me; return {tk:s.ticker,h:s.hue,vals:seriesOf(s.id).map(e=>e.new_price).concat(s.price),px:s.price,c:change7(s)}; }
+  if(p.mode==='me'&&!realMe()) p={...p,mode:'index'};
+  if(p.mode==='stock'&&!S.players.some(x=>x.ticker===p.ticker)&&!realMe()) p={...p,mode:'index'};
+  if(p.mode==='stock'){ const s=S.players.find(x=>x.ticker===p.ticker)||realMe()||S.players[0]; return {tk:s.ticker,h:s.hue,vals:seriesOf(s.id).map(e=>e.new_price).concat(s.price),px:s.price,c:change7(s)}; }
   if(p.mode==='fund'){ const v=(S.idxSeries||[]).map(x=>x.v); return {tk:typeof FUND_TK==='string'&&!FUND_TK.includes('<')?FUND_TK:'ETF',h:45,vals:v.concat(S.idxLevel),px:S.idxLevel,c:fundChange7()}; }
   if(p.mode==='index'){ const cur={}, v=[], cut=Date.now()-7*864e5; let base=null; for(const e of evs()){ cur[e.player_id]=e.new_price; const a=Object.values(cur), x=a.reduce((m,y)=>m+y,0)/a.length; v.push(x); if(e.t<=cut||base==null) base=x; }
     const now=S.players.length?S.players.reduce((a,x)=>a+x.price,0)/S.players.length:100; return {tk:'INDEX',h:200,vals:v.concat(now),px:now,c:((now/(base||now))-1)*100}; }
@@ -3596,10 +3600,10 @@ function draw(){ const p=P(); if(!ok()||p.hide){ el.classList.add('hidden'); ret
   el.style.setProperty('--di-op',p.opacity);
   const c=el.querySelector('.di-c'); c.innerHTML=pill(data(p)); if(!el.classList.contains('open')){ el.style.setProperty('--di-w',Math.ceil(c.offsetWidth+1)+'px'); } }
 function panel(){ const p=P(), b=(k,v,t)=>`<button data-k="${k}" data-v="${v}" class="${String(p[k])===String(v)?'on':''}">${t}</button>`;
-  const ps=[...S.players].sort((a,b)=>a.ticker.localeCompare(b.ticker)), lg=S.mine.filter(m=>S.leagues[m.league_id]);
+  const ps=[...S.players].sort((a,b)=>a.ticker.localeCompare(b.ticker)), lg=host()?[]:S.mine.filter(m=>S.leagues[m.league_id]);
   el.querySelector('.di-p').innerHTML=`<div class="di-hd"><b>Dynamic Island</b><button class="di-x" aria-label="Close">✕</button></div>
    <div class="di-pv">${pill(data(p))}</div>
-   <div class="di-l">Show</div><div class="di-seg">${b('mode','me','My stock')}${b('mode','stock','Another stock')}${b('mode','fund','Index fund (ETF)')}${b('mode','index','League index')}${lg.length>1?b('mode','league','Another league'):''}</div>
+   <div class="di-l">Show</div><div class="di-seg">${realMe()?b('mode','me',host()?'Viewed player':'My stock'):''}${b('mode','stock','Another stock')}${b('mode','fund','Index fund (ETF)')}${b('mode','index','League index')}${lg.length>1?b('mode','league','Another league'):''}</div>
    ${p.mode==='stock'?`<div class="di-l">Ticker</div><select data-sel="ticker">${ps.map(s=>`<option value="${E(s.ticker)}" ${s.ticker===p.ticker?'selected':''}>${E(s.ticker)} · ${E(s.display_name)}</option>`).join('')}</select>`:''}
    ${p.mode==='league'?`<div class="di-l">League</div><select data-sel="league">${lg.map(m=>`<option value="${E(m.league_id)}" ${m.league_id===p.league?'selected':''}>${E(S.leagues[m.league_id].name)}</option>`).join('')}</select>`:''}
    <div class="di-l">Look</div><div class="di-seg">${b('style','glass','Liquid Glass')}${b('style','black','Classic black')}</div>
@@ -3608,7 +3612,7 @@ function panel(){ const p=P(), b=(k,v,t)=>`<button data-k="${k}" data-v="${v}" c
    <button class="di-hide">Hide Dynamic Island</button>`;
   const q=el.querySelector('.di-p');
   q.querySelector('.di-x').onclick=ev=>{ ev.stopPropagation(); close(); };
-  q.querySelectorAll('[data-k]').forEach(x=>x.onclick=ev=>{ ev.stopPropagation(); const n=P(); n[x.dataset.k]=x.dataset.v; if(n.mode==='stock'&&!n.ticker) n.ticker=ps.find(s=>s.id!==S.me.id)?.ticker||S.me.ticker; if(n.mode==='league'&&!n.league) n.league=lg.find(m=>m.league_id!==S.active)?.league_id||''; put(n); panel(); size(); });
+  q.querySelectorAll('[data-k]').forEach(x=>x.onclick=ev=>{ ev.stopPropagation(); const n=P(); n[x.dataset.k]=x.dataset.v; if(n.mode==='stock'&&!n.ticker) n.ticker=ps.find(s=>s.id!==S.me?.id)?.ticker||ps[0]?.ticker; if(n.mode==='league'&&!n.league) n.league=lg.find(m=>m.league_id!==S.active)?.league_id||''; put(n); panel(); size(); });
   q.querySelectorAll('[data-sel]').forEach(x=>x.onchange=()=>{ const n=P(); n[x.dataset.sel]=x.value; put(n); panel(); });
   const r=q.querySelector('input[type=range]'); r.oninput=()=>{ const n=P(); n.opacity=+r.value; put(n); q.querySelectorAll('.di-l')[ p.mode==='stock'||p.mode==='league'?3:2 ].textContent=`${n.style==='glass'?'Glass strength':'Opacity'} · ${Math.round(n.opacity*100)}%`; q.querySelector('.di-pv').innerHTML=pill(data(n)); };
   q.querySelector('.di-hide').onclick=ev=>{ ev.stopPropagation(); warn(); }; }
