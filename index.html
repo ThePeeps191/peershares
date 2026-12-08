@@ -1011,9 +1011,9 @@ function drawChart(fig, obs=S.observers){
   const svg=fig.querySelector('svg'), leg=fig.querySelector('.pc-leg'), all=JSON.parse(fig.dataset.pts||'[]'), name=fig.dataset.label||'';
   const draw=()=>{
     const W=svg.clientWidth, H=svg.clientHeight; if(!W||!H) return;
-    const iv=pcIv(), small=H<220, R=small?52:62, L=6, T=(fig.querySelector('.pc-iv')?(small?36:40):(small?24:34))+(fig.querySelector('.pc-sty')?34:0), B=small?18:22;
+    const iv=fig._iv||pcIv(), small=H<220, R=small?52:62, L=6, T=(fig.querySelector('.pc-iv')?(small?36:40):(small?24:34))+(fig.querySelector('.pc-sty')?34:0), B=small?18:22;
     const sty=fig.querySelector('.pc-sty')?cStyle():'candles', asPct=!!fig.querySelector('.pc-sty') && cOpt('pct');
-    let C=candlesFromPts(all, iv, W<520?40:(small?60:100)); const fmt=asPct ? v=>(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(Math.abs(v)>=100?0:1)+'%' : v=>v>=1000?Math.round(v).toLocaleString():v.toFixed(2);
+    let C=candlesFromPts(all, iv, fig._n?Math.round(fig._n):(W<520?40:(small?60:100))); const fmt=asPct ? v=>(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(Math.abs(v)>=100?0:1)+'%' : v=>v>=1000?Math.round(v).toLocaleString():v.toFixed(2);
     if(asPct && C.length){ const b0=C[0].o||1, tv=v=>(v/b0-1)*100; C=C.map(c=>({...c, o:tv(c.o), h:tv(c.h), l:tv(c.l), c:tv(c.c)})); }
     if(!C.length){ svg.innerHTML=''; if(leg) leg.innerHTML=''; return; }
     let lo=Math.min(...C.map(c=>c.l)), hi=Math.max(...C.map(c=>c.h)); const pad=Math.max((hi-lo)*.1, Math.abs(hi)*.01, .5); lo=asPct?lo-pad:Math.max(0,lo-pad); hi+=pad;
@@ -1131,14 +1131,29 @@ function pcHTML(pid, label){
 }
 document.addEventListener('click', e=>{ const b=e.target.closest('[data-pciv]'); if(!b) return; S.ui.pcIv=b.dataset.pciv; store.set('ps-pciv', S.ui.pcIv);
   for(const x of document.querySelectorAll('[data-pciv]')) x.setAttribute('aria-pressed', x.dataset.pciv===S.ui.pcIv);
-  for(const f of document.querySelectorAll('.pc,.pcf')) f._draw?.(); });
+  for(const f of document.querySelectorAll('.pc,.pcf')){ f._iv=null; f._n=null; f._draw?.(); } });
+/* scroll / pinch on a chart zooms the time line; past a limit it steps to the next candle size (1M → 1H → 4H → 1D) */
+const PC_ZMIN=12, PC_ZMAX=160, PC_ZMAX_1D=400;
+document.addEventListener('wheel', e=>{
+  const f=e.target.closest('.pc,.pcf'); if(!f || !e.target.closest('svg') || !f._draw) return;
+  e.preventDefault();
+  const ks=Object.keys(PC_IV); let iv=f._iv||pcIv(), k=ks.indexOf(iv);
+  const W=f.querySelector('svg').clientWidth||600, def=f.classList.contains('pc')?(W<520?60:120):(W<520?40:100);
+  let n=(f._n||def)*Math.exp(Math.max(-1,Math.min(1,(e.deltaY||e.deltaX)/(e.ctrlKey?40:250))));
+  if(n>PC_ZMAX && k<ks.length-1){ const nx=ks[k+1]; n=Math.max(PC_ZMIN*2, n*PC_IV[iv]/PC_IV[nx]); iv=nx; }
+  else if(n<PC_ZMIN && k>0){ const pv=ks[k-1]; n=Math.min(PC_ZMAX/2, n*PC_IV[iv]/PC_IV[pv]); iv=pv; }
+  n=Math.max(PC_ZMIN, Math.min(iv==='1D'?PC_ZMAX_1D:PC_ZMAX, n));
+  f._iv=iv; f._n=n;
+  for(const x of f.querySelectorAll('[data-pciv]')) x.setAttribute('aria-pressed', x.dataset.pciv===iv);
+  f._draw();
+}, {passive:false});
 
 function pcMount(obs=S.observers){ for(const f of document.querySelectorAll('.pc[data-pc]')) pcDraw(f, obs); }
 function pcDraw(box, obs){
   const svg=box.querySelector('svg'), leg=box.querySelector('.pc-leg'), tbl=box.querySelector('.pc-tbl'), pid=box.dataset.pc, p=S.byId[pid] || (pid===IDX ? idxPseudo() : isLevPid(pid) ? levPseudoOf(pid) : null);
   const draw=()=>{
     const W=svg.clientWidth; let H=svg.clientHeight; if(!W||!p) return;
-    const iv=pcIv(), C=pcCandles(pid, iv, W<520?60:120), R=62, L=8, T=(feat('ma')||feat('vwap')||feat('compare')?58:40)+(W<600?30:0), mainH=360+(W<600?30:0), B=24;
+    const iv=box._iv||pcIv(), C=pcCandles(pid, iv, box._n?Math.round(box._n):(W<520?60:120)), R=62, L=8, T=(feat('ma')||feat('vwap')||feat('compare')?58:40)+(W<600?30:0), mainH=360+(W<600?30:0), B=24;
     const tot=mainH+(feat('rsi')?100:0)+(feat('shock')?190:0); if(svg.clientHeight!==tot) svg.style.height=tot+'px';
     H=tot;
     const fmt=v=>v>=1000?Math.round(v).toLocaleString():v.toFixed(2);
