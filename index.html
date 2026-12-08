@@ -668,7 +668,9 @@ $('#aGoogle').onclick = async () => { const b=$('#aGoogle'); $('#aGErr').textCon
 { const q=new URLSearchParams(location.search), h=new URLSearchParams((location.hash||'').replace(/^#/,''));
   const msg=q.get('error_description')||h.get('error_description');
   if(msg){ S_oauthErr = msg.replace(/\+/g,' '); history.replaceState(null,'',location.pathname); } }
-document.addEventListener('click', e => { if(e.target.closest('[data-close]') && $('#dlg').open) $('#dlg').close(); if(e.target.closest('[data-subjects]')) setTimeout(()=>subjectsDialog(), 60); if(e.target.closest('[data-logout]')){ if($('#dlg').open) $('#dlg').close(); study.halt(); sb.auth.signOut(); } });
+document.addEventListener('click', e => { if(e.target.closest('[data-close]') && $('#dlg').open) $('#dlg').close(); if(e.target.closest('[data-subjects]')) setTimeout(()=>subjectsDialog(), 60);
+  if(e.target.closest('[data-home]')) setTimeout(()=>homeDialog(), 60);
+  const shotBtn=e.target.closest('[data-shot]'); if(shotBtn){ e.preventDefault(); e.stopPropagation(); viewShot(Number(shotBtn.dataset.shot)); } if(e.target.closest('[data-logout]')){ if($('#dlg').open) $('#dlg').close(); study.halt(); sb.auth.signOut(); } });
 
 /* ---------- data ---------- */
 async function loadMine(){
@@ -1153,7 +1155,7 @@ function spark(pid, c){ const s=seriesOf(pid).map(e=>e.new_price); if(s.length<2
   return `<svg class="spark" viewBox="0 0 96 28" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="var(--${c})" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`; }
 const isMarketEv = e => e.event==='tick' || e.event==='noise' || e.event==='trade';   // market moves: on charts, not in feeds
 const divYield = e => `${Number(e.move_pct).toFixed(2)}% yield`;
-function reportHTML(e){ return `<li><span>${e.event==='correction'?`<b>${esc(e.assignment||e.subject)}</b> <span class="muted">corrected after a vote or fix</span>`:e.event==='filing'?(e.assignment?`<b>${esc(e.assignment)}</b>`:`<b>${esc(e.subject)}</b> ${esc(String(KIND[e.kind]||'').toLowerCase())}`):e.event==='baseline'?`<b>${esc(e.subject)}</b> baseline set`:e.event==='study'?`Studied for ${Number(e.minutes)} minutes`:e.event==='dividend'?`<b>Dividend paid</b> <span class="muted">${divYield(e)}, price goes ex-dividend</span>`:'Listed at P$100.00'}</span>${/^(filing|correction)$/.test(e.event)?`<span class="pill ${cls(e.move_pct)}">${pct(e.move_pct)}</span><span class="num muted">${money(e.new_price)}</span>`:''}<span class="when">${ago(e.created_at)}</span></li>`; }
+function reportHTML(e){ return `<li><span>${e.event==='correction'?`<b>${esc(e.assignment||e.subject)}</b> <span class="muted">corrected after a vote or fix</span>`:e.event==='filing'?(e.assignment?`<b>${esc(e.assignment)}</b>`:`<b>${esc(e.subject)}</b> ${esc(String(KIND[e.kind]||'').toLowerCase())}`):e.event==='baseline'?`<b>${esc(e.subject)}</b> baseline set`:e.event==='study'?`Studied for ${Number(e.minutes)} minutes`:e.event==='dividend'?`<b>Dividend paid</b> <span class="muted">${divYield(e)}, price goes ex-dividend</span>`:'Listed at P$100.00'}</span>${/^(filing|correction)$/.test(e.event)?`<span class="pill ${cls(e.move_pct)}">${pct(e.move_pct)}</span><span class="num muted">${money(e.new_price)}</span>`:''}${S.league?.require_screenshot && isCommish() && e.grade_entry_id && /^(filing|baseline|correction)$/.test(e.event) ? `<button type="button" class="linkbtn" data-shot="${Number(e.grade_entry_id)}">Screenshot</button>` : ''}<span class="when">${ago(e.created_at)}</span></li>`; }
 function eventLabel(e){ if(e.event==='ipo') return 'Listed'; if(e.event==='tick') return 'Market move'; if(e.event==='noise') return `Market noise ${pctT(e.move_pct)}`; if(e.event==='trade') return `Trading pressure ${pctT(e.move_pct)}`; if(e.event==='dividend') return `Ex-dividend, ${divYield(e)}`; if(e.event==='baseline') return `${e.subject} baseline set`; if(e.event==='study') return `Studied ${e.minutes} min`; if(e.event==='correction') return `${e.assignment||e.subject} correction ${pctT(e.move_pct)}`; return `${e.assignment||e.subject+' '+String(KIND[e.kind]||e.kind).toLowerCase()} ${pctT(e.move_pct)}`; }
 
 /* ---------- MARKET ---------- */
@@ -1432,7 +1434,170 @@ function proposeDialog(a){
       toast(data.status==='passed' ? 'Passed on the spot. The change is in.' : `Vote started. ${data.needed-data.yes} more yes vote${data.needed-data.yes===1?'':'s'} to pass.`, false, {title:'Motion filed', scrawl:'all in favour?'});
       await loadAll(); render(); } });
 }
+/* ---------- SCREENSHOTS (beta) ----------
+   PowerSchool screenshots are read on the player's own device with Tesseract.js (free; nothing is sent anywhere to be read).
+   The database only accepts a grade from someone in a screenshot league if a screenshot was uploaded with it,
+   and the league's commissioner can look at that screenshot for 7 days. */
+const shotsOn = () => !!(S.subj?.shots_required || (S.mine||[]).some(p=>S.leagues[p.league_id]?.require_screenshot));
+let TESS=null;
+function loadTesseract(){ if(!TESS) TESS=new Promise((ok,no)=>{ if(window.Tesseract) return ok(window.Tesseract);
+  const s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+  s.onload=()=>ok(window.Tesseract); s.onerror=()=>{ TESS=null; no(new Error("Couldn't load the screenshot reader. Check your connection and try again.")); }; document.head.append(s); });
+  return TESS; }
+function shotCanvas(bmp, maxSide){ const k=Math.min(1, maxSide/Math.max(bmp.width,bmp.height)), c=document.createElement('canvas');
+  c.width=Math.round(bmp.width*k); c.height=Math.round(bmp.height*k); c.getContext('2d').drawImage(bmp,0,0,c.width,c.height); return c; }
+// Shrinks the screenshot to a JPEG small enough to store, then reads its text.
+async function readShot(file, status){
+  if(!file || !/^image\//.test(file.type)) throw new Error('Pick a screenshot image.');
+  const bmp=await createImageBitmap(file);
+  let c=shotCanvas(bmp, 1600), q=.72, b64=c.toDataURL('image/jpeg', q).split(',')[1];
+  while(b64.length>560000 && q>.4){ q-=.1; b64=c.toDataURL('image/jpeg', q).split(',')[1]; }
+  if(b64.length>560000){ c=shotCanvas(bmp, 1100); b64=c.toDataURL('image/jpeg', .6).split(',')[1]; }
+  status('Loading the screenshot reader (first time takes a few seconds)…');
+  const T=await loadTesseract();
+  status('Reading your screenshot…');
+  const { data } = await T.recognize(shotCanvas(bmp, 2200), 'eng', { logger:m=>{ if(m.status==='recognizing text') status(`Reading your screenshot… ${Math.round(m.progress*100)}%`); } });
+  const lines=String(data?.text||'').split('\n').map(s=>s.replace(/\s+/g,' ').trim()).filter(Boolean);
+  status(lines.length ? 'Read. Check the details below.' : "Couldn't find any text. Try a sharper, uncropped screenshot.");
+  return { b64, lines, thumb:'data:image/jpeg;base64,'+b64 };
+}
+// Course names → this app's subjects. Order matters: more specific first.
+const SUBJ_WORDS = [
+  ['English',/\b(english|ela|lang(uage)? arts|literature)\b/i], ['Math',/\b(math|maths|mathematics|calculus|calc|algebra|geometry|pre-?calc(ulus)?|statistics)\b/i],
+  ['Physics',/\bphysics\b/i], ['Chemistry',/\bchem(istry)?\b/i], ['Biology',/\bbio(logy)?\b/i], ['Science',/\b(science|sci)\b/i],
+  ['Social Studies',/\b(social|soc\.? ?st(udies)?|history|geography|civics)\b/i], ['French',/\b(french|fran[cç]ais)\b/i], ['Spanish',/\b(spanish|espa[nñ]ol)\b/i],
+  ['Phys Ed',/\b(phys\.? ?ed|physical education|p\.e\.)\b/i], ['Health',/\bhealth\b/i], ['Computer Science',/\b(computer|comp\.? ?sci|coding|programming|cse)\b/i],
+  ['Drama',/\b(drama|theatre|theater)\b/i], ['Music',/\b(music|band|choir|orchestra)\b/i], ['Art',/\b(art|visual arts?)\b/i], ['CTS',/\bcts\b/i] ];
+// PowerSchool categories → quiz / assignment / test / exam (the weights the game uses).
+const KIND_WORDS = [['exam',/\b(exam|final|diploma|midterm)\b/i], ['test',/\b(test|tests|unit test|summative)\b/i], ['quiz',/\b(quiz|quizzes)\b/i],
+  ['assignment',/\b(assignments?|homework|hw|lab|labs|project|classwork|practice|formative|essay)\b/i]];
+function subjectFor(text, mine){
+  const own=[...(mine||[])].sort((a,b)=>b.length-a.length).find(s=>new RegExp('\\b'+s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','i').test(text));
+  if(own) return own;
+  const hit=SUBJ_WORDS.find(([,re])=>re.test(text))?.[0]||'';
+  return hit;
+}
+function parseAssignment(lines, mine){
+  const text=lines.join('\n'); let got=null, out=null;
+  let rowName='';
+  for(const raw of lines){ const l=raw.replace(/\d{1,2}\/\d{1,2}\/\d{2,4}/g,' '), m=l.match(/(\d{1,4}(?:[.,]\d+)?)\s*\/\s*(\d{1,4}(?:[.,]\d+)?)/);
+    if(m){ const g=parseFloat(m[1].replace(',','.')), o=parseFloat(m[2].replace(',','.')); if(o>0 && o<=1000 && g<=o*1.1){ got=g; out=o;
+      // web "Class Score Detail" rows: date, category, NAME, score, %, grade on one line
+      let r=l.slice(0, m.index).replace(/[|•·<>»«]/g,' '); for(const [,re] of KIND_WORDS) r=r.replace(new RegExp('^\\s*'+re.source,'i'),' ');
+      r=r.replace(/\s+/g,' ').trim(); if(/[a-z]{3}/i.test(r) && r.length>=3) rowName=r.slice(0,60); break; } } }
+  if(got==null){ const m=text.match(/(\d{1,3}(?:\.\d+)?)\s*%/); if(m && +m[1]<=110){ got=+m[1]; out=100; } }
+  const kind=(KIND_WORDS.find(([,re])=>re.test(text))||['assignment'])[0];
+  const junk=/^(powerschool|grades?|grades and attendance|class score detail|assignments?|scores?|due( date)?|category|flags?|teacher comments?|description|course|term|back|home|score|grade|standards?|final grade|attendance|log ?out|sign ?out|q[1-4]|s[12]|t[1-3])\b/i;
+  const clean=s=>s.replace(/[|•·<>»«]/g,' ').replace(/\s+/g,' ').trim();
+  const name=clean(lines.find(l=>{ const s=clean(l); return s.length>=3 && s.length<=60 && /[a-z]{3}/i.test(s) && !junk.test(s) && !/\d+\s*\/\s*\d+/.test(s) && !/%/.test(s)
+    && !(SUBJ_WORDS.some(([,re])=>re.test(s)) && s.split(' ').length<=4) && !KIND_WORDS.some(([,re])=>new RegExp('^'+re.source+'$','i').test(s)); })||'').slice(0,60);
+  return { got, out, kind, subject:subjectFor(text, mine), name: rowName && !junk.test(rowName) ? rowName : name };
+}
+// Homepage: each class line, then the first percentage after it (e.g. "Physics 20 ... B+ 87" or "87%").
+function parseHome(lines){
+  const rows=[], seen=new Set(); let cur=null, ttl=0;
+  for(const l of lines){
+    const subj=SUBJ_WORDS.find(([,re])=>re.test(l))?.[0];
+    if(subj){ cur={subject:subj, course:l.slice(0,60)}; ttl=3; }
+    // the last grade on a row is the most recent term (rows read "Q1 ... Q2 ...")
+    const all=[...l.matchAll(/(\d{1,3}(?:\.\d+)?)\s*%/g), ...l.matchAll(/\b[A-F][+-]?\s+(\d{2,3}(?:\.\d+)?)\b/g)].sort((x,y)=>x.index-y.index), m=all[all.length-1];
+    if(cur && ttl>0 && m && +m[1]>0 && +m[1]<=100){ if(!seen.has(cur.subject)){ rows.push({subject:cur.subject, course:cur.course, avg:+m[1], on:true}); seen.add(cur.subject); } cur=null; ttl=0; }
+    else if(ttl>0) ttl--;
+  }
+  return rows.slice(0,10);
+}
+const shotBox = `<label for="shFile">PowerSchool screenshot</label><input type="file" id="shFile" accept="image/*">
+  <p class="hint" id="shStatus">Take the screenshot in the PowerSchool app or website, then pick it here. It's read on your device.</p><div id="shThumb"></div>`;
+function bindShotBox(onRead){ let busyRead=false;
+  $('#shFile').onchange=async e=>{ const f=e.target.files[0]; if(!f||busyRead) return; busyRead=true; $('#dlgErr').textContent='';
+    try { const r=await readShot(f, t=>{ const s=$('#shStatus'); if(s) s.textContent=t; });
+      $('#shThumb').innerHTML=`<img src="${r.thumb}" alt="Your screenshot" style="max-width:100%;max-height:220px;border-radius:8px;border:1px solid var(--line,#ccc);margin-top:6px">`;
+      onRead(r); }
+    catch(err){ $('#dlgErr').textContent=msgOf(err); } finally { busyRead=false; } }; }
+function filedToast(data){
+  const here=(data.leagues||[]).find(x=>x.league_id===S.active)||{}, mvp=Number(here.move_pct ?? data.move_pct);
+  const elsewhere=(data.leagues||[]).filter(x=>x.league_id!==S.active).map(x=>`${pctT(Number(x.move_pct))} in ${S.leagues[x.league_id]?.name||'another league'}${x.limited?' (capped)':''}`);
+  toast(data.event==='baseline' ? `${data.subject} baseline set. +P$20 honesty bonus.` : `${S.me.ticker} ${pctT(mvp)} here${here.limited?' (capped)':''}${elsewhere.length?`, ${elsewhere.join(', ')}`:''}. +P$20 honesty bonus.`, false,
+    {title:'Earnings filed', scrawl: data.event==='baseline'?'on the books.':mvp>3?'beat expectations!':mvp>0?'solid quarter.':'shake it off.'}); }
+// File a grade from a screenshot. With an assignment picked, only the score is read; otherwise the name, class and type are read too.
+function scanFilingDialog(a=null){
+  if(!mySubjects().length) return subjectsDialog({first:true});
+  let shot=null, read={};
+  const kinds=Object.keys(KIND).map(k=>`<option value="${k}">${KIND[k]}</option>`).join('');
+  dialog({ title: a ? `File “${a.title}” from a screenshot` : 'File a grade from a screenshot', ok:'File report',
+    body:`${shotBox}
+     <div id="shFields" hidden>
+      ${a?'':`<label for="shName">Assignment</label><input type="text" id="shName" maxlength="60">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label for="shSubj">Class</label><select id="shSubj">${mySubjects().map(x=>`<option>${esc(x)}</option>`).join('')}</select></div>
+      <div><label for="shKind">Type</label><select id="shKind">${kinds}</select></div></div>`}
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label for="shGot">Your score</label><input type="number" id="shGot" min="0" step="0.5" inputmode="decimal"></div>
+      <div><label for="shOut">Out of</label><input type="number" id="shOut" min="1" step="0.5" inputmode="decimal"></div></div>
+      <p class="hint">Fix anything that was misread. Changes from what the screenshot said are flagged for your commissioner, who can see this screenshot for 7 days.</p>
+     </div>`,
+    onOpen:()=>bindShotBox(r=>{ shot=r; read=parseAssignment(r.lines, mySubjects()); if(a){ read.out ??= Number(a.out_of); }
+      $('#shFields').hidden=false;
+      if(!a){ $('#shName').value=read.name||''; if(read.subject && mySubjects().includes(read.subject)) $('#shSubj').value=read.subject; $('#shKind').value=read.kind; }
+      $('#shGot').value=read.got ?? ''; $('#shOut').value=read.out ?? (a?Number(a.out_of):100); }),
+    onOk: async()=>{
+      if(!shot) throw new Error('Pick your PowerSchool screenshot first.');
+      const got=$('#shGot').value, out=Number($('#shOut').value);
+      if(got==='' || !(Number(got)>=0) || !(out>0)) throw new Error('Enter your score and what it was out of.');
+      if(Number(got)/out>1.1) throw new Error('That works out to over 110%. Check the score.');
+      let asg=a, edited = Number(got)!==Number(read.got) || out!==Number(read.out);
+      if(!asg){
+        const name=$('#shName').value.trim(), subject=$('#shSubj').value, kind=$('#shKind').value;
+        if(name.length<3) throw new Error('Give the assignment a name (3 or more characters).');
+        edited = edited || subject!==read.subject || kind!==read.kind;
+        asg=S.assignments.find(x=>here(x) && isOpen(x) && normName(x.name)===normName(name) && x.subject===subject);
+        if(asg && filedEntry(asg)) throw new Error(`You've already filed “${asg.title}”.`);
+        if(!asg){ const c=await sb.rpc('create_assignment',{ p_league:S.active, p_name:name, p_subject:subject, p_kind:kind, p_out_of:out }); if(c.error) throw c.error; asg=c.data; }
+      }
+      const up=await sb.rpc('upload_grade_shot',{ p_kind:'filing', p_img:shot.b64, p_ocr:{ lines:shot.lines.slice(0,80), read }, p_edited:edited }); if(up.error) throw up.error;
+      const { data, error } = await sb.rpc('file_assignment',{ p_assignment:asg.id, p_got:Number(got), p_out_of:out, p_shot:up.data, p_edited:edited }); if(error) throw error;
+      filedToast(data); S.ui.board.got=''; S.ui.board.out=null; await loadAll(); render(); } });
+}
+// Subjects + current averages from the PowerSchool homepage.
+function homeDialog(){
+  if(S.subj?.next_home_scan) return dialog({ title:'Homepage already scanned', ok:null, cancel:'Close',
+    body:`<p>Your classes and averages came from your PowerSchool homepage. You can re-scan it on ${new Date(S.subj.next_home_scan).toLocaleDateString([], {month:'short', day:'numeric'})}.</p>` });
+  let shot=null, read=[], rows=[];
+  const rowHTML=(r,i)=>`<div style="display:grid;grid-template-columns:auto 1fr 90px;gap:8px;align-items:center;margin-top:6px">
+    <input type="checkbox" data-hon="${i}" ${r.on?'checked':''} aria-label="Include">
+    <input type="text" data-hsub="${i}" value="${esc(r.subject)}" list="hSubjList" maxlength="30" aria-label="Class">
+    <input type="number" data-havg="${i}" value="${r.avg ?? ''}" min="0" max="100" step="0.1" inputmode="decimal" aria-label="Average %"></div>`;
+  const draw=()=>{ $('#hRows').innerHTML=rows.map(rowHTML).join('') || '<p class="hint">No classes found. Add them below.</p>'; };
+  const pull=()=>{ for(const [i,r] of rows.entries()){ r.on=$(`[data-hon="${i}"]`).checked; r.subject=$(`[data-hsub="${i}"]`).value.trim(); r.avg=$(`[data-havg="${i}"]`).value===''?null:Number($(`[data-havg="${i}"]`).value); } };
+  dialog({ title:'Scan your PowerSchool homepage', ok:'Save my classes',
+    body:`<p>Screenshot the PowerSchool page that lists all your classes with their current grades, then pick it here. Your classes and current averages are set from it, and every class's usual restarts from that average.</p>
+     ${shotBox}<datalist id="hSubjList">${COMMON_SUBJECTS.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+     <div id="hBox" hidden><h3 style="font-size:15px;margin:14px 0 0">Your classes</h3><div id="hRows"></div>
+      <button type="button" class="btn ghost small" id="hAdd" style="margin-top:8px">Add a class</button>
+      <p class="hint">Untick anything that isn't a real class. Changes from what the screenshot said are flagged for your commissioner. You can re-scan once a week.</p></div>`,
+    onOpen:()=>{ bindShotBox(r=>{ shot=r; read=parseHome(r.lines); rows=read.map(x=>({...x})); $('#hBox').hidden=false; draw(); });
+      $('#hAdd').onclick=()=>{ pull(); if(rows.length>=10) return; rows.push({subject:'', avg:null, on:true}); draw(); }; },
+    onOk: async()=>{
+      if(!shot) throw new Error('Pick your PowerSchool homepage screenshot first.');
+      pull(); const use=rows.filter(r=>r.on && r.subject);
+      if(use.length<3) throw new Error('Keep at least 3 classes.'); if(use.length>10) throw new Error('Keep it to 10 classes or fewer.');
+      if(use.some(r=>!(r.avg>=0 && r.avg<=100))) throw new Error('Every class needs its current average (0 to 100).');
+      const key=x=>x.map(r=>`${initcap(r.subject)}:${Number(r.avg)}`).sort().join('|');
+      const edited = key(use)!==key(read);
+      const up=await sb.rpc('upload_grade_shot',{ p_kind:'home', p_img:shot.b64, p_ocr:{ lines:shot.lines.slice(0,80), read }, p_edited:edited }); if(up.error) throw up.error;
+      const { data, error } = await sb.rpc('verify_home',{ p_shot:up.data, p_subjects:use.map(r=>r.subject), p_averages:use.map(r=>Number(r.avg)), p_edited:edited }); if(error) throw error;
+      S.subj=data; toast(`${data.subjects.length} classes set from PowerSchool`, false, {title:'Prospectus verified', scrawl:'straight from the source.'}); await loadAll(); render(); } });
+}
+// Commissioner (or the filer) looks at the screenshot behind a filing.
+async function viewShot(entry){
+  const { data, error } = await sb.rpc('filing_screenshot',{ p_entry:entry }); if(error) return toast(msgOf(error), true);
+  const d=data, flag=d.edited?'<span class="tag vote">Player changed what was read</span>':'';
+  dialog({ title:`Screenshot: ${d.title||d.subject}`, ok:null, cancel:'Close',
+    body:`<p>${esc(d.subject)} ${esc(String(KIND[d.kind]||'').toLowerCase())} · filed ${esc(dstr(d.filed_at))} · <b>${Number(d.score).toFixed(1)}%</b>${d.got!=null?` (${Number(d.got)}/${Number(d.out_of)})`:''} ${flag}</p>
+     ${d.img?`<img src="data:image/jpeg;base64,${d.img}" alt="Filing screenshot" style="max-width:100%;border-radius:8px;border:1px solid var(--line,#ccc)">`
+       : `<p class="muted">${d.expired?'This screenshot was deleted after 7 days.':'No screenshot was attached to this filing.'}</p>`}
+     <p class="hint">Looks faked? Kick the player from League settings, or ask the site admin to void the filing.</p>` });
+}
 function fixDialog(g){
+  if(shotsOn()) return fixShotDialog(g);
   const a=S.assignments.find(x=>x.id===g.assignment_id);
   dialog({ title:`Fix your mark on “${a?.title||g.label||g.subject}”`, ok:'Save fix',
     body:`<p>Typed it wrong? You get one fix, within an hour of filing. Your stock is re-priced as if you'd entered it right the first time.</p>
@@ -1442,6 +1607,23 @@ function fixDialog(g){
     onOk: async()=>{ const got=$('#xGot').value, out=Number($('#xOut').value);
       if(got==='' || !(out>0)) throw new Error('Enter your score and what it was out of.');
       const { data, error } = await sb.rpc('fix_filing',{ p_entry:g.id, p_got:Number(got), p_out_of:out }); if(error) throw error;
+      toast(`${Number(data.old_score).toFixed(1)}% → ${Number(data.score).toFixed(1)}%. Your stock is re-priced.`, false, {title:'Restated earnings', scrawl:'clerical error.'});
+      await loadAll(); render(); } });
+}
+// In screenshot leagues a fix also needs a screenshot showing the corrected mark.
+function fixShotDialog(g){
+  const a=S.assignments.find(x=>x.id===g.assignment_id); let shot=null, read={};
+  dialog({ title:`Fix your mark on “${a?.title||g.label||g.subject}”`, ok:'Save fix',
+    body:`<p>One fix, within an hour of filing. Attach a screenshot that shows the right mark.</p>${shotBox}
+     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label for="xGot">Your score</label><input type="number" id="xGot" min="0" step="0.5" inputmode="decimal" value="${g.got==null?'':Number(g.got)}"></div>
+     <div><label for="xOut">Out of</label><input type="number" id="xOut" min="1" step="0.5" inputmode="decimal" value="${Number(g.out_of ?? a?.out_of ?? 100)}"></div></div>`,
+    onOpen:()=>bindShotBox(r=>{ shot=r; read=parseAssignment(r.lines, mySubjects()); if(read.got!=null){ $('#xGot').value=read.got; $('#xOut').value=read.out; } }),
+    onOk: async()=>{ if(!shot) throw new Error('Attach the screenshot that shows the corrected mark.');
+      const got=$('#xGot').value, out=Number($('#xOut').value);
+      if(got==='' || !(out>0)) throw new Error('Enter your score and what it was out of.');
+      const edited = Number(got)!==Number(read.got) || out!==Number(read.out);
+      const up=await sb.rpc('upload_grade_shot',{ p_kind:'filing', p_img:shot.b64, p_ocr:{ lines:shot.lines.slice(0,80), read }, p_edited:edited }); if(up.error) throw up.error;
+      const { data, error } = await sb.rpc('fix_filing',{ p_entry:g.id, p_got:Number(got), p_out_of:out, p_shot:up.data, p_edited:edited }); if(error) throw error;
       toast(`${Number(data.old_score).toFixed(1)}% → ${Number(data.score).toFixed(1)}%. Your stock is re-priced.`, false, {title:'Restated earnings', scrawl:'clerical error.'});
       await loadAll(); render(); } });
 }
@@ -1468,7 +1650,7 @@ function viewFile(){
     </div>
     <div style="display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:12px 0 4px">
      <span style="display:flex;gap:14px;flex-wrap:wrap"><label class="toggle" style="margin:0"><input type="checkbox" id="bMine" ${f.mineOnly?'checked':''}> My classes only</label><label class="toggle" style="margin:0"><input type="checkbox" id="bClosed" ${f.closed?'checked':''}> Show closed</label></span>
-     <button class="btn primary small" id="bNew">New assignment</button>
+     <span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ${shotsOn()?'primary':'ghost'} small" id="bScan">File from screenshot</button><button class="btn ${shotsOn()?'ghost':'primary'} small" id="bNew">New assignment</button></span>
     </div>
     <ul class="list board" id="board">${boardList()}</ul>
    </section>
@@ -1481,7 +1663,8 @@ function viewFile(){
   <section class="block"><h2>Your subjects</h2>
    ${mySubjects().length?`<div class="chips">${mySubjects().map(x=>`<span class="tag">${esc(x)}</span>`).join(' ')}</div>`:'<p class="muted">Not picked yet.</p>'}
    <p class="hint">${S.subj?.next_change?`You can change these again on ${new Date(S.subj.next_change).toLocaleDateString([], {month:'short', day:'numeric'})}.`:S.subj?.free_until?'Free changes for the rest of today, then once every 30 days.':'Change these once every 30 days, for a new semester or a timetable switch.'}</p>
-   <button type="button" class="btn ghost" data-subjects>${mySubjects().length?'Change subjects':'Pick my subjects'}</button>
+   ${shotsOn()?'':`<button type="button" class="btn ghost" data-subjects>${mySubjects().length?'Change subjects':'Pick my subjects'}</button> `}<button type="button" class="btn ${shotsOn()?'primary':'ghost'}" data-home>Scan PowerSchool homepage</button>
+   <p class="hint">${S.subj?.home_verified_at?`Classes and averages verified from PowerSchool on ${new Date(S.subj.home_verified_at).toLocaleDateString([], {month:'short', day:'numeric'})}.`:'Scanning your PowerSchool homepage sets your classes and current averages for you. Screenshot leagues require it.'}</p>
   </section>
   <section class="block"><h2>Your baselines</h2>
    ${S.baselines.length?`<ul class="list">${S.baselines.map(b=>`<li><b>${esc(b.subject)}</b><span class="muted">${b.entries} filing${b.entries===1?'':'s'}</span><span class="num" style="margin-left:auto">${b.ema.toFixed(1)}%</span></li>`).join('')}</ul>`:'<p class="muted">None yet.</p>'}
@@ -1526,6 +1709,9 @@ function renderPanel(){
   if(mine){ const mp=Number(mine.move_pct); box.innerHTML=head+`<div class="oslip" style="margin-top:16px"><div><b>Earnings filed</b><span class="msg">You scored ${Number(mine.score).toFixed(1)}%. ${mine.baseline==null&&!mp?'That set your usual for this subject.':`Your stock moved ${pctT(mp)}.`}</span><span class="scr">${mine.baseline==null?'on the books.':mp>3?'beat expectations!':mp>0?'solid quarter.':'shake it off.'}</span></div><span class="t">${esc(stampTime(mine.created_at))}</span></div>${canFix(mine)?`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn ghost small" data-fix="${mine.id}">Fix a typo</button><span class="hint" style="margin:0">One fix, open for ${Math.max(1,Math.ceil(60-(Date.now()-new Date(mine.created_at))/6e4))} more min</span></div>`:''}<p class="hint">Only you can see your score.</p>`+del; return; }
   if(!takes(a.subject)){ box.innerHTML=head+`<p style="margin-top:16px">${esc(a.subject)} isn't one of your subjects, so you can't file here. You can still vote on fixes to it.</p><button type="button" class="btn ghost small" data-subjects>Change my subjects</button>`+del; return; }
   if(!open){ box.innerHTML=head+`<p style="margin-top:16px">This assignment is closed. If you still need to file this mark, create a new assignment for it.</p>`+del; return; }
+  if(shotsOn()){ box.innerHTML=head+`<p style="margin-top:16px">One of your leagues requires screenshots, so this mark is filed from your PowerSchool screenshot of it.</p>
+   <button class="btn primary" id="fShot" style="width:100%">Attach screenshot and file</button>
+   <p class="hint">Each filing earns a P$20 honesty bonus${S.mine.length>1?' in every league':''}, good grade or not.</p>`+del; return; }
   box.innerHTML=head+`<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:end">
      <div><label for="fGot">Your score</label><input type="number" id="fGot" min="0" step="0.5" inputmode="decimal" value="${esc(ui.got)}" placeholder="${Math.round(Number(a.out_of)*.8)}"></div>
      <div><label for="fOut">Out of</label><input type="number" id="fOut" min="1" step="0.5" inputmode="decimal" value="${esc(ui.out ?? a.out_of)}"></div></div>
@@ -1594,6 +1780,7 @@ function bindPanel(){
     else toast(b.dataset.vote==='1'?'Yes vote counted.':'No vote counted.');
     await loadPersonal(); renderView(); };
   for(const b of document.querySelectorAll('#filePanel [data-fix]')) b.onclick=()=>fixDialog(S.grades.find(g=>g.id===Number(b.dataset.fix)));
+  $('#fShot')?.addEventListener('click', ()=>scanFilingDialog(a));
   if(!$('#fGot')) return;
   const sync=()=>{ ui.got=$('#fGot').value; ui.out=$('#fOut').value; renderPreview(); };
   $('#fGot').addEventListener('input', sync); $('#fOut').addEventListener('input', sync); renderPreview();
@@ -1621,6 +1808,7 @@ function bindFile(){
   $('#bSort').onchange=e=>{ ui.sort=e.target.value; re(); };
   $('#bClosed').onchange=e=>{ ui.closed=e.target.checked; re(); };
   $('#bMine').onchange=e=>{ ui.mineOnly=e.target.checked; re(); };
+  $('#bScan').onclick=()=>scanFilingDialog(null);
   $('#bNew').onclick=()=>{ ui.mode='new'; if(!ui.newName && ui.q) ui.newName=ui.q; renderPanel(); bindPanel(); $('#nA').focus(); if(window.innerWidth<860) $('#filePanel').scrollIntoView({behavior:'smooth', block:'start'}); };
   bindBoard(); renderPanel(); bindPanel();
   for(const b of document.querySelectorAll('.motions [data-asg]')) b.onclick=()=>selectAsg(Number(b.dataset.asg));
@@ -1725,7 +1913,7 @@ function viewLeague(){
   const myRank=rows.findIndex(r=>r.p.id===S.me.id)+1, boss=isCommish(), manage=boss&&S.ui.manage, commish=S.players.find(p=>p.user_id===L.created_by);
   return `<div class="head"><h1 style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span class="lg" style="--h:${Number(L.hue)||0};font-size:inherit"><i style="width:.45em;height:.45em;border-radius:.12em"></i>${esc(L.name)}</span></h1>
     ${L.description?`<p class="motto">${esc(L.description)}</p>`:''}
-    <p>You're ${ord(myRank)} of ${rows.length} by net worth. Everyone started at ${money(startNW(L))}. <span class="tag">${L.is_public?'Public':'Private'}</span> ${L.google_only?'<span class="tag">Google only</span> ':''}${commish?`<span class="tag">Run by ${esc(commish.display_name)}</span>`:''}</p></div>
+    <p>You're ${ord(myRank)} of ${rows.length} by net worth. Everyone started at ${money(startNW(L))}. <span class="tag">${L.is_public?'Public':'Private'}</span> ${L.google_only?'<span class="tag">Google only</span> ':''}${L.require_screenshot?'<span class="tag">Screenshots (beta)</span> ':''}${commish?`<span class="tag">Run by ${esc(commish.display_name)}</span>`:''}</p></div>
   <div class="grid2">
    <section><div class="scroll"><table><thead><tr><th class="n">Rank</th><th>Player</th><th class="n">Net worth</th><th class="n">Return</th>${manage?'<th></th>':''}</tr></thead><tbody>
     ${rows.map((r,i)=>{const ret=(r.nw/startNW(L)-1)*100; return `<tr class="click ${r.p.id===S.me.id?'me':''}" data-go="#stock-${esc(r.p.ticker)}" tabindex="0"><td class="n"><b>${i+1}</b></td><td><div class="who">${tk(r.p)}<span class="nm">${esc(r.p.display_name)}</span>${lockTag(r.p)}</div></td><td class="n">${money(r.nw)}</td><td class="n ${cls(ret)}">${pct(ret)}</td>${manage?`<td class="n">${r.p.user_id!==S.uid?`<button class="btn small ghost" data-kick="${esc(r.p.id)}">Remove</button>`:''}</td>`:''}</tr>`;}).join('')}
@@ -1803,7 +1991,7 @@ function viewHub(){
   ${S.myRequests.length?`<section class="block"><h2>Waiting for approval</h2><ul class="list">${S.myRequests.map(r=>`<li><span class="grow">${lg(S.leagues[r.league_id]||{name:'A league',hue:0})}<br><span class="muted" style="font-size:13px">as ${esc(r.ticker)} · asked ${ago(r.created_at)}</span></span><button class="btn small ghost" data-cancelreq="${esc(r.league_id)}">Cancel request</button></li>`).join('')}</ul><p class="hint">The commissioner lets people in. You'll see the league in your list once they do.</p></section>`:''}
   <div class="grid2">
    <section class="block" style="margin-top:20px"><h2>Public leagues</h2>
-    ${pub.length?`<ul class="list">${pub.map(l=>`<li><span class="grow">${lg(l)}<br><span class="muted" style="font-size:14px">${esc(l.description||'No description')}</span></span><span class="tag">${l.members} / ${rulesOf(l).max_players} players</span><span class="tag">${money(l.start_cash)} start</span>${rulesBadge(rulesOf(l))}${l.google_only?'<span class="tag">Google only</span>':''}${l.members>=rulesOf(l).max_players?'<button class="btn small" disabled>Full</button>':`<button class="btn small primary" data-joinpub="${esc(l.id)}">Join</button>`}${S.isAdmin?`<a class="btn small ghost" href="#host/${esc(l.id)}">Join as admin</a>`:''}</li>`).join('')}</ul>`
+    ${pub.length?`<ul class="list">${pub.map(l=>`<li><span class="grow">${lg(l)}<br><span class="muted" style="font-size:14px">${esc(l.description||'No description')}</span></span><span class="tag">${l.members} / ${rulesOf(l).max_players} players</span><span class="tag">${money(l.start_cash)} start</span>${rulesBadge(rulesOf(l))}${l.google_only?'<span class="tag">Google only</span>':''}${l.require_screenshot?'<span class="tag">Screenshots (beta)</span>':''}${l.members>=rulesOf(l).max_players?'<button class="btn small" disabled>Full</button>':`<button class="btn small primary" data-joinpub="${esc(l.id)}">Join</button>`}${S.isAdmin?`<a class="btn small ghost" href="#host/${esc(l.id)}">Join as admin</a>`:''}</li>`).join('')}</ul>`
       :'<p class="muted">No public leagues to join right now. Start one and make it public.</p>'}</section>
    <div style="margin-top:20px;display:grid;gap:20px">
     <form class="panel" id="joinForm" novalidate><h2>Join with a code</h2>
@@ -1820,6 +2008,8 @@ function viewHub(){
      <p class="hint" style="margin-top:4px">You can fine-tune each limit later from the League page.</p>
      <label class="toggle"><input type="checkbox" id="nPub"> Public: anyone can find and join</label>
      <label class="toggle"><input type="checkbox" id="nGoog"> Google accounts only: players must sign in with Google</label>
+     <label class="toggle"><input type="checkbox" id="nShot"> Requires Screenshot (Beta): every grade needs a PowerSchool screenshot</label>
+     <p class="hint" style="margin-top:4px">Players scan their PowerSchool homepage to join (it sets their classes and averages), and every mark they file is read from a screenshot. As commissioner you can view each filing's screenshot for 7 days. This can't be changed once the league is made.</p>
      <p class="err" id="nErr" role="alert"></p><button class="btn primary" style="width:100%">Next: set up your stock</button></form>
    </div>
   </div>`;
@@ -1867,6 +2057,7 @@ function rulesDialog(L){
       toast(data.changed?'House rules updated. Everyone sees the change.':'No changes.', false, data.changed?{title:'Rulebook amended', scrawl:'new house, new rules.'}:undefined); await loadAll(); render(); } });
 }
 function subjectsDialog({first=false}={}){
+  if(shotsOn()) return homeDialog();
   const cur=mySubjects(), pick=new Set(cur.length?cur:(S.subj?.suggested||[]).filter(x=>!/^zz/i.test(x)));
   const all=()=>[...new Set([...COMMON_SUBJECTS, ...cur, ...pick])];
   const locked=S.subj?.next_change, freeUntil=S.subj?.free_until;
@@ -1901,7 +2092,9 @@ function subjectsDialog({first=false}={}){
 }
 function joinDialog(title, intro, call){
   dialog({ title, ok:'List my stock', body:`<p>${intro}</p>`+profileFields(defaultProfile()), onOpen:bindProfilePreview,
-    onOk: async()=>{ const a=profileArgs(); profileCheck(a); const { data, error } = await call(a); if(error) throw error;
+    onOk: async()=>{ const a=profileArgs(); profileCheck(a); const { data, error } = await call(a);
+      if(error && /PowerSchool homepage/i.test(msgOf(error))){ toast('This league requires screenshots. Scan your PowerSchool homepage, then join again.', true, {title:'One step first'}); setTimeout(()=>homeDialog(), 300); return; }
+      if(error) throw error;
       if(data.pending){ toast(`Asked to join ${data.name}. The commissioner will let you in.`, false, {title:'Request sent', scrawl:'fingers crossed.'}); store.del('ps-invite'); await loadAll(); return render(); }
       store.del('ps-invite'); toast(`${a.p_ticker} is listed at P$100.00`); await switchLeague(data.league_id); location.hash='#market';
       if(!mySubjects().length) setTimeout(()=>subjectsDialog({first:true}), 400); } });
@@ -1925,7 +2118,8 @@ async function bindHub(){
     if(name.length<2) return $('#nErr').textContent='Give your league a name.';
     const cash=Number($('#nCash').value);
     if(!(cash>=1000 && cash<=1000000) || cash!==Math.round(cash)) return $('#nErr').textContent='Starting cash must be a whole number from P$1,000 to P$1,000,000.';
-    const L={ p_name:name, p_description:$('#nDesc').value.trim()||null, p_hue:Number(radio('nhue')||215), p_is_public:$('#nPub').checked, p_start_cash:cash };
+    const L={ p_name:name, p_description:$('#nDesc').value.trim()||null, p_hue:Number(radio('nhue')||215), p_is_public:$('#nPub').checked, p_start_cash:cash, p_require_screenshot:$('#nShot').checked };
+    if(L.p_require_screenshot && !S.subj?.home_verified_at){ $('#nErr').textContent='Screenshot leagues need your PowerSchool homepage scanned first.'; return homeDialog(); }
     joinDialog('Your stock in '+name, `You'll run ${esc(name)} as its commissioner and start with ${money(L.p_start_cash)} cash.`,
       async a=>{ const pre=$('#nRules')?.value||'fair', goog=$('#nGoog')?.checked;
         const r=await sb.rpc('create_league',{ ...L, p_display_name:a.p_display_name, p_ticker:a.p_ticker, p_player_hue:a.p_player_hue, p_icon:a.p_icon, p_motto:a.p_motto });
