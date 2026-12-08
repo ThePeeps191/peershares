@@ -3234,6 +3234,36 @@ if(sb){
   else sb.auth.onAuthStateChange((ev, session)=>{ if(ev==='INITIAL_SESSION' || ev==='SIGNED_IN' || ev==='SIGNED_OUT'){ if(ev==='SIGNED_IN' && S.session && session && S.session.user.id===session.user.id) return; setTimeout(()=>boot(session),0); } else if(session) S.session=session; });
 }
 
+/* ===== every table is sortable: click a column header ===== */
+(()=>{
+const st=document.createElement('style'); st.textContent=`table thead th:not(.nosort){cursor:pointer;user-select:none}
+table thead th:not(.nosort):hover{color:#fff}
+table thead th[aria-sort]::after{content:"";display:inline-block;margin-left:5px;border:4px solid transparent;vertical-align:middle}
+table thead th[aria-sort=ascending]::after{border-bottom:6px solid currentColor;border-top:0}
+table thead th[aria-sort=descending]::after{border-top:6px solid currentColor;border-bottom:0}`; document.head.appendChild(st);
+const yr=new Date().getFullYear();
+function val(td){ if(!td) return {n:null,s:''}; const ds=td.hasAttribute('data-sort')?td.getAttribute('data-sort'):td.querySelector('[data-sort]')?.getAttribute('data-sort');
+  if(ds!=null&&ds!==''&&!isNaN(+ds)) return {n:+ds,s:ds};
+  const t=td.textContent.replace(/\s+/g,' ').trim(); if(!t||t==='—'||t==='-') return {n:null,s:''};
+  const neg=/^[−-]/.test(t)||!!td.querySelector('.down,.dn,svg.tri.dn')||/^▼/.test(t);
+  const m=t.replace(/[▲▼+]/g,'').match(/^[−-]?\s*(?:P\$)?\s*([\d,]+(?:\.\d+)?)\s*(%|[KMBTkmbt]|Qa|Qi)?(?:\s|$)/);
+  if(m){ let n=parseFloat(m[1].replace(/,/g,'')); const u=(m[2]||'').toUpperCase(); n*= {K:1e3,M:1e6,B:1e9,T:1e12,QA:1e15,QI:1e18}[u]||1; return {n:neg?-n:n,s:t}; }
+  const rk=t.match(/^#(\d+)/); if(rk) return {n:+rk[1],s:t};
+  if(/^[A-Z][a-z]{2} \d{1,2},/.test(t)){ const d=Date.parse(t.replace(/a\.m\./,'AM').replace(/p\.m\./,'PM').replace(/^([A-Z][a-z]{2} \d{1,2}),/,'$1 '+yr+',')); if(!isNaN(d)) return {n:d,s:t}; }
+  return {n:null,s:t.toLowerCase()}; }
+document.addEventListener('click',ev=>{ const th=ev.target.closest('table thead th'); if(!th||th.classList.contains('nosort')||ev.target.closest('button,a,input,select,label')) return;
+  const table=th.closest('table'), tb=table.tBodies[0]; if(!tb) return; const row=th.parentElement, col=[...row.children].reduce((a,c,i)=>c===th?i:a,-1); if(col<0) return;
+  let ci=0; for(const c of [...row.children].slice(0,col)) ci+=c.colSpan||1;
+  const dir=th.getAttribute('aria-sort')==='ascending'?'descending':th.getAttribute('aria-sort')==='descending'?'ascending':null;
+  row.querySelectorAll('th[aria-sort]').forEach(x=>x.removeAttribute('aria-sort'));
+  const groups=[]; for(const tr of [...tb.rows]){ if(groups.length&&(tr.classList.contains('pi-drow')||tr.dataset.attach!=null)) groups[groups.length-1].push(tr); else groups.push([tr]); }
+  let out;
+  { const d=dir||(()=>{ const v=groups.map(g=>val(g[0].cells[ci])); return v.some(x=>x.n!=null)?'descending':'ascending'; })(); th.setAttribute('aria-sort',d); th.dataset.sorted='1';
+    const k=d==='ascending'?1:-1; out=groups.map((g,i)=>({g,i,v:val(g[0].cells[ci])})).sort((a,b)=>{ const x=a.v,y=b.v;
+      if(x.n!=null&&y.n!=null) return (x.n-y.n)*k||a.i-b.i; if(x.n!=null) return -1; if(y.n!=null) return 1; if(!x.s&&y.s) return 1; if(x.s&&!y.s) return -1; return x.s.localeCompare(y.s,undefined,{numeric:true})*k||a.i-b.i; }).map(o=>o.g); }
+  const f=document.createDocumentFragment(); out.forEach(g=>g.forEach(r=>f.appendChild(r))); tb.appendChild(f); },true);
+})();
+
 /* ===== admin: player inspector ===== */
 (()=>{
 const css=document.createElement('style'); css.textContent=`
@@ -3270,6 +3300,9 @@ const css=document.createElement('style'); css.textContent=`
 .pi tr.pi-drow>td{background:#0f1013!important;padding:0 8px 12px}.pi .pi-drop{border-left:3px solid #f7da45;padding:10px 12px;margin-top:4px;overflow-x:auto}
 .pi .pi-drop h4{margin:8px 0 6px;font-size:12.5px;color:#aaa;text-transform:uppercase;letter-spacing:.04em}.pi table.pi-dt th{position:static;background:none}.pi table.pi-dt td{white-space:nowrap}
 .pi .pi-kv{display:flex;flex-wrap:wrap;gap:6px}.pi .pi-kv span{background:#1d1e22;border-radius:6px;padding:3px 8px;font-size:12.5px}.pi .pi-kv b{color:#aaa;margin-right:4px;font-weight:700}
+.pi .pi-j{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:8px;border:0;font:900 15px system-ui;cursor:pointer;margin-right:8px;vertical-align:middle;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.pi .pi-no{background:#ff3b30;color:#fff}.pi .pi-no:hover{background:#ff6259;transform:scale(1.08)}
+.pi .pi-ok{background:#30d158;color:#04260f}.pi .pi-ok:hover{background:#5be07c;transform:scale(1.08)}.pi .pi-j:disabled{opacity:.4;cursor:wait}
 .pi .note{color:var(--mute,#888);font-size:12.5px;margin:6px 0 0;font-family:system-ui,sans-serif}
 @media(max-width:640px){.pi{padding:16px 12px 24px;border-radius:16px}.pi-sheet{padding:10px 6px}}`;
 document.head.appendChild(css);
@@ -3312,15 +3345,15 @@ function analyze(p){ const id=p.id, now=Date.now(), nw=S.standings[id]?.nw ?? p.
   const trades=S.trades.filter(t=>t.player_id===id).map(t=>({...t,t:tms(t.created_at)})).sort((a,b)=>a.t-b.t);
   const filings=S.events.filter(e=>e.player_id===id&&/^(filing|correction)$/.test(e.event));
   const allFil=S.events.filter(e=>e.event==='filing');
-  const sus=[], susT=new Map(), add=(t,sev,rule,detail,tr,ev)=>{ sus.push({t,sev,rule,detail,ev:ev||{trades:tr?[tr]:[],events:[]}}); if(tr) susT.set(tr.id,(susT.get(tr.id)||[]).concat(rule)); };
-  filings.forEach(e=>{ if(e.event==='correction') add(e.t,'med','Grade corrected',`${esc(e.subject||'')} ${esc(e.assignment||'')}: ${pct(e.move_pct)} (${money(e.old_price)} → ${money(e.new_price)})`,null,{events:filings.filter(x=>x.subject===e.subject&&Math.abs(x.t-e.t)<=7*864e5),trades:[]});
-    else if(Math.abs(e.move_pct)>=20) add(e.t,Math.abs(e.move_pct)>=40?'high':'med','Huge filing move',`${esc(e.subject||'')} ${esc(e.assignment||'')} moved the stock ${pct(e.move_pct)}`,null,{events:[e],trades:trades.filter(x=>x.stock_id===e.player_id&&Math.abs(x.t-e.t)<=36e5)}); });
+  const sus=[], susT=new Map(), add=(t,sev,rule,detail,tr,ev,ch)=>{ sus.push({t,sev,rule,detail,ev:ev||{trades:tr?[tr]:[],events:[]},cheat:ch||{events:[],trades:tr?[tr.id]:[]}}); if(tr) susT.set(tr.id,(susT.get(tr.id)||[]).concat(rule)); };
+  filings.forEach(e=>{ if(e.event==='correction') add(e.t,'med','Grade corrected',`${esc(e.subject||'')} ${esc(e.assignment||'')}: ${pct(e.move_pct)} (${money(e.old_price)} → ${money(e.new_price)})`,null,{events:filings.filter(x=>x.subject===e.subject&&Math.abs(x.t-e.t)<=7*864e5),trades:[]},{events:[e.id],trades:[]});
+    else if(Math.abs(e.move_pct)>=20) add(e.t,Math.abs(e.move_pct)>=40?'high':'med','Huge filing move',`${esc(e.subject||'')} ${esc(e.assignment||'')} moved the stock ${pct(e.move_pct)}`,null,{events:[e],trades:trades.filter(x=>x.stock_id===e.player_id&&Math.abs(x.t-e.t)<=36e5)},{events:[e.id],trades:[]}); });
   const fl=filings.filter(e=>e.event==='filing'); for(let i=0;i+2<fl.length;i++) if(fl[i+2].t-fl[i].t<=36e5){ let j=i+2; while(j+1<fl.length&&fl[j+1].t-fl[i].t<=36e5) j++; const grp=fl.slice(i,j+1);
-    add(fl[i].t,'med','Rapid filings',`${grp.length} grades filed within an hour (${dt(fl[i].t)} – ${dt(fl[j].t)})`,null,{events:grp,trades:trades.filter(x=>x.t>=fl[i].t-36e5&&x.t<=fl[j].t+36e5)}); i=j; }
+    add(fl[i].t,'med','Rapid filings',`${grp.length} grades filed within an hour (${dt(fl[i].t)} – ${dt(fl[j].t)})`,null,{events:grp,trades:trades.filter(x=>x.t>=fl[i].t-36e5&&x.t<=fl[j].t+36e5)},{events:grp.map(x=>x.id),trades:[]}); i=j; }
   trades.forEach(t=>{ const s=S.byId[t.stock_id]; if(!s) return;
     if(t.stock_id===id) add(t.t,'med','Traded own stock',`${t.side==='buy'?'Bought':'Sold'} ${t.shares} of own stock at ${money(t.price)}`,t);
     if(t.side==='buy'){ const f=allFil.find(e=>e.player_id===t.stock_id&&e.t>t.t&&e.t-t.t<=30*6e4&&e.move_pct>0); if(f) add(t.t,t.stock_id===id?'high':'med','Bought right before a filing',`Bought ${t.shares} ${esc(s.ticker)} ${Math.round((f.t-t.t)/6e4)} min before ${esc(s.ticker)} filed a ${pct(f.move_pct)} grade`,t,{trades:trades.filter(x=>x.stock_id===t.stock_id&&Math.abs(x.t-t.t)<=2*36e5),events:[f]}); }
-    if(t.side==='sell'){ const b=trades.find(x=>x.side==='buy'&&x.stock_id===t.stock_id&&x.t<t.t&&t.t-x.t<=10*6e4&&t.price>x.price); if(b) add(t.t,'low','Quick flip',`Bought ${esc(s.ticker)} at ${money(b.price)} and sold ${Math.round((t.t-b.t)/6e4)} min later at ${money(t.price)}`,t,{trades:[b,t],events:S.events.filter(e=>e.player_id===t.stock_id&&e.t>=b.t&&e.t<=t.t&&e.event!=='tick')}); }
+    if(t.side==='sell'){ const b=trades.find(x=>x.side==='buy'&&x.stock_id===t.stock_id&&x.t<t.t&&t.t-x.t<=10*6e4&&t.price>x.price); if(b) add(t.t,'low','Quick flip',`Bought ${esc(s.ticker)} at ${money(b.price)} and sold ${Math.round((t.t-b.t)/6e4)} min later at ${money(t.price)}`,t,{trades:[b,t],events:S.events.filter(e=>e.player_id===t.stock_id&&e.t>=b.t&&e.t<=t.t&&e.event!=='tick')},{events:[],trades:[b.id,t.id]}); }
     if(nw>0&&t.total>=0.4*nw) add(t.t,'low','Very large trade',`${t.side} of ${money(t.total)} (${Math.round(t.total/nw*100)}% of current net worth)`,t); });
   sus.sort((a,b)=>b.t-a.t);
   // holdings value replay
@@ -3351,8 +3384,16 @@ async function openPI(pid){ const p=S.byId[pid]; if(!p) return; const cur=docume
   const hold=S.holdings.filter(h=>h.owner_id===pid&&h.shares>0&&S.byId[h.stock_id]).map(h=>{ const s=S.byId[h.stock_id]; return {s,h,val:h.shares*s.price,pl:h.shares*s.price-h.cost}; }).sort((a,b)=>b.val-a.val);
   const holders=S.holdings.filter(h=>h.stock_id===pid&&h.shares>0&&S.byId[h.owner_id]).map(h=>({o:S.byId[h.owner_id],h})).sort((a,b)=>b.h.shares-a.h.shares);
   const bears=(isHost()?H.data.bear_positions||[]:[]).filter(b=>sameId(b.owner_id,pid)||sameId(b.stock_id,pid));
-  const openF=flags.filter(f=>f.status==='open'||(f.appeals||[]).some(a=>a.status==='open')), doneF=flags.filter(f=>!openF.includes(f));
-  const flagRows=fs=>fs.length?`<div class="tw"><table><thead><tr><th>When</th><th>Severity</th><th>Rule</th><th>What happened</th><th>Status</th></tr></thead><tbody>${fs.map(f=>`<tr class="flg pi-exp" tabindex="0"><td><span class="pi-car">▸</span>${dt(tms(f.created_at))}</td><td><span class="sev ${esc(f.severity||'low')}">${esc(f.severity||'—')}</span></td><td>${esc(f.rule||'')}</td><td>${esc(f.summary||'')}${f.review_note?`<div class="note">Review: ${esc(f.review_note)}</div>`:''}${(f.appeals||[]).map(a=>`<div class="note">Appeal (${esc(a.status)}): ${esc(a.message||'')}${a.response?` → ${esc(a.response)}`:''}</div>`).join('')}</td><td>${esc(f.status||'')}</td></tr><tr class="pi-drow" hidden><td colspan="5"><div class="pi-drop">${kv(f.details)}${drop(flagEv(f,pid))}</div></td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">None.</p>';
+  const can=on()&&(isHost()||!sameId(p.user_id,S.uid));
+  const keyOf=(rule,c)=>['manual',pid,rule,[...c.events].map(Number).sort((a,b)=>a-b).join(','),[...c.trades].map(Number).sort((a,b)=>a-b).join(',')].join(':');
+  const manualKeys=new Set(flags.filter(f=>f.rule==='manual').map(f=>['manual',pid,f.details?.pattern||'',(f.details?.events||[]).map(Number).sort((a,b)=>a-b).join(','),(f.details?.trades||[]).map(Number).sort((a,b)=>a-b).join(',')].join(':')));
+  const live=flags.filter(f=>f.status!=='dismissed'), openF=live.filter(f=>f.status==='open'||(f.appeals||[]).some(a=>a.status==='open')), doneF=live.filter(f=>!openF.includes(f));
+  const cleared=flags.filter(f=>f.status==='dismissed');
+  const susRows=A.sus.filter(x=>!manualKeys.has(keyOf(x.rule,x.cheat))).map(x=>({...x,kind:'pat'})).concat(cleared.map(f=>({kind:'flag',f,t:tms(f.reviewed_at||f.created_at),sev:'high',rule:f.rule==='manual'?(f.details?.pattern||'Marked cheat'):f.rule,detail:esc(f.summary||'')+' <span class="tag">cleared</span>',ev:flagEv(f,pid)}))).sort((a,b)=>b.t-a.t);
+  window.__piSus=susRows;
+  const btnX=i=>can?`<button type="button" class="pi-j pi-no" data-mark="${i}" title="Mark as cheating: moves this to 'Flagged by the cheat scan' and applies corrections (undoes the cheat's price effect, tops up anyone who would lose value).">✕</button>`:'';
+  const btnOk=f=>can?`<button type="button" class="pi-j pi-ok" data-clear="${f.id}" title="Clear: moves this back to 'Suspicious history' (kept at high level) and undoes its corrections without taking anyone's top-ups back.">✓</button>`:'';
+  const flagRows=fs=>fs.length?`<div class="tw"><table><thead><tr><th>When</th><th>Severity</th><th>Rule</th><th>What happened</th><th>Status</th></tr></thead><tbody>${fs.map(f=>`<tr class="flg pi-exp" tabindex="0"><td data-sort="${tms(f.created_at)}">${btnOk(f)}<span class="pi-car">▸</span>${dt(tms(f.created_at))}</td><td><span class="sev ${esc(f.severity||'low')}">${esc(f.severity||'—')}</span></td><td>${esc(f.rule||'')}</td><td>${esc(f.summary||'')}${f.review_note?`<div class="note">Review: ${esc(f.review_note)}</div>`:''}${(f.appeals||[]).map(a=>`<div class="note">Appeal (${esc(a.status)}): ${esc(a.message||'')}${a.response?` → ${esc(a.response)}`:''}</div>`).join('')}</td><td>${esc(f.status||'')}</td></tr><tr class="pi-drow" hidden><td colspan="5"><div class="pi-drop">${kv(f.details)}${drop(flagEv(f,pid))}</div></td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">None.</p>';
   const ruleCount={}; flags.forEach(f=>ruleCount[f.rule]=(ruleCount[f.rule]||0)+1);
   const dayKeys=Object.keys(A.days).sort().slice(-30);
   sh.querySelector('.pi').innerHTML=`<button class="pi-x">✕ Close</button>
@@ -3362,9 +3403,9 @@ async function openPI(pid){ const p=S.byId[pid]; if(!p) return; const cur=docume
    <div id="pi-ov" class="pi-kpis"><div><small>Rank</small><b>${rank?`#${rank} of ${rk.length}`:'—'}</b></div><div><small>Net worth</small><b>${money(A.nw)}</b></div><div><small>Return since start</small><b class="${cls(ret)}">${pct(ret)}</b></div>
     <div><small>Cash</small><b>${money(st.cash??p.cash)}</b></div><div><small>Stock price</small><b>${money(p.price)}</b></div><div><small>Price, 7 days</small><b class="${cls(c7)}">${pct(c7)}</b></div>
     <div><small>Trades</small><b>${A.trades.length}</b></div><div><small>Grades filed</small><b>${A.filings.filter(e=>e.event==='filing').length}</b></div><div><small>Flags (open / total)</small><b>${flagErr?'—':`${openF.length} / ${flags.length}`}</b></div></div>
-   <h2 id="pi-fl">Flagged by the cheat scan</h2>${flagErr?`<p class="empty">Couldn't load flags: ${esc(flagErr)}</p>`:`<h3 style="font-size:14px;margin:4px 0 6px">Open</h3>${flagRows(openF)}<h3 style="font-size:14px;margin:14px 0 6px">Reviewed / closed</h3>${flagRows(doneF)}`}
+   <h2 id="pi-fl">Flagged by the cheat scan</h2>${flagErr?`<p class="empty">Couldn't load flags: ${esc(flagErr)}</p>`:`<h3 style="font-size:14px;margin:4px 0 6px">Open</h3>${flagRows(openF)}<h3 style="font-size:14px;margin:14px 0 6px">Confirmed as cheating</h3>${flagRows(doneF)}`}
    <h2 id="pi-su">Suspicious history <small>pattern checks run in your browser, not official flags</small></h2>
-   ${A.sus.length?`<div class="tw"><table><thead><tr><th>When</th><th>Level</th><th>Pattern</th><th>Details</th></tr></thead><tbody>${A.sus.map(x=>`<tr class="sus pi-exp" tabindex="0"><td><span class="pi-car">▸</span>${dt(x.t)}</td><td><span class="sev ${x.sev}">${x.sev==='med'?'medium':x.sev}</span></td><td>${esc(x.rule)}</td><td><span class="pi-lk">${x.detail}</span></td></tr><tr class="pi-drow" hidden><td colspan="4"><div class="pi-drop">${drop(x.ev)}</div></td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">Nothing unusual found.</p>'}
+   ${susRows.length?`<div class="tw"><table><thead><tr><th>When</th><th>Level</th><th>Pattern</th><th>Details</th></tr></thead><tbody>${susRows.map((x,i)=>`<tr class="sus pi-exp" tabindex="0"><td data-sort="${x.t}">${btnX(i)}<span class="pi-car">▸</span>${dt(x.t)}</td><td><span class="sev ${x.sev}" data-sort="${{low:1,med:2,high:3}[x.sev]||0}">${x.sev==='med'?'medium':x.sev}</span></td><td>${esc(x.rule)}</td><td><span class="pi-lk">${x.detail}</span></td></tr><tr class="pi-drow" hidden><td colspan="4"><div class="pi-drop">${drop(x.ev)}</div></td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">Nothing unusual found.</p>'}
    <h2 id="pi-gr">Graphs</h2><div class="pi-g">
     <div class="pi-card"><h3>Stock price</h3>${chartFig(seriesOf(pid).map(e=>({t:e.t,v:e.new_price,label:eventLabel(e),m:/^(filing|correction)$/.test(e.event)?e.move_pct:undefined})).concat([{t:Date.now(),v:p.price}]),200,'Price history',false)}</div>
     <div class="pi-card"><h3>Value of stocks they own, over time</h3>${A.pts.length>1?chartFig(A.pts,200,'Holdings value',false):'<p class="empty">No trades yet.</p>'}<p class="note">Rebuilt from their trades and each stock's price at the time. Cash isn't included.</p></div>
@@ -3388,6 +3429,15 @@ async function openPI(pid){ const p=S.byId[pid]; if(!p) return; const cur=docume
     try{ const m=store.get('ps-admin-as')||{}; m[H.league]=String(pid); store.set('ps-admin-as',m); const sel=document.getElementById('abAs'); if(sel) sel.value=String(pid);
       await hostApplyViewAs(); sh.remove(); hostRender(); scrollTo({top:0,behavior:'smooth'}); toast(`Viewing as ${p.display_name}. This is exactly what they see. Pick "Spectator" in the top bar to go back.`); }
     catch(e){ b.disabled=false; b.textContent='👁 View as this player'; toast(msgOf(e),true); } };
+  const after=async(msg)=>{ toast(msg); try{ if(isHost()) await hostRefresh(); else { await loadAll(); render(); } }catch(e){} openPI(pid); };
+  sh.querySelectorAll('[data-mark]').forEach(b=>b.onclick=async ev=>{ ev.stopPropagation(); const x=window.__piSus[+b.dataset.mark]; if(!x) return;
+    if(!confirm(`Mark this as cheating?\n\n${x.rule}\n\nIt moves to "Flagged by the cheat scan" and the corrections are applied right away: the cheat's price effect is undone, the cheater's flagged trades are reversed, and every other player who would lose value (stocks, index fund, leveraged funds, bear positions) is topped up in cash. You can undo it with the ✓.`)) return;
+    b.disabled=true; const tmp=document.createElement('div'); tmp.innerHTML=x.detail||'';
+    const args=x.kind==='flag'?{ p_league:lid(), p_player:pid, p_pattern:x.rule, p_summary:x.rule, p_flag:x.f.id }:{ p_league:lid(), p_player:pid, p_pattern:x.rule, p_summary:x.rule+': '+tmp.textContent, p_events:x.cheat.events, p_trades:x.cheat.trades };
+    const { error } = await sb.rpc('mark_cheat', args); if(error){ b.disabled=false; toast(msgOf(error),true); return; } after('Marked as cheating. Corrections applied.'); });
+  sh.querySelectorAll('[data-clear]').forEach(b=>b.onclick=async ev=>{ ev.stopPropagation();
+    if(!confirm('Clear this flag?\n\nIt moves back to "Suspicious history" (kept at high level). Its corrections are undone, nobody's top-ups are taken back, and anyone the undo would leave worse off is topped up in cash.')) return;
+    b.disabled=true; const { error } = await sb.rpc('clear_cheat',{ p_flag:Number(b.dataset.clear) }); if(error){ b.disabled=false; toast(msgOf(error),true); return; } after('Cleared. Moved back to Suspicious history.'); });
   const tog=r=>{ const d=r.nextElementSibling; if(!d?.classList.contains('pi-drow')) return; d.hidden=!d.hidden; r.classList.toggle('open',!d.hidden); };
   sh.querySelectorAll('tr.pi-exp').forEach(r=>{ r.onclick=ev=>{ if(ev.target.closest('.pi-name,a')) return; tog(r); }; r.onkeydown=ev=>{ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); tog(r); } }; });
   const obs=[]; for(const f of sh.querySelectorAll('.fig[data-pts]')){ try{ drawChart(f,obs); }catch(e){ console.warn(e); } }
