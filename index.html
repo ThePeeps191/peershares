@@ -670,7 +670,7 @@ $('#aGoogle').onclick = async () => { const b=$('#aGoogle'); $('#aGErr').textCon
   if(msg){ S_oauthErr = msg.replace(/\+/g,' '); history.replaceState(null,'',location.pathname); } }
 document.addEventListener('click', e => { if(e.target.closest('[data-close]') && $('#dlg').open) $('#dlg').close(); if(e.target.closest('[data-subjects]')) setTimeout(()=>subjectsDialog(), 60);
   if(e.target.closest('[data-home]')) setTimeout(()=>homeDialog(), 60);
-  const shotBtn=e.target.closest('[data-shot]'); if(shotBtn){ e.preventDefault(); e.stopPropagation(); viewShot(Number(shotBtn.dataset.shot)); } if(e.target.closest('[data-logout]')){ if($('#dlg').open) $('#dlg').close(); study.halt(); sb.auth.signOut(); } });
+ if(e.target.closest('[data-logout]')){ if($('#dlg').open) $('#dlg').close(); study.halt(); sb.auth.signOut(); } });
 
 /* ---------- data ---------- */
 async function loadMine(){
@@ -1155,7 +1155,7 @@ function spark(pid, c){ const s=seriesOf(pid).map(e=>e.new_price); if(s.length<2
   return `<svg class="spark" viewBox="0 0 96 28" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="var(--${c})" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`; }
 const isMarketEv = e => e.event==='tick' || e.event==='noise' || e.event==='trade';   // market moves: on charts, not in feeds
 const divYield = e => `${Number(e.move_pct).toFixed(2)}% yield`;
-function reportHTML(e){ return `<li><span>${e.event==='correction'?`<b>${esc(e.assignment||e.subject)}</b> <span class="muted">corrected after a vote or fix</span>`:e.event==='filing'?(e.assignment?`<b>${esc(e.assignment)}</b>`:`<b>${esc(e.subject)}</b> ${esc(String(KIND[e.kind]||'').toLowerCase())}`):e.event==='baseline'?`<b>${esc(e.subject)}</b> baseline set`:e.event==='study'?`Studied for ${Number(e.minutes)} minutes`:e.event==='dividend'?`<b>Dividend paid</b> <span class="muted">${divYield(e)}, price goes ex-dividend</span>`:'Listed at P$100.00'}</span>${/^(filing|correction)$/.test(e.event)?`<span class="pill ${cls(e.move_pct)}">${pct(e.move_pct)}</span><span class="num muted">${money(e.new_price)}</span>`:''}${S.league?.require_screenshot && isCommish() && e.grade_entry_id && /^(filing|baseline|correction)$/.test(e.event) ? `<button type="button" class="linkbtn" data-shot="${Number(e.grade_entry_id)}">Screenshot</button>` : ''}<span class="when">${ago(e.created_at)}</span></li>`; }
+function reportHTML(e){ return `<li><span>${e.event==='correction'?`<b>${esc(e.assignment||e.subject)}</b> <span class="muted">corrected after a vote or fix</span>`:e.event==='filing'?(e.assignment?`<b>${esc(e.assignment)}</b>`:`<b>${esc(e.subject)}</b> ${esc(String(KIND[e.kind]||'').toLowerCase())}`):e.event==='baseline'?`<b>${esc(e.subject)}</b> baseline set`:e.event==='study'?`Studied for ${Number(e.minutes)} minutes`:e.event==='dividend'?`<b>Dividend paid</b> <span class="muted">${divYield(e)}, price goes ex-dividend</span>`:'Listed at P$100.00'}</span>${/^(filing|correction)$/.test(e.event)?`<span class="pill ${cls(e.move_pct)}">${pct(e.move_pct)}</span><span class="num muted">${money(e.new_price)}</span>`:''}<span class="when">${ago(e.created_at)}</span></li>`; }
 function eventLabel(e){ if(e.event==='ipo') return 'Listed'; if(e.event==='tick') return 'Market move'; if(e.event==='noise') return `Market noise ${pctT(e.move_pct)}`; if(e.event==='trade') return `Trading pressure ${pctT(e.move_pct)}`; if(e.event==='dividend') return `Ex-dividend, ${divYield(e)}`; if(e.event==='baseline') return `${e.subject} baseline set`; if(e.event==='study') return `Studied ${e.minutes} min`; if(e.event==='correction') return `${e.assignment||e.subject} correction ${pctT(e.move_pct)}`; return `${e.assignment||e.subject+' '+String(KIND[e.kind]||e.kind).toLowerCase()} ${pctT(e.move_pct)}`; }
 
 /* ---------- MARKET ---------- */
@@ -1449,17 +1449,17 @@ function shotCanvas(bmp, maxSide){ const k=Math.min(1, maxSide/Math.max(bmp.widt
 // Shrinks the screenshot to a JPEG small enough to store, then reads its text.
 async function readShot(file, status){
   if(!file || !/^image\//.test(file.type)) throw new Error('Pick a screenshot image.');
+  const bytes=await file.arrayBuffer();
+  // only this fingerprint is sent: it proves a screenshot was used and stops the same one being reused
+  const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(b=>b.toString(16).padStart(2,'0')).join('');
   const bmp=await createImageBitmap(file);
-  let c=shotCanvas(bmp, 1600), q=.72, b64=c.toDataURL('image/jpeg', q).split(',')[1];
-  while(b64.length>560000 && q>.4){ q-=.1; b64=c.toDataURL('image/jpeg', q).split(',')[1]; }
-  if(b64.length>560000){ c=shotCanvas(bmp, 1100); b64=c.toDataURL('image/jpeg', .6).split(',')[1]; }
   status('Loading the screenshot reader (first time takes a few seconds)…');
   const T=await loadTesseract();
-  status('Reading your screenshot…');
-  const { data } = await T.recognize(shotCanvas(bmp, 2200), 'eng', { logger:m=>{ if(m.status==='recognizing text') status(`Reading your screenshot… ${Math.round(m.progress*100)}%`); } });
+  status('Reading your screenshot on this device…');
+  const { data } = await T.recognize(shotCanvas(bmp, 2200), 'eng', { logger:m=>{ if(m.status==='recognizing text') status(`Reading your screenshot on this device… ${Math.round(m.progress*100)}%`); } });
   const lines=String(data?.text||'').split('\n').map(s=>s.replace(/\s+/g,' ').trim()).filter(Boolean);
   status(lines.length ? 'Read. Check the details below.' : "Couldn't find any text. Try a sharper, uncropped screenshot.");
-  return { b64, lines, thumb:'data:image/jpeg;base64,'+b64 };
+  return { hash, lines, thumb:URL.createObjectURL(file) };
 }
 // Course names → this app's subjects. Order matters: more specific first.
 const SUBJ_WORDS = [
@@ -1507,7 +1507,8 @@ function parseHome(lines){
   return rows.slice(0,10);
 }
 const shotBox = `<label for="shFile">PowerSchool screenshot</label><input type="file" id="shFile" accept="image/*">
-  <p class="hint" id="shStatus">Take the screenshot in the PowerSchool app or website, then pick it here. It's read on your device.</p><div id="shThumb"></div>`;
+  <p class="hint" id="shStatus">Take the screenshot in the PowerSchool app or website, then pick it here.</p><div id="shThumb"></div>
+  <p class="hint" style="border-left:3px solid var(--good,#2e7d32);padding-left:8px"><b>🔒 Only you will ever see this screenshot.</b> It's read right here on your device and never uploaded or saved. Not your commissioner, other players, or the site admins can see it. Only the marks you choose to file are saved.</p>`;
 function bindShotBox(onRead){ let busyRead=false;
   $('#shFile').onchange=async e=>{ const f=e.target.files[0]; if(!f||busyRead) return; busyRead=true; $('#dlgErr').textContent='';
     try { const r=await readShot(f, t=>{ const s=$('#shStatus'); if(s) s.textContent=t; });
@@ -1532,7 +1533,7 @@ function scanFilingDialog(a=null){
       <div><label for="shKind">Type</label><select id="shKind">${kinds}</select></div></div>`}
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label for="shGot">Your score</label><input type="number" id="shGot" min="0" step="0.5" inputmode="decimal"></div>
       <div><label for="shOut">Out of</label><input type="number" id="shOut" min="1" step="0.5" inputmode="decimal"></div></div>
-      <p class="hint">Fix anything that was misread. Changes from what the screenshot said are flagged for your commissioner, who can see this screenshot for 7 days.</p>
+      <p class="hint">Fix anything that was misread before filing.</p>
      </div>`,
     onOpen:()=>bindShotBox(r=>{ shot=r; read=parseAssignment(r.lines, mySubjects()); if(a){ read.out ??= Number(a.out_of); }
       $('#shFields').hidden=false;
@@ -1552,7 +1553,7 @@ function scanFilingDialog(a=null){
         if(asg && filedEntry(asg)) throw new Error(`You've already filed “${asg.title}”.`);
         if(!asg){ const c=await sb.rpc('create_assignment',{ p_league:S.active, p_name:name, p_subject:subject, p_kind:kind, p_out_of:out }); if(c.error) throw c.error; asg=c.data; }
       }
-      const up=await sb.rpc('upload_grade_shot',{ p_kind:'filing', p_img:shot.b64, p_ocr:{ lines:shot.lines.slice(0,80), read }, p_edited:edited }); if(up.error) throw up.error;
+      const up=await sb.rpc('upload_grade_shot',{ p_kind:'filing', p_hash:shot.hash, p_edited:edited }); if(up.error) throw up.error;
       const { data, error } = await sb.rpc('file_assignment',{ p_assignment:asg.id, p_got:Number(got), p_out_of:out, p_shot:up.data, p_edited:edited }); if(error) throw error;
       filedToast(data); S.ui.board.got=''; S.ui.board.out=null; await loadAll(); render(); } });
 }
@@ -1572,7 +1573,7 @@ function homeDialog(){
      ${shotBox}<datalist id="hSubjList">${COMMON_SUBJECTS.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
      <div id="hBox" hidden><h3 style="font-size:15px;margin:14px 0 0">Your classes</h3><div id="hRows"></div>
       <button type="button" class="btn ghost small" id="hAdd" style="margin-top:8px">Add a class</button>
-      <p class="hint">Untick anything that isn't a real class. Changes from what the screenshot said are flagged for your commissioner. You can re-scan once a week.</p></div>`,
+      <p class="hint">Untick anything that isn't a real class. You can re-scan once a week.</p></div>`,
     onOpen:()=>{ bindShotBox(r=>{ shot=r; read=parseHome(r.lines); rows=read.map(x=>({...x})); $('#hBox').hidden=false; draw(); });
       $('#hAdd').onclick=()=>{ pull(); if(rows.length>=10) return; rows.push({subject:'', avg:null, on:true}); draw(); }; },
     onOk: async()=>{
@@ -1582,19 +1583,9 @@ function homeDialog(){
       if(use.some(r=>!(r.avg>=0 && r.avg<=100))) throw new Error('Every class needs its current average (0 to 100).');
       const key=x=>x.map(r=>`${initcap(r.subject)}:${Number(r.avg)}`).sort().join('|');
       const edited = key(use)!==key(read);
-      const up=await sb.rpc('upload_grade_shot',{ p_kind:'home', p_img:shot.b64, p_ocr:{ lines:shot.lines.slice(0,80), read }, p_edited:edited }); if(up.error) throw up.error;
+      const up=await sb.rpc('upload_grade_shot',{ p_kind:'home', p_hash:shot.hash, p_edited:edited }); if(up.error) throw up.error;
       const { data, error } = await sb.rpc('verify_home',{ p_shot:up.data, p_subjects:use.map(r=>r.subject), p_averages:use.map(r=>Number(r.avg)), p_edited:edited }); if(error) throw error;
       S.subj=data; toast(`${data.subjects.length} classes set from PowerSchool`, false, {title:'Prospectus verified', scrawl:'straight from the source.'}); await loadAll(); render(); } });
-}
-// Commissioner (or the filer) looks at the screenshot behind a filing.
-async function viewShot(entry){
-  const { data, error } = await sb.rpc('filing_screenshot',{ p_entry:entry }); if(error) return toast(msgOf(error), true);
-  const d=data, flag=d.edited?'<span class="tag vote">Player changed what was read</span>':'';
-  dialog({ title:`Screenshot: ${d.title||d.subject}`, ok:null, cancel:'Close',
-    body:`<p>${esc(d.subject)} ${esc(String(KIND[d.kind]||'').toLowerCase())} · filed ${esc(dstr(d.filed_at))} · <b>${Number(d.score).toFixed(1)}%</b>${d.got!=null?` (${Number(d.got)}/${Number(d.out_of)})`:''} ${flag}</p>
-     ${d.img?`<img src="data:image/jpeg;base64,${d.img}" alt="Filing screenshot" style="max-width:100%;border-radius:8px;border:1px solid var(--line,#ccc)">`
-       : `<p class="muted">${d.expired?'This screenshot was deleted after 7 days.':'No screenshot was attached to this filing.'}</p>`}
-     <p class="hint">Looks faked? Kick the player from League settings, or ask the site admin to void the filing.</p>` });
 }
 function fixDialog(g){
   if(shotsOn()) return fixShotDialog(g);
@@ -1622,7 +1613,7 @@ function fixShotDialog(g){
       const got=$('#xGot').value, out=Number($('#xOut').value);
       if(got==='' || !(out>0)) throw new Error('Enter your score and what it was out of.');
       const edited = Number(got)!==Number(read.got) || out!==Number(read.out);
-      const up=await sb.rpc('upload_grade_shot',{ p_kind:'filing', p_img:shot.b64, p_ocr:{ lines:shot.lines.slice(0,80), read }, p_edited:edited }); if(up.error) throw up.error;
+      const up=await sb.rpc('upload_grade_shot',{ p_kind:'filing', p_hash:shot.hash, p_edited:edited }); if(up.error) throw up.error;
       const { data, error } = await sb.rpc('fix_filing',{ p_entry:g.id, p_got:Number(got), p_out_of:out, p_shot:up.data, p_edited:edited }); if(error) throw error;
       toast(`${Number(data.old_score).toFixed(1)}% → ${Number(data.score).toFixed(1)}%. Your stock is re-priced.`, false, {title:'Restated earnings', scrawl:'clerical error.'});
       await loadAll(); render(); } });
@@ -1711,6 +1702,7 @@ function renderPanel(){
   if(!open){ box.innerHTML=head+`<p style="margin-top:16px">This assignment is closed. If you still need to file this mark, create a new assignment for it.</p>`+del; return; }
   if(shotsOn()){ box.innerHTML=head+`<p style="margin-top:16px">One of your leagues requires screenshots, so this mark is filed from your PowerSchool screenshot of it.</p>
    <button class="btn primary" id="fShot" style="width:100%">Attach screenshot and file</button>
+   <p class="hint">🔒 Only you will ever see your screenshot. It's read on your device and never uploaded or saved.</p>
    <p class="hint">Each filing earns a P$20 honesty bonus${S.mine.length>1?' in every league':''}, good grade or not.</p>`+del; return; }
   box.innerHTML=head+`<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:end">
      <div><label for="fGot">Your score</label><input type="number" id="fGot" min="0" step="0.5" inputmode="decimal" value="${esc(ui.got)}" placeholder="${Math.round(Number(a.out_of)*.8)}"></div>
@@ -2009,7 +2001,7 @@ function viewHub(){
      <label class="toggle"><input type="checkbox" id="nPub"> Public: anyone can find and join</label>
      <label class="toggle"><input type="checkbox" id="nGoog"> Google accounts only: players must sign in with Google</label>
      <label class="toggle"><input type="checkbox" id="nShot"> Requires Screenshot (Beta): every grade needs a PowerSchool screenshot</label>
-     <p class="hint" style="margin-top:4px">Players scan their PowerSchool homepage to join (it sets their classes and averages), and every mark they file is read from a screenshot. As commissioner you can view each filing's screenshot for 7 days. This can't be changed once the league is made.</p>
+     <p class="hint" style="margin-top:4px">Players scan their PowerSchool homepage to join (it sets their classes and averages), and every mark they file is read from a screenshot. Screenshots are read on each player's device and never uploaded, so nobody (including you) can see them. This can't be changed once the league is made.</p>
      <p class="err" id="nErr" role="alert"></p><button class="btn primary" style="width:100%">Next: set up your stock</button></form>
    </div>
   </div>`;
