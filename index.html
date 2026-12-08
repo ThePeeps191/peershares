@@ -748,9 +748,17 @@ const fundName = L => `${L?.name||'League'} index`;
 const fundOn = () => S.league?.rule_index_fund !== false;
 const myFund = () => S.idxHold.find(h=>h.owner_id===S.me?.id);
 const levOn = () => !!S.league?.rule_lev_fund;
+const REGS = [
+  ['quiet_file','Quiet period after filing','No trading your own stock for 6 hours after filing a grade.'],
+  ['quiet_buy','Quiet period after buying yourself','No filing or fixing grades for 6 hours after buying your own stock.'],
+  ['own_cap','Own-stock limit','Your own stock can be at most 25% of your net worth.'],
+  ['lev_quiet','3X fund quiet period','No trading the 3X fund for 6 hours after filing, and no filing for 6 hours after buying it.'],
+];
+const regPreset = L => presetOf(rulesOf(L)) || 'custom';
+const regOn = (L,k) => { const pre=regPreset(L); if(pre==='strict') return true; const v=L?.['reg_'+k]; return v==null ? pre!=='chaos' : !!v; };
 const myLev = () => (S.levHold||[]).find(h=>h.owner_id===S.me?.id);
 const levCap = () => Math.max(10, Math.floor(rulesOf(S.league).position_cap/4));
-const LEV_TK = '<span class="tk idx" style="background:#ff9800;color:#000">3× INDEX</span>';
+const LEV_TK = '<span class="tk idx" style="background:#ff9800;color:#000">3X</span>';
 function levPts(){ let prev=null; return (S.levSeries||[]).map(p=>{ const who=S.byId[p.pid], m=prev==null?0:(p.v/prev-1)*100; prev=p.v; return {t:p.t, v:p.v, label: who ? `${who.ticker} moved the 3× fund ${pctT(m)}` : (p.pid?'A player who left':'3× fund opened'), m: p.pid ? m : undefined}; }); }
 function levChange7(){ const cut=Date.now()-7*864e5, pts=S.levSeries||[]; let base=pts[0]?.v ?? 100; for(const p of pts){ if(p.t>cut) break; base=p.v; } return (S.levLevel/base-1)*100; }
 function fundChange7(){ const cut=Date.now()-7*864e5; let base=S.idxSeries[0]?.v ?? 100; for(const p of S.idxSeries){ if(p.t>cut) break; base=p.v; } return (S.idxLevel/base-1)*100; }
@@ -793,7 +801,7 @@ function leagueIdxPts(){ const cur={}, out=[]; let prev=null;
 const idxPts = () => (typeof H!=='undefined' && H.on) ? leagueIdxPts() : fundPts();
 function idxPseudo(){ const pts=idxPts(), last=pts[pts.length-1]?.v ?? 100, hostIdx=(typeof H!=='undefined' && H.on);
   return { id:IDX, ticker: hostIdx?'INDEX':'FUND', display_name: hostIdx?'League index':(fundName(S.league)+' fund'), price:last }; }
-function levPseudo(){ return { id:LEV, ticker:'3XIDX', display_name:'3× index fund', price:S.levLevel ?? 100 }; }
+function levPseudo(){ return { id:LEV, ticker:'3X', display_name:'3X index fund', price:S.levLevel ?? 100 }; }
 function evOf(pid){ if(pid!==IDX && pid!==LEV) return S.events.filter(e=>e.player_id===pid);
   const pts=pid===LEV?levPts():idxPts(); return pts.map((p,i)=>({t:p.t, player_id:pid, event: i===0?'ipo':'filing', old_price: i?pts[i-1].v:p.v, new_price:p.v, move_pct: p.m ?? 0, assignment:p.label})); }
 function idxChange7(){ const pts=idxPts(), cut=Date.now()-7*864e5; let base=pts[0]?.v ?? 100; for(const p of pts){ if(p.t>cut) break; base=p.v; } return ((pts[pts.length-1]?.v??100)/base-1)*100; }
@@ -938,12 +946,12 @@ function render(){ renderChrome(); renderView(); }
 function renderView(){
   for(const o of S.observers) o.disconnect(); S.observers=[];
   let r=route(); if(!S.me && r!=='rules' && r!=='admin' && r!=='settings' && !r.startsWith('adm-')) r='leagues';
-  const base=r.startsWith('stock-')||r==='fund'||r==='lev'?'market':r;
+  const base=r.startsWith('stock-')||r==='fund'||r==='lev'?'market':r==='lset'?'league':r;
   for(const a of document.querySelectorAll('.nav a')){ if(a.getAttribute('href')==='#'+base) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); }
   const v=$('#view');
   if(r.startsWith('stock-')) v.innerHTML = viewStock(r.slice(6));
   else if(r.startsWith('adm-')) v.innerHTML = viewAdminLeague(r.slice(4));
-  else v.innerHTML = ({market:viewMarket, portfolio:viewPortfolio, file:viewFile, study:viewStudy, league:viewLeague, leagues:viewHub, rules:viewRules, admin:viewAdmin, fund:viewFund, lev:viewLev, settings:viewSettings}[r]||viewMarket)();
+  else v.innerHTML = ({market:viewMarket, portfolio:viewPortfolio, file:viewFile, study:viewStudy, league:viewLeague, leagues:viewHub, rules:viewRules, admin:viewAdmin, fund:viewFund, lev:viewLev, lset:viewLeagueSettings, settings:viewSettings}[r]||viewMarket)();
   for(const t of v.querySelectorAll('table.stack')){ const hs=[...t.querySelectorAll('thead th')].map(th=>th.textContent); for(const tr of t.querySelectorAll('tbody tr')) [...tr.cells].forEach((c,i)=>c.dataset.l=hs[i]||''); }
   mountCharts(); bindView(r); enhanceTables(v);
 }
@@ -1389,7 +1397,7 @@ function viewLev(){
     </div>
   </div>
   <div class="grid2" style="margin-top:10px">
-    <section class="block"><h2>Recent 3× trades</h2>${recent.length?`<ul class="list">${recent.map(t=>`<li class="trade">${tk(S.byId[t.player_id])}<div class="grow">${fundSlip(t).replace('INDEX @','3× INDEX @')}</div></li>`).join('')}</ul>`:'<p class="muted">Nobody has traded the 3× fund yet.</p>'}</section>
+    <section class="block"><h2>Recent 3× trades</h2>${recent.length?`<ul class="list">${recent.map(t=>`<li class="trade">${tk(S.byId[t.player_id])}<div class="grow">${fundSlip(t).replace('INDEX @','3X @')}</div></li>`).join('')}</ul>`:'<p class="muted">Nobody has traded the 3× fund yet.</p>'}</section>
     <section class="block"><h2>Who holds it</h2>${holders.length?`<ul class="list">${holders.map(x=>{ const o=S.byId[x.owner_id]; return `<li>${tk(o)}<span>${esc(o?.display_name)}</span><span class="num" style="margin-left:auto">${x.shares} sh</span></li>`; }).join('')}</ul>`:'<p class="muted">Nobody owns it yet. Be the first.</p>'}</section>
   </div>`;
 }
@@ -1431,14 +1439,14 @@ function bindLev(){
     else { if(n>own()){ ok=false; msg= own()?`You own ${own()} shares.`:"You don't own any of the 3× fund yet."; } else if(n>sellable()){ ok=false; msg=`In this league, shares can be sold ${R.hold_hours} hours after you buy them. You can sell ${sellable()} now.`; } else msg=`Cash after: ${money(S.me.cash+total)}`; }
     if(ok && fee) msg=`Fee ${money(fee)} (${R.fee}%). ${msg}`;
     const wait=myCooldownLeft(); if(ok && wait>0){ ok=false; msg=`Next trade in ${wait} s. This league allows one trade every ${R.cooldown} s.`; cooldownRetick(go, upd); }
-    $('#fHint').textContent=msg; go.disabled=!ok; go.className='btn '+side; go.textContent=`${side==='buy'?'Buy':'Sell'} ${n||0} 3× INDEX`; };
+    $('#fHint').textContent=msg; go.disabled=!ok; go.className='btn '+side; go.textContent=`${side==='buy'?'Buy':'Sell'} ${n||0} 3X`; };
   q.addEventListener('input', upd);
   for(const b of document.querySelectorAll('[data-fq]')) b.onclick=()=>{ const v=b.dataset.fq; q.value = v==='max' ? (S.ui.side==='buy'?maxBuy():sellable()) || 1 : Math.max(1,(Math.floor(Number(q.value))||0)+Number(v)); upd(); };
   for(const b of document.querySelectorAll('[data-fside]')) b.onclick=()=>{ S.ui.side=b.dataset.fside; renderView(); };
   go.onclick = async ()=>{ const n=Math.floor(Number(q.value));
     const { data, error } = await busy(go, S.ui.side==='buy'?'Buying…':'Selling…', ()=>sb.rpc('trade_lev',{ p_league:S.active, p_side:S.ui.side, p_shares:n }));
     if(error){ toast(msgOf(error), true); upd(); return; }
-    toast(`${S.ui.side==='buy'?'Bought':'Sold'} ${n} 3× INDEX at ${money(data.price)}`, false, {title:'Order filled', scrawl: S.ui.side==='buy'?'triple or nothing.':'cashed out!'}); S.ui.qty=1;
+    toast(`${S.ui.side==='buy'?'Bought':'Sold'} ${n} 3X at ${money(data.price)}`, false, {title:'Order filled', scrawl: S.ui.side==='buy'?'triple or nothing.':'cashed out!'}); S.ui.qty=1;
     await loadAll(); render(); };
   upd();
 }
@@ -2034,10 +2042,10 @@ function viewLeague(){
     <div class="big" style="letter-spacing:.08em">${esc(L.code)}</div>
     <button class="btn primary" data-copy style="margin-top:14px">Copy invite code</button>
     <p class="hint">This league holds up to ${rulesOf(L).max_players} players (${S.players.length} now)${S.players.length>=rulesOf(L).max_players?', so it\'s full':''}. Only members can see the stocks in this league.${L.require_approval?' You approve everyone who joins.':''}</p>
-    ${boss?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn" id="lSettings">League settings</button><button class="btn" id="lRules">House rules</button><button class="btn" id="lExtras">Chart extras</button><button class="btn ghost" id="lCode">New invite code</button><button class="btn ghost" id="lManage" aria-pressed="${!!manage}">${manage?'Done managing':'Manage players'}</button></div>`:''}</div>
+    ${boss?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><a class="btn" href="#lset">League settings</a><button class="btn ghost" id="lCode">New invite code</button><button class="btn ghost" id="lManage" aria-pressed="${!!manage}">${manage?'Done managing':'Manage players'}</button></div>`:''}</div>
    ${(()=>{ const r=rulesOf(L), k=presetOf(r); return `<div class="panel"><h2 style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">House rules ${rulesBadge(r)}</h2>
      <p class="hint" style="margin-top:0">${k?PRESETS[k].blurb:'The commissioner has set custom limits for this league.'}</p>
-     <dl class="rules">${RULE_KEYS.map(x=>`<div><dt>${RULE_INFO[x].label}</dt><dd>${ruleText(x, r[x])}</dd></div>`).join('')}<div><dt>Index fund</dt><dd>${L.rule_index_fund===false?'closed to new buys':'open'}</dd></div><div><dt>3× index fund</dt><dd>${L.rule_lev_fund?'open':'off'}</dd></div><div><dt>Chart extras</dt><dd>${(f=>f.length?esc(f.join(', ')):'none')(FEATURES.filter(([k])=>feat(k)).map(([,t])=>t))}</dd></div></dl>
+     <dl class="rules">${RULE_KEYS.map(x=>`<div><dt>${RULE_INFO[x].label}</dt><dd>${ruleText(x, r[x])}</dd></div>`).join('')}<div><dt>Index fund</dt><dd>${L.rule_index_fund===false?'closed to new buys':'open'}</dd></div><div><dt>3X index fund</dt><dd>${L.rule_lev_fund?'open':'off'}</dd></div>${REGS.map(([k,t])=>`<div><dt>${t}</dt><dd>${regOn(L,k)?'on':'off'}</dd></div>`).join('')}<div><dt>Chart extras</dt><dd>${(f=>f.length?esc(f.join(', ')):'none')(FEATURES.filter(([k])=>feat(k)).map(([,t])=>t))}</dd></div></dl>
      ${S.leagueLog.length?`<h3 style="font-size:15px;margin:14px 0 4px">Rule changes</h3><ul class="past" style="list-style:none;padding:0;margin:0;font-size:13px;display:grid;gap:6px">${S.leagueLog.slice(0,4).map(g=>`<li>${esc(g.summary)} <span class="muted">· ${ago(g.created_at)}</span></li>`).join('')}</ul>`:''}</div>`; })()}
    </div>
   </div>
@@ -2063,19 +2071,7 @@ function bindLeague(){
     dialog({ title:`Remove ${p.display_name}?`, ok:'Remove player', okClass:'sell',
       body:`<p>${tk(p)} will be delisted. Its ${held} outside shares are paid out at ${money(p.price)} each, so nobody loses their investment. ${esc(p.display_name)} can't rejoin unless you allow them back from the Removed players list.</p>`,
       onOk: async()=>{ const { error } = await sb.rpc('kick_player',{ p_player:p.id }); if(error) throw error; toast(`${p.ticker} removed`); await loadAll(); render(); } }); };
-  const st=$('#lSettings'); if(st) st.onclick=()=>{ const L=S.league;
-    dialog({ title:'League settings', ok:'Save settings',
-      body:`<label for="lName">League name</label><input type="text" id="lName" maxlength="40" value="${esc(L.name)}">
-        <label for="lDesc">Description (optional)</label><input type="text" id="lDesc" maxlength="140" value="${esc(L.description||'')}" placeholder="Grade 8 homeroom. Study hard, trade harder.">
-        <label>League colour</label>${swatchHTML('lhue', L.hue)}
-        <label class="toggle"><input type="checkbox" id="lPub" ${L.is_public?'checked':''}> Public: anyone can find and join</label>
-        <label class="toggle"><input type="checkbox" id="lAppr" ${L.require_approval?'checked':''}> Approve new members: people ask to join and you let them in</label>
-        <label class="toggle"><input type="checkbox" id="lGoog" ${L.google_only?'checked':''}> Google accounts only: new players must sign in with Google</label>
-        <p class="hint">Players already in the league stay, whatever account they use.</p>
-        <p class="hint">Starting cash (${money(L.start_cash)}) is set when a league starts and can't change.</p>`,
-      onOk: async()=>{ const { error } = await sb.rpc('update_league',{ p_league:L.id, p_name:$('#lName').value, p_description:$('#lDesc').value, p_hue:Number(radio('lhue')??L.hue), p_is_public:$('#lPub').checked, p_require_approval:$('#lAppr').checked });
-        if(error) throw error;
-        if($('#lGoog').checked!==!!L.google_only){ const g=await sb.rpc('set_google_only',{ p_league:L.id, p_on:$('#lGoog').checked }); if(g.error) throw g.error; } toast('League settings saved'); await loadAll(); render(); } }); };
+
   $('#lRules')?.addEventListener('click', ()=>rulesDialog(S.league));
   $('#lExtras')?.addEventListener('click', ()=>featuresDialog(S.league));
   $('#lCode')?.addEventListener('click', ()=>dialog({ title:'Make a new invite code?', ok:'New code', body:`<p>The old code (${esc(S.league.code)}) stops working right away. Anyone already in stays in. Share the new code with people you still want to invite.</p>`,
@@ -2157,9 +2153,60 @@ function checkRules(r){ for(const k of RULE_KEYS){ const I=RULE_INFO[k]; if(!(r[
   if(!NOISE_EVERY.includes(r.noise_hours)) throw new Error('Market noise runs off, or every 1, 2, 4 or 6 hours.');
   if(r.cooldown!==Math.round(r.cooldown)) throw new Error('Time between trades must be a whole number of seconds.'); }
 const rulesArgs = (L, r) => ({ p_league:L, p_filings_day:Math.round(r.filings_day), p_move_cap:r.move_cap, p_daily_cap:r.daily_cap, p_hold_hours:r.hold_hours, p_position_cap:Math.round(r.position_cap), p_dividend:r.dividend, p_grade_scale:r.grade_scale ?? 1, p_max_players:Math.round(r.max_players ?? 40) });
+function viewLeagueSettings(){
+  const L=S.league; if(!L) return '<div class="head"><h1>No league selected</h1></div>';
+  if(!isCommish()) return `<div class="head"><p style="margin:0"><a href="#league">League</a> / Settings</p><h1>League settings</h1><p>Only the league's commissioner can change settings.</p></div>`;
+  const r=rulesOf(L), pre=regPreset(L), strict=pre==='strict', preName=pre==='custom'?'Custom rules':PRESETS[pre].name;
+  const sw=(id,on,title,desc,dis)=>`<label class="toggle" style="align-items:flex-start"><input type="checkbox" id="${id}" ${on?'checked':''} ${dis?'disabled':''}><span><b>${title}</b><br><span class="muted" style="font-weight:500">${desc}</span></span></label>`;
+  return `<div class="head"><p style="margin:0"><a href="#league">League</a> / Settings</p><h1>League settings</h1><p>Changes are posted to the league so everyone knows the rules they're playing under.</p></div>
+  <div class="set-grid">
+   <section class="panel"><h2>General</h2><p class="hint" style="margin-top:0">${esc(L.name)} · ${L.is_public?'Public':'Private'}${L.require_approval?' · Approval needed':''}${L.google_only?' · Google only':''}</p>
+     <button class="btn" id="sGeneral">Name, colour and joining</button></section>
+   <section class="panel"><h2 style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">House rules ${rulesBadge(r)}</h2><p class="hint" style="margin-top:0">${pre==='custom'?'Custom limits.':PRESETS[pre].blurb}</p>
+     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="sRules">Edit house rules</button><button class="btn ghost" id="sExtras">Chart extras</button></div></section>
+   <section class="panel"><h2>Fair play</h2>
+     <p class="hint" style="margin-top:0">${strict?'Strict leagues always have every fair-play rule on. Switch the house rules to another preset to change them.':pre==='chaos'?'Chaos leagues start with these off. Turn on any you want.':`${esc(preName)} leagues start with these on. Turn off any you don't want.`}</p>
+     ${REGS.map(([k,t,d])=>sw('reg-'+k, regOn(L,k), t, d, strict)).join('')}
+     ${strict?'':'<button class="btn primary" id="sRegs" style="margin-top:10px">Save fair-play rules</button>'}</section>
+   <section class="panel"><h2>Index funds</h2>
+     ${sw('sFund', L.rule_index_fund!==false, 'Index fund', 'Players can buy one share that follows the whole league. Closing it stops new buys; holders can still sell.')}
+     ${sw('sLev', !!L.rule_lev_fund, '3X index fund', `High risk: moves 3 times as much as the index, both ways. Lists at P$100 the first time it's turned on. Position limit ${Math.max(10,Math.floor(r.position_cap/4))} shares.`)}
+     <button class="btn primary" id="sFunds" style="margin-top:10px">Save funds</button></section>
+  </div>`;
+}
+function bindLeagueSettings(){
+  const L=S.league; if(!L || !isCommish()) return;
+  $('#sGeneral')?.addEventListener('click', generalDialog);
+  $('#sRules')?.addEventListener('click', ()=>rulesDialog(S.league));
+  $('#sExtras')?.addEventListener('click', ()=>featuresDialog(S.league));
+  const rg=$('#sRegs'); if(rg) rg.onclick=async()=>{ const v=k=>$('#reg-'+k).checked;
+    const { data, error } = await busy(rg, 'Saving…', ()=>sb.rpc('set_regulations',{ p_league:L.id, p_quiet_file:v('quiet_file'), p_quiet_buy:v('quiet_buy'), p_own_cap:v('own_cap'), p_lev_quiet:v('lev_quiet') }));
+    if(error){ toast(msgOf(error), true); return; }
+    toast(data?.changed?'Fair-play rules saved. Everyone in the league sees the change.':'Nothing changed.'); await loadAll(); render(); };
+  const fb=$('#sFunds'); if(fb) fb.onclick=async()=>{ const f=$('#sFund').checked, l=$('#sLev').checked; let changed=false;
+    try{ await busy(fb, 'Saving…', async()=>{
+      if(f!==(L.rule_index_fund!==false)){ const x=await sb.rpc('set_index_fund',{ p_league:L.id, p_on:f }); if(x.error) throw x.error; changed=true; }
+      if(l!==!!L.rule_lev_fund){ const x=await sb.rpc('set_lev_fund',{ p_league:L.id, p_on:l }); if(x.error) throw x.error; changed=true; } return {}; }); }
+    catch(e){ toast(msgOf(e), true); return; }
+    toast(changed?'Funds updated. Everyone in the league sees the change.':'Nothing changed.'); await loadAll(); render(); };
+}
+function generalDialog(){ const L=S.league;
+    dialog({ title:'Name, colour and joining', ok:'Save settings',
+      body:`<label for="lName">League name</label><input type="text" id="lName" maxlength="40" value="${esc(L.name)}">
+        <label for="lDesc">Description (optional)</label><input type="text" id="lDesc" maxlength="140" value="${esc(L.description||'')}" placeholder="Grade 8 homeroom. Study hard, trade harder.">
+        <label>League colour</label>${swatchHTML('lhue', L.hue)}
+        <label class="toggle"><input type="checkbox" id="lPub" ${L.is_public?'checked':''}> Public: anyone can find and join</label>
+        <label class="toggle"><input type="checkbox" id="lAppr" ${L.require_approval?'checked':''}> Approve new members: people ask to join and you let them in</label>
+        <label class="toggle"><input type="checkbox" id="lGoog" ${L.google_only?'checked':''}> Google accounts only: new players must sign in with Google</label>
+        <p class="hint">Players already in the league stay, whatever account they use.</p>
+        <p class="hint">Starting cash (${money(L.start_cash)}) is set when a league starts and can't change.</p>`,
+      onOk: async()=>{ const { error } = await sb.rpc('update_league',{ p_league:L.id, p_name:$('#lName').value, p_description:$('#lDesc').value, p_hue:Number(radio('lhue')??L.hue), p_is_public:$('#lPub').checked, p_require_approval:$('#lAppr').checked });
+        if(error) throw error;
+        if($('#lGoog').checked!==!!L.google_only){ const g=await sb.rpc('set_google_only',{ p_league:L.id, p_on:$('#lGoog').checked }); if(g.error) throw g.error; } toast('League settings saved'); await loadAll(); render(); } });
+}
 function rulesDialog(L){
   dialog({ title:`House rules for ${L.name}`, ok:'Save rules',
-    body:`<p>Pick a preset or tune each limit. Every change is posted to the league, so players always know the rules they're playing under.</p>${rulesFields(rulesOf(L))}<label class="toggle"><input type="checkbox" id="rFund" ${L.rule_index_fund===false?'':'checked'}> Index fund open: players can buy shares of the whole league</label><p class="hint">Closing it stops new buys. Anyone holding it can still sell.</p><label class="toggle"><input type="checkbox" id="rLev" ${L.rule_lev_fund?'checked':''}> 3× index fund: a high-risk fund that moves 3 times as much as the index</label><p class="hint">Off by default. It lists at P$100 the first time you turn it on. Players can't trade it for 6 hours after filing a grade, or file for 6 hours after buying it.</p>`,
+    body:`<p>Pick a preset or tune each limit. Every change is posted to the league, so players always know the rules they're playing under.</p>${rulesFields(rulesOf(L))}<p class="hint">Index funds and fair-play rules are on the League settings page.</p>`,
     onOpen: ()=>{ bindRulesFields();
       if(L.require_screenshot){ // screenshot leagues are locked to Strict (the database enforces this too)
         for(const b of document.querySelectorAll('[data-preset]')) b.disabled=b.dataset.preset!=='strict';
@@ -2169,8 +2216,7 @@ function rulesDialog(L){
       const { data, error } = await sb.rpc('set_league_rules', rulesArgs(L.id, r)); if(error) throw error;
       const cur=rulesOf(L); if(MARKET_KEYS.some(k=>Number(r[k])!==Number(cur[k]))){ const m=await sb.rpc('set_market_rules',{ p_league:L.id, p_baseline_n:Math.round(r.baseline_n), p_noise_pct:r.noise_pct, p_noise_hours:r.noise_hours }); if(m.error) throw m.error; data.changed=true; }
       if(TRADE_KEYS.some(k=>Number(r[k])!==Number(cur[k]))){ const t=await sb.rpc('set_trade_rules',{ p_league:L.id, p_cooldown:Math.round(r.cooldown), p_fee:r.fee }); if(t.error) throw t.error; data.changed=true; }
-      const fundWant=$('#rFund').checked; if(fundWant!==(L.rule_index_fund!==false)){ const f=await sb.rpc('set_index_fund',{ p_league:L.id, p_on:fundWant }); if(f.error) throw f.error; data.changed=true; }
-      const levWant=$('#rLev').checked; if(levWant!==!!L.rule_lev_fund){ const f=await sb.rpc('set_lev_fund',{ p_league:L.id, p_on:levWant }); if(f.error) throw f.error; data.changed=true; }
+
       toast(data.changed?'House rules updated. Everyone sees the change.':'No changes.', false, data.changed?{title:'Rulebook amended', scrawl:'new house, new rules.'}:undefined); await loadAll(); render(); } });
 }
 function subjectsDialog({first=false}={}){
@@ -2605,6 +2651,7 @@ function bindView(r){
   if(r==='admin') bindAdmin();
   if(r==='fund') bindFund();
   if(r==='lev') bindLev();
+  if(r==='lset') bindLeagueSettings();
   if(r==='settings') bindSettings();
   for(const b of document.querySelectorAll('[data-copy]')) b.onclick=async()=>{ try{ await navigator.clipboard.writeText(S.league.code); toast('Invite code copied'); }catch{ toast('Copy failed. The code is '+S.league.code, true); } };
   study.renderBadge();
