@@ -240,7 +240,7 @@ th .ths{all:unset;cursor:pointer;font:inherit;color:inherit;display:inline-flex;
 :root[data-motion=reduce] *,:root[data-motion=reduce] *::before,:root[data-motion=reduce] *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 :root[data-tape=off] .tape{display:none}
 :root[data-density=compact] section.block{margin-top:20px}:root[data-density=compact] .panel{padding:14px 16px 16px}
-.set-grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));margin-top:20px}
+.set-grid{columns:2 340px;column-gap:16px;margin-top:20px}.set-grid>.panel{break-inside:avoid;margin:0 0 16px;display:inline-block;width:100%}
 .set-grid .panel h2{margin:0 0 4px}
 .seg{display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--card2);flex-wrap:wrap}
 .seg label{flex:1;margin:0;min-width:70px}
@@ -2942,7 +2942,7 @@ function viewSettings(){
      <button type="submit" class="btn primary" id="stPwBtn">Update password</button>
     </form>`}
    </section>
-   <section class="panel"><h2>Appearance</h2>
+   <section class="panel" id="stAppear"><h2>Appearance</h2>
     <label>Theme</label>${segHTML('stTheme', P.theme||'dark', [['dark','Dark'],['light','Light'],['system','System']])}
     <label>Text size</label>${segHTML('stText', P.text||'normal', [['normal','Normal'],['large','Large'],['larger','Larger']])}
     ${swHTML('stCompact', !!P.compact, 'Compact layout', 'Less space between sections.')}
@@ -4251,8 +4251,8 @@ el.addEventListener('keydown',ev=>{ if(ev.key==='Enter'&&!el.classList.contains(
 document.addEventListener('pointerdown',ev=>{ if(el.classList.contains('open')&&!el.contains(ev.target)&&!ev.target.closest('#di')&&!ev.target.closest('.di-warn')) close(); });
 /* Settings page toggle */
 function syncSettings(){ const v=document.getElementById('view'); if(!v||!/^#settings/.test(location.hash)) return; const g=v.querySelector('.set-grid'); if(!g) return;
-  let s=document.getElementById('diSet'); if(!s){ s=document.createElement('section'); s.className='panel'; s.id='diSet'; g.prepend(s); }
-  const p=P(); s.innerHTML=`<h2>Dynamic Island</h2><p class="hint" style="margin-top:0">The live ticker that floats at the ${p.pos==='bottom'?'bottom':'top'} of every page. Tap it to choose what it shows and how it looks.</p>
+  let s=document.getElementById('diSet'); if(!s){ s=document.createElement('div'); s.id='diSet'; s.className='di-set'; (g.querySelector('#stAppear')||g).append(s); }
+  const p=P(); s.innerHTML=`<h3 style="margin:22px 0 0;font-size:15px">Dynamic Island</h3><p class="hint" style="margin-top:4px">The live ticker that floats at the ${p.pos==='bottom'?'bottom':'top'} of every page. Tap it to choose what it shows and how it looks.</p>
    <label style="display:flex;gap:10px;align-items:center;font-weight:600;margin-top:10px"><input type="checkbox" id="diShow" ${p.hide?'':'checked'}> Show the Dynamic Island</label>`;
   s.querySelector('#diShow').onchange=e=>{ const n=P(); n.hide=!e.target.checked; put(n); }; }
 let q=0; new MutationObserver(()=>{ if(!q) q=requestAnimationFrame(()=>{ q=0; if(!document.getElementById('diSet')) syncSettings(); if(!el.classList.contains('open')) draw(); }); }).observe(document.getElementById('view')||document.documentElement,{childList:true,subtree:true});
