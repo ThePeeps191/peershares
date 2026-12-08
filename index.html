@@ -2170,7 +2170,7 @@ function viewLeagueSettings(){
      ${strict?'':'<button class="btn primary" id="sRegs" style="margin-top:10px">Save fair-play rules</button>'}</section>
    <section class="panel"><h2>Index funds</h2>
      ${sw('sFund', L.rule_index_fund!==false, 'Index fund', 'Players can buy one share that follows the whole league. Closing it stops new buys; holders can still sell.')}
-     ${sw('sLev', !!L.rule_lev_fund, '3X index fund', `High risk: moves 3 times as much as the index, both ways. Lists at P$100 the first time it's turned on. Position limit ${Math.max(10,Math.floor(r.position_cap/4))} shares.`)}
+     ${sw('sLev', !!L.rule_lev_fund, '3X index fund', `High risk: moves 3 times as much as the index, both ways. On by default in Chaos leagues, off in others. Lists at P$100 the first time it's turned on. Position limit ${Math.max(10,Math.floor(r.position_cap/4))} shares.`)}
      <button class="btn primary" id="sFunds" style="margin-top:10px">Save funds</button></section>
   </div>`;
 }
