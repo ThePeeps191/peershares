@@ -549,7 +549,7 @@ const rulesOf = L => L ? ('rules' in L && L.rules ? Object.fromEntries(RULE_KEYS
 const presetOf = r => Object.keys(PRESETS).find(k=>PRESET_KEYS.every(x=>Number(PRESETS[k][x])===Number(r[x])));
 const scaleText = v => `${+Number(v).toFixed(2)}×`;
 const rulesBadge = r => { const k=presetOf(r); return `<span class="tag ${k==='chaos'?'vote':''}">${k?PRESETS[k].name:'Custom rules'}</span>`; };
-const ruleText = (k,v) => k==='cooldown' ? (v ? `one trade every ${v} s` : 'none') : k==='fee' ? (v ? `${v}% of every trade` : 'none') : k==='baseline_n' ? `average of last ${v} marks` : k==='noise_pct' ? (v ? `up to ±${v}%` : 'off') : k==='noise_hours' ? (v ? `every ${v===1?'hour':v+' hours'}, 7 AM–10 PM` : 'off') : k==='grade_scale' ? (v===1 ? '1× (standard)' : `${scaleText(v)} ${v<1?'(steadier stocks)':'(wilder stocks)'}`) : k==='max_players' ? `${v} player${v===1?'':'s'}` : k==='hold_hours' ? (v ? `${v} hour${v===1?'':'s'}` : 'none') : k==='position_cap' ? `${v.toLocaleString()} shares` : k==='filings_day' ? `${v} a day` : k==='move_cap' ? `+${v}% (×${+(1+v/100).toFixed(2)}, or ÷${+(1+v/100).toFixed(2)} down)` : k==='daily_cap' ? `+${v}% (×${+(1+v/100).toFixed(2)})` : k==='dividend' ? `${v}% of earnings, weekly` : `${v}%`;
+const ruleText = (k,v) => k==='cooldown' ? (v ? `one trade every ${v} s` : 'none') : k==='fee' ? (v ? `${v}% of every trade` : 'none') : k==='baseline_n' ? `average of last ${v} marks` : k==='noise_pct' ? (v ? `up to ±${v}%` : 'off') : k==='noise_hours' ? (v ? `every ${v===1?'hour':v+' hours'}, 7 AM–10 PM` : 'off') : k==='grade_scale' ? (v===1 ? '1× (standard)' : `${scaleText(v)} ${v<1?'(steadier stocks)':'(wilder stocks)'}`) : k==='max_players' ? `${v} player${v===1?'':'s'}` : k==='hold_hours' ? (v ? `${v} hour${v===1?'':'s'}` : 'none') : k==='position_cap' ? `${num(v)} shares` : k==='filings_day' ? `${v} a day` : k==='move_cap' ? `+${v}% (×${+(1+v/100).toFixed(2)}, or ÷${+(1+v/100).toFixed(2)} down)` : k==='daily_cap' ? `+${v}% (×${+(1+v/100).toFixed(2)})` : k==='dividend' ? `${v}% of earnings, weekly` : `${v}%`;
 const COMMON_SUBJECTS = ['Math','English','Science','Social Studies','Physics','Chemistry','Biology','French','Spanish','Phys Ed','Health','Computer Science','Art','Music','Drama','CTS'];
 const mySubjects = () => S.subj?.subjects || [];
 const takes = subject => mySubjects().includes(initcap(subject));
@@ -580,11 +580,19 @@ const NAV = [['market','Market','<path d="M4 19V10M10 19V5M16 19v-7M22 19H2"/>']
 const icon = (k, c='ic') => `<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]||ICONS.star}</svg>`;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const money = n => 'P$' + Number(n||0).toLocaleString('en-CA',{minimumFractionDigits:2,maximumFractionDigits:2});
+/* Big-number shorthand: 1M+ becomes M, B, T, Qa, Qi, Sx, Sp, Oc, No, Dc (3 significant figures) */
+const ABBR = [[1e6,'M'],[1e9,'B'],[1e12,'T'],[1e15,'Qa'],[1e18,'Qi'],[1e21,'Sx'],[1e24,'Sp'],[1e27,'Oc'],[1e30,'No'],[1e33,'Dc']];
+const abbr = n => { n=Number(n)||0; const a=Math.abs(n), sg=n<0?'-':''; let i=ABBR.length-1; while(i>0 && a<ABBR[i][0]) i--;
+  let q=Number((a/ABBR[i][0]).toPrecision(3)); if(q>=1000 && i<ABBR.length-1){ i++; q=Number((a/ABBR[i][0]).toPrecision(3)); }
+  return sg + (q>=1000 ? Math.round(q).toLocaleString('en-CA') : q) + ABBR[i][1]; };
+const isBig = n => Math.abs(Number(n)||0) >= 1e6;
+const num = (n, d=0) => isBig(n) ? abbr(n) : Number(n||0).toLocaleString('en-CA',{minimumFractionDigits:d,maximumFractionDigits:d});
+const pnum = (n, d=2) => isBig(n) ? abbr(n) : Number(n||0).toFixed(d);
+const money = n => 'P$' + num(n, 2);
 const cls = n => n > 0.004 ? 'up' : n < -0.004 ? 'down' : 'flat';
 const TRI = '<svg class="tri" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1 9.5 9H.5z"/></svg>';
-const pct = n => (n > 0.004 ? TRI+'<span class="sr">up </span>' : n < -0.004 ? TRI.replace('class="tri"','class="tri dn"')+'<span class="sr">down </span>' : '') + Math.abs(n).toFixed(2) + '%';
-const pctT = n => (n > 0.004 ? '+' : n < -0.004 ? '−' : '') + Math.abs(n).toFixed(2) + '%';
+const pct = n => (n > 0.004 ? TRI+'<span class="sr">up </span>' : n < -0.004 ? TRI.replace('class="tri"','class="tri dn"')+'<span class="sr">down </span>' : '') + pnum(Math.abs(n)) + '%';
+const pctT = n => (n > 0.004 ? '+' : n < -0.004 ? '−' : '') + pnum(Math.abs(n)) + '%';
 const r2 = n => Math.round(n*100)/100;
 const initcap = s => String(s||'').trim().replace(/\s+/g,' ').toLowerCase().replace(/(^|[^a-z0-9])([a-z])/g,(m,a,b)=>a+b.toUpperCase());
 const ago = d => { const s=(Date.now()-new Date(d))/1000; if(s<60) return 'just now'; if(s<3600) return Math.floor(s/60)+'m ago'; if(s<86400) return Math.floor(s/3600)+'h ago'; if(s<604800) return Math.floor(s/86400)+'d ago'; return new Date(d).toLocaleDateString('en-CA',{month:'short',day:'numeric'}); };
@@ -611,7 +619,7 @@ async function busy(btn, label, fn){ const t=btn.textContent; btn.disabled=true;
 const SCRAWL = ['done deal!','nice.','filled!','ka-ching','noted.'];
 const TRADE_SCRAWL = { buy:['bullish.','long and strong.','buy the dip!','to the moon?','believer.'], sell:['cashed out.','taking profits.','paper hands?','see ya.','locked in.'] };
 const stampTime = d => { const t=new Date(d); return Date.now()-t<864e5 ? t.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}) : t.toLocaleDateString('en-CA',{month:'short',day:'numeric'}); };
-const slipHTML = t => { const st=S.byId[t.stock_id], list=TRADE_SCRAWL[t.side]; return `<div class="oslip"><div><b>${t.side==='buy'?'BUY':'SELL'} ${t.shares} ${esc(st?.ticker||'')} @ ${Number(t.price).toFixed(2)}</b><span class="scr">${list[Number(t.id)%list.length]}</span></div><span class="t">${esc(stampTime(t.created_at))}</span></div>`; };
+const slipHTML = t => { const st=S.byId[t.stock_id], list=TRADE_SCRAWL[t.side]; return `<div class="oslip"><div><b>${t.side==='buy'?'BUY':'SELL'} ${t.shares} ${esc(st?.ticker||'')} @ ${pnum(t.price)}</b><span class="scr">${list[Number(t.id)%list.length]}</span></div><span class="t">${esc(stampTime(t.created_at))}</span></div>`; };
 function toast(msg, bad, o={}){ const t=document.createElement('div'); t.className='toast'+(bad?' bad':'');
   const now=new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
   t.innerHTML=`<div><b>${esc(o.title||(bad?'Order rejected':'Confirmed'))}</b><span class="msg"></span>${bad?'':`<span class="scr">${esc(o.scrawl||SCRAWL[Math.floor(Math.random()*SCRAWL.length)])}</span>`}</div><span class="t">${esc(now)}</span>`; t.querySelector('.msg').textContent=msg; const box=$('#toasts'); box.append(t); try{ if(box.matches(':popover-open')) box.hidePopover(); box.showPopover(); }catch(e){}
@@ -784,7 +792,7 @@ const levCap = () => Math.max(10, Math.floor(rulesOf(S.league).position_cap/4));
 const maxLev = L => ({chaos:999999, strict:3}[regPreset(L)] ?? 5);
 const playersMayCreate = L => regPreset(L)==='chaos' && L?.allow_player_funds!==false;
 const canCreateLev = L => !!S.me && regPreset(L)==='chaos' && (playersMayCreate(L) || isCommish());
-const fmtMult = m => { const n=Number(m); return n>=1000 ? Math.round(n).toLocaleString() : String(Math.round(n*100)/100); };
+const fmtMult = m => { const n=Number(m); return isBig(n) ? abbr(n) : n>=1000 ? Math.round(n).toLocaleString() : String(Math.round(n*100)/100); };
 const levChip = f => `<span class="tk idx" style="background:#ff9800;color:#000">${fmtMult(f.mult)}X</span>`;
 const ONE_X = '<span class="tk idx">1X</span>';
 const isLevPid = pid => typeof pid==='string' && pid.startsWith('LEV:');
@@ -1078,7 +1086,7 @@ function drawChart(fig, obs=S.observers){
     const W=svg.clientWidth, H=svg.clientHeight; if(!W||!H) return;
     const iv=pcIv(), small=H<220, R=small?52:62, L=6, T=(fig.querySelector('.pc-iv')?(small?36:40):(small?24:34))+(fig.querySelector('.pc-sty')?34:0), B=small?18:22;
     const sty=fig.querySelector('.pc-sty')?cStyle():'candles', asPct=!!fig.querySelector('.pc-sty') && cOpt('pct');
-    let C=candlesFromPts(all, iv, W<520?40:(small?60:100)); const fmt=asPct ? v=>(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(Math.abs(v)>=100?0:1)+'%' : v=>v>=1000?Math.round(v).toLocaleString():v.toFixed(2);
+    let C=candlesFromPts(all, iv, W<520?40:(small?60:100)); const fmt=asPct ? v=>(v>0?'+':v<0?'−':'')+(isBig(v)?abbr(Math.abs(v)):Math.abs(v).toFixed(Math.abs(v)>=100?0:1))+'%' : v=>isBig(v)?abbr(v):v>=1000?Math.round(v).toLocaleString():v.toFixed(2);
     if(asPct && C.length){ const b0=C[0].o||1, tv=v=>(v/b0-1)*100; C=C.map(c=>({...c, o:tv(c.o), h:tv(c.h), l:tv(c.l), c:tv(c.c)})); }
     if(!C.length){ svg.innerHTML=''; if(leg) leg.innerHTML=''; return; }
     let lo=Math.min(...C.map(c=>c.l)), hi=Math.max(...C.map(c=>c.h)); const pad=Math.max((hi-lo)*.1, Math.abs(hi)*.01, .5); lo=asPct?lo-pad:Math.max(0,lo-pad); hi+=pad;
@@ -1103,7 +1111,7 @@ function drawChart(fig, obs=S.observers){
     svg.innerHTML=s;
     const legend=(c,hover)=>{ if(!leg) return; const col=c.c>=c.o?PC.up:PC.down, ch=c.o?(c.c/c.o-1)*100:0;
       const when=hover?` · ${esc(iv==='1D'?new Date(c.t).toLocaleDateString('en-CA',{month:'short',day:'numeric'}):new Date(c.t).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric'}))}`:'';
-      leg.innerHTML=`<span><b>${esc(name)}</b> · ${iv}${when}</span><span>O <i style="color:${col}">${fmt(c.o)}</i> H <i style="color:${col}">${fmt(c.h)}</i> L <i style="color:${col}">${fmt(c.l)}</i> C <i style="color:${col}">${fmt(c.c)}</i> <i style="color:${col}">${ch>=0?'+':''}${ch.toFixed(2)}%</i></span>${hover&&c.mk.length?`<span class="pc-ev">${c.mk.slice(-2).map(m=>esc(m.label||'')).join(' · ')}</span>`:''}`; };
+      leg.innerHTML=`<span><b>${esc(name)}</b> · ${iv}${when}</span><span>O <i style="color:${col}">${fmt(c.o)}</i> H <i style="color:${col}">${fmt(c.h)}</i> L <i style="color:${col}">${fmt(c.l)}</i> C <i style="color:${col}">${fmt(c.c)}</i> <i style="color:${col}">${ch>=0?'+':''}${pnum(ch)}%</i></span>${hover&&c.mk.length?`<span class="pc-ev">${c.mk.slice(-2).map(m=>esc(m.label||'')).join(' · ')}</span>`:''}`; };
     legend(last);
     const X=svg.querySelector('.cx');
     svg.onpointermove=ev=>{ const r=svg.getBoundingClientRect(), mx=ev.clientX-r.left, my=ev.clientY-r.top; if(mx>W-R||my>H-B||my<T-6){ X.setAttribute('opacity',0); legend(last); return; }
@@ -1205,7 +1213,7 @@ function pcDraw(box, obs){
     const iv=pcIv(), C=pcCandles(pid, iv, W<520?60:120), R=62, L=8, T=(feat('ma')||feat('vwap')||feat('compare')?58:40)+(W<600?30:0), mainH=360+(W<600?30:0), B=24;
     const tot=mainH+(feat('rsi')?100:0)+(feat('shock')?190:0); if(svg.clientHeight!==tot) svg.style.height=tot+'px';
     H=tot;
-    const fmt=v=>v>=1000?Math.round(v).toLocaleString():v.toFixed(2);
+    const fmt=v=>isBig(v)?abbr(v):v>=1000?Math.round(v).toLocaleString():v.toFixed(2);
     if(!C.length){ svg.innerHTML=`<text x="${W/2}" y="${mainH/2}" text-anchor="middle" fill="${PC.axis}" font-size="13">No price history yet.</text>`; leg.innerHTML=`<b>${esc(p.ticker)}</b>`; return; }
     const closes=C.map(c=>c.c), ma5=feat('ma')?sma(closes,5):null, ma20=(feat('ma')||feat('bands'))?sma(closes,20):null;
     const bandU=feat('bands')?closes.map((_,i)=>i<19?null:ma20[i]+2*stdev(closes.slice(i-19,i+1))):null, bandL=feat('bands')?closes.map((_,i)=>i<19?null:ma20[i]-2*stdev(closes.slice(i-19,i+1))):null;
@@ -1272,7 +1280,7 @@ function pcDraw(box, obs){
     svg.innerHTML=s;
     const legend=(c,hover)=>{ const up=c.c>=c.o, col=up?PC.up:PC.down, ch=c.o?(c.c/c.o-1)*100:0;
       const extra=[ma5?`<span style="color:#f5c542">MA5 ${ma5[C.indexOf(c)]?.toFixed(2)??'–'}</span>`:'', ma20&&feat('ma')?`<span style="color:#ab47bc">MA20 ${ma20[C.indexOf(c)]?.toFixed(2)??'–'}</span>`:'', vwap?`<span style="color:#ff9800">VWAP ${vwap[C.indexOf(c)]?.toFixed(2)??'–'}</span>`:'', cmp?'<span style="color:#b0b6c3">-- League avg</span>':''].filter(Boolean).join(' ');
-      leg.innerHTML=`<span><b>${esc(p.ticker)}</b> · ${iv} · PeerShares</span><span>O <i style="color:${col}">${fmt(c.o)}</i> H <i style="color:${col}">${fmt(c.h)}</i> L <i style="color:${col}">${fmt(c.l)}</i> C <i style="color:${col}">${fmt(c.c)}</i> <i style="color:${col}">${ch>=0?'+':''}${ch.toFixed(2)}%</i>${feat('volume')?` Vol <i>${c.vol}</i>`:''}</span>${extra?`<span>${extra}</span>`:''}${hover&&c.moves.length?`<span class="pc-ev">${c.moves.slice(-3).map(m=>esc(eventLabel(m))).join(' · ')}</span>`:''}`; };
+      leg.innerHTML=`<span><b>${esc(p.ticker)}</b> · ${iv} · PeerShares</span><span>O <i style="color:${col}">${fmt(c.o)}</i> H <i style="color:${col}">${fmt(c.h)}</i> L <i style="color:${col}">${fmt(c.l)}</i> C <i style="color:${col}">${fmt(c.c)}</i> <i style="color:${col}">${ch>=0?'+':''}${pnum(ch)}%</i>${feat('volume')?` Vol <i>${c.vol}</i>`:''}</span>${extra?`<span>${extra}</span>`:''}${hover&&c.moves.length?`<span class="pc-ev">${c.moves.slice(-3).map(m=>esc(eventLabel(m))).join(' · ')}</span>`:''}`; };
     legend(last);
     const X=svg.querySelector('#pcX');
     svg.onpointermove=ev=>{ const r=svg.getBoundingClientRect(), mx=ev.clientX-r.left, my=ev.clientY-r.top; if(mx>W-R || my>plotB){ X.setAttribute('opacity',0); legend(last); return; }
@@ -1295,7 +1303,7 @@ function statsStrip(p, force){ if(!feat('stats') && !force) return '';
   const dH=today.length?Math.max(...today.flatMap(e=>[e.old_price||e.new_price,e.new_price])):p.price, dL=today.length?Math.min(...today.flatMap(e=>[e.old_price||e.new_price,e.new_price])):p.price;
   const M=moveStats(p.id), avg=M.mv.length?M.mv.reduce((a,b)=>a+b,0)/M.mv.length:0;
   const cell=(k,v,c='')=>`<div><span>${k}</span><b class="${c}">${v}</b></div>`;
-  return `<div class="pc-stats">${cell('Day high',money(dH))}${cell('Day low',money(dL))}${cell('All-time high',money(prices.length?Math.max(...prices):p.price))}${cell('All-time low',money(prices.length?Math.min(...prices):p.price))}${cell('Volatility (σ)',M.mv.length>1?M.sd.toFixed(2)+'%':'–')}${cell('Average move',M.mv.length?pctT(avg):'–',cls(avg))}${cell('Biggest jump',M.maxUp?'+'+M.maxUp.toFixed(2)+'%':'–','up')}${cell('Biggest drop',M.maxDn?'−'+M.maxDn.toFixed(2)+'%':'–',M.maxDn?'down':'')}${cell('Price moves',M.mv.length)}</div>`; }
+  return `<div class="pc-stats">${cell('Day high',money(dH))}${cell('Day low',money(dL))}${cell('All-time high',money(prices.length?Math.max(...prices):p.price))}${cell('All-time low',money(prices.length?Math.min(...prices):p.price))}${cell('Volatility (σ)',M.mv.length>1?M.sd.toFixed(2)+'%':'–')}${cell('Average move',M.mv.length?pctT(avg):'–',cls(avg))}${cell('Biggest jump',M.maxUp?'+'+pnum(M.maxUp)+'%':'–','up')}${cell('Biggest drop',M.maxDn?'−'+pnum(M.maxDn)+'%':'–',M.maxDn?'down':'')}${cell('Price moves',M.mv.length)}</div>`; }
 function ownershipHTML(p){ if(!feat('ownership')) return '';
   const hs=S.holdings.filter(h=>h.stock_id===p.id && h.shares>0).sort((a,b)=>b.shares-a.shares), tot=hs.reduce((a,h)=>a+h.shares,0);
   if(!tot) return `<section class="block"><h2>Ownership</h2><p class="muted">Nobody owns shares yet.</p></section>`;
@@ -1303,7 +1311,7 @@ function ownershipHTML(p){ if(!feat('ownership')) return '';
   const seg=(w,h,lbl)=>`<span style="flex:${w};background:hsl(${h} 62% 50%)" title="${esc(lbl)}"></span>`;
   return `<section class="block"><h2>Ownership</h2><div class="panel"><div class="own-bar">${top.map(h=>{ const o=S.byId[h.owner_id]; return seg(h.shares, Number(o?.hue)||0, `${o?.ticker||'?'} ${(h.shares/tot*100).toFixed(1)}%`); }).join('')}${rest?seg(rest,0,'Others').replace('hsl(0 62% 50%)','var(--mute)'):''}</div>
     <ul class="list" style="margin-top:10px">${top.map(h=>{ const o=S.byId[h.owner_id]; return `<li>${tk(o)}<span class="nm">${esc(o?.display_name||'')}${h.owner_id===p.id?' <span class="muted">(founder)</span>':''}</span><span class="num" style="margin-left:auto">${(h.shares/tot*100).toFixed(1)}%</span><span class="num muted">${h.shares} sh</span></li>`; }).join('')}${rest?`<li><span class="muted">Everyone else</span><span class="num" style="margin-left:auto">${(rest/tot*100).toFixed(1)}%</span></li>`:''}</ul>
-    <p class="hint">Of the ${tot.toLocaleString()} shares held by players who show their holdings.</p></div></section>`; }
+    <p class="hint">Of the ${num(tot)} shares held by players who show their holdings.</p></div></section>`; }
 function heatmapHTML(hrefOf){ if(!feat('heatmap') || !S.players.length) return '';
   const tiles=[...S.players].map(p=>({p,c:change7(p)})).sort((a,b)=>b.c-a.c);
   const col=c=>{ const a=Math.min(1,Math.abs(c)/60); return c>0.004?`color-mix(in srgb,${PC.up} ${Math.round(25+a*65)}%,#000)`:c<-0.004?`color-mix(in srgb,${PC.down} ${Math.round(25+a*65)}%,#000)`:'#26282e'; };
@@ -1530,7 +1538,7 @@ function bindStock(ticker){
   const upd=()=>{ let n=Math.floor(Number(q.value)); const side=S.ui.side; S.ui.qty=n||1;
     const qt=quote(n||0, side), total=qt.total; $('#tTotal').textContent=money(total);
     let msg='', ok=n>=1 && n<=1000;
-    if(side==='buy'){ if(total>S.me.cash){ ok=false; msg=`You have ${money(S.me.cash)} cash.`; } else if(own()+n>rulesOf(S.league).position_cap){ ok=false; msg=`This league's limit: ${rulesOf(S.league).position_cap.toLocaleString()} shares of any one player.`; } else msg=`Cash after: ${money(S.me.cash-total)}`; }
+    if(side==='buy'){ if(total>S.me.cash){ ok=false; msg=`You have ${money(S.me.cash)} cash.`; } else if(own()+n>rulesOf(S.league).position_cap){ ok=false; msg=`This league's limit: ${num(rulesOf(S.league).position_cap)} shares of any one player.`; } else msg=`Cash after: ${money(S.me.cash-total)}`; }
     else { if(n>own()){ ok=false; msg= own() ? `You own ${own()} shares.` : `You don't own any ${p.ticker}.${bearRules(S.league).on && p.id!==S.me.id ? ' To bet on a drop, use the Bear tab.' : ''}`; } else if(n>sellable()){ ok=false; msg=`In this league, shares can be sold ${rulesOf(S.league).hold_hours} hours after you buy them. You can sell ${sellable()} now.`; } else msg=`Cash after: ${money(S.me.cash+total)}`; }
     if(ok && n>0) msg=`Fills around ${money(qt.fill)} a share; your order ${side==='buy'?'pushes':'pulls'} ${p.ticker} to ${money(qt.after)}.${qt.fee?` Fee ${money(qt.fee)} (${rulesOf(S.league).fee}%).`:''} ${msg}`;
     const wait=myCooldownLeft(); if(ok && wait>0){ ok=false; msg=`Next trade in ${wait} s. This league allows one trade every ${rulesOf(S.league).cooldown} s.`; cooldownRetick(go, upd); }
@@ -1574,7 +1582,7 @@ function viewFund(){
     <section class="block"><h2>Who holds it</h2>${holders.length?`<ul class="list">${holders.map(x=>{ const o=S.byId[x.owner_id]; return `<li>${tk(o)}<span>${esc(o?.display_name)}</span><span class="num" style="margin-left:auto">${x.shares} sh</span></li>`; }).join('')}</ul>`:'<p class="muted">Nobody owns it yet. Be the first.</p>'}</section>
   </div>`;
 }
-function fundSlip(t){ const list=TRADE_SCRAWL[t.side]; return `<div class="oslip"><div><b>${t.side==='buy'?'BUY':'SELL'} ${t.shares} INDEX @ ${Number(t.price).toFixed(2)}</b><span class="scr">${t.side==='buy'?'whole market, baby.':list[Number(t.id)%list.length]}</span></div><span class="t">${esc(stampTime(t.created_at))}</span></div>`; }
+function fundSlip(t){ const list=TRADE_SCRAWL[t.side]; return `<div class="oslip"><div><b>${t.side==='buy'?'BUY':'SELL'} ${t.shares} INDEX @ ${pnum(t.price)}</b><span class="scr">${t.side==='buy'?'whole market, baby.':list[Number(t.id)%list.length]}</span></div><span class="t">${esc(stampTime(t.created_at))}</span></div>`; }
 function bindFund(){
   if(!fundOn() && S.ui.side==='buy') S.ui.side='sell';
   const q=$('#fqty'), go=$('#fGoTrade'), R=rulesOf(S.league), price=S.idxLevel;
@@ -1584,7 +1592,7 @@ function bindFund(){
   const maxBuy=()=>Math.max(0,Math.min(1000, Math.floor(S.me.cash/(price*(1+R.fee/100))), R.position_cap-own()));
   const upd=()=>{ const n=Math.floor(Number(q.value)), side=S.ui.side; S.ui.qty=n||1; const gross=r2((n||0)*price), fee=feeOf(gross), total=side==='buy'?r2(gross+fee):r2(gross-fee); $('#fTotal').textContent=money(total);
     let msg='', ok=n>=1 && n<=1000;
-    if(side==='buy'){ if(!fundOn()){ ok=false; msg='The fund is closed to new buys in this league.'; } else if(total>S.me.cash){ ok=false; msg=`You have ${money(S.me.cash)} cash.`; } else if(own()+n>R.position_cap){ ok=false; msg=`This league's limit: ${R.position_cap.toLocaleString()} shares of the fund.`; } else msg=`Cash after: ${money(S.me.cash-total)}`; }
+    if(side==='buy'){ if(!fundOn()){ ok=false; msg='The fund is closed to new buys in this league.'; } else if(total>S.me.cash){ ok=false; msg=`You have ${money(S.me.cash)} cash.`; } else if(own()+n>R.position_cap){ ok=false; msg=`This league's limit: ${num(R.position_cap)} shares of the fund.`; } else msg=`Cash after: ${money(S.me.cash-total)}`; }
     else { if(n>own()){ ok=false; msg= own()?`You own ${own()} shares.`:"You don't own any of the fund yet."; } else if(n>sellable()){ ok=false; msg=`In this league, shares can be sold ${R.hold_hours} hours after you buy them. You can sell ${sellable()} now.`; } else msg=`Cash after: ${money(S.me.cash+total)}`; }
     if(ok && fee) msg=`Fee ${money(fee)} (${R.fee}%). ${msg}`;
     const wait=myCooldownLeft(); if(ok && wait>0){ ok=false; msg=`Next trade in ${wait} s. This league allows one trade every ${R.cooldown} s.`; cooldownRetick(go, upd); }
@@ -1608,7 +1616,7 @@ function viewPortfolio(){
   const sum = r => S.payouts.filter(x=>x.reason===r).reduce((a,x)=>a+x.amount,0);
   const cashPct = st.nw ? st.cash/st.nw*100 : 100;
   const myTrades=[...S.trades.filter(t=>t.player_id===me.id), ...S.idxTrades.filter(t=>t.player_id===me.id).map(t=>({...t, fund:true}))].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).slice(0,15);
-  return `<div class="head"><h1>Your book is ${ret>=0?'up':'down'} ${Math.abs(ret).toFixed(2)}% since you listed${ret>=10?'. Greed is good.':ret<0?'. Hold the line.':''}</h1></div>
+  return `<div class="head"><h1>Your book is ${ret>=0?'up':'down'} ${pnum(Math.abs(ret))}% since you listed${ret>=10?'. Greed is good.':ret<0?'. Hold the line.':''}</h1></div>
   <div class="widgets" data-wl="portfolio">
    <div class="w wide"><h3>Net worth</h3><div class="big">${money(st.nw)}</div>
     <div style="display:flex;height:10px;border-radius:9px;overflow:hidden;margin:14px 0 8px;background:var(--card2)" aria-hidden="true"><div style="width:${cashPct}%;background:color-mix(in srgb,var(--ink) 22%,var(--card2))"></div><div style="flex:1;background:var(--ink)"></div></div>
@@ -2676,7 +2684,7 @@ function qData(p){
 const rng=([a,b])=>`${money(a).replace('P$','')} – ${money(b).replace('P$','')}`;
 const signPct=v=>v==null||!isFinite(v)?'–':`<span class="${cls(v)}">${pctT(v)}</span>`;
 const mcapOf=x=>{ const out=S.holdings.filter(h=>h.stock_id===x.id && h.shares>0).reduce((a,h)=>a+Number(h.shares),0); return out*x.price; };
-const shortMoney=v=>v>=1e6?'P$'+(v/1e6).toFixed(2)+'M':v>=1e3?'P$'+(v/1e3).toFixed(1)+'k':money(v);
+const shortMoney=v=>isBig(v)?'P$'+abbr(v):v>=1e3?'P$'+(v/1e3).toFixed(1)+'k':money(v);
 const QBOX = {
   prev:{t:'Previous close', v:q=>money(q.at(q.d0-1)), h:'Price at the end of yesterday.'},
   open:{t:'Open', v:q=>money(q.at(q.d0)), h:'Price when today started.'},
@@ -2684,8 +2692,8 @@ const QBOX = {
   wkrange:{t:'1-week range', v:q=>rng(q.range(q.now-7*D))},
   m1range:{t:'1-month range', v:q=>rng(q.range(q.now-30*D)), h:'Replaces the 52-week range. School terms move faster than markets.'},
   allrange:{t:'Since-listing range', v:q=>rng(q.range(0))},
-  vol:{t:'Volume', v:q=>q.tr.filter(t=>new Date(t.created_at)>=q.d0).reduce((a,t)=>a+q.sh(t),0).toLocaleString()+' sh', h:'Shares traded today.'},
-  avgvol:{t:'Avg. volume (7 days)', v:q=>Math.round(q.tr.filter(t=>new Date(t.created_at)>=q.now-7*D).reduce((a,t)=>a+q.sh(t),0)/7).toLocaleString()+' sh'},
+  vol:{t:'Volume', v:q=>num(q.tr.filter(t=>new Date(t.created_at)>=q.d0).reduce((a,t)=>a+q.sh(t),0))+' sh', h:'Shares traded today.'},
+  avgvol:{t:'Avg. volume (7 days)', v:q=>num(Math.round(q.tr.filter(t=>new Date(t.created_at)>=q.now-7*D).reduce((a,t)=>a+q.sh(t),0)/7))+' sh'},
   mcap:{t:'Market cap', v:q=>shortMoney(q.out*S.byId[q.pid].price), h:'Price × every share players hold.'},
   lastbuy:{t:'Last buy', v:q=>{ const t=q.tr.find(t=>t.side==='buy'); return t?`${money(t.price)} × ${t.shares}`:'–'; }, h:'Takes the place of the bid. PeerShares has no order book.'},
   lastsell:{t:'Last sell', v:q=>{ const t=q.tr.find(t=>t.side==='sell'); return t?`${money(t.price)} × ${t.shares}`:'–'; }, h:'Takes the place of the ask.'},
@@ -2705,12 +2713,12 @@ const QBOX = {
   lastdiv:{t:'Ex-dividend date', v:q=>q.lastDiv?esc(dstr(q.lastDiv.t)):'Fridays', h:'Paid Fridays at the closing bell on shares held since Thursday. The price drops by the dividend after.'},
   sigma:{t:'Volatility (σ)', v:q=>q.filM.length>1?stdev(q.filM).toFixed(2)+'% a grade':'–'},
   beta:{t:'Beta vs. league (30 days)', v:q=>q.beta==null?'–':q.beta.toFixed(2), h:'Over 1 swings harder than the league average, under 1 is steadier.'},
-  mdd:{t:'Max drawdown', v:q=>q.mdd?`<span class="down">−${(q.mdd*100).toFixed(2)}%</span>`:'0.00%', h:'Biggest drop from a high.'},
+  mdd:{t:'Max drawdown', v:q=>q.mdd?`<span class="down">−${pnum(q.mdd*100)}%</span>`:'0.00%', h:'Biggest drop from a high.'},
   updays:{t:'Up days (30 days)', v:q=>q.moved.length?Math.round(q.moved.filter(r=>r>0).length/q.moved.length*100)+'%':'–', h:'Of the days the price moved.'},
   rel:{t:'Price ÷ league average', v:q=>q.avgNow?(S.byId[q.pid].price/q.avgNow).toFixed(2)+'×':'–', h:'Takes the place of P/E. Over 1 means pricier than an average stock here.'},
   pvlist:{t:'Price vs. listing', v:q=>signPct((S.byId[q.pid].price/100-1)*100), h:'Everyone lists at P$100.'},
   holders:{t:'Shareholders', v:q=>String(q.holds.filter(h=>h.owner_id!==q.pid).length), h:'Players who own it, not counting the founder.'},
-  sharesout:{t:'Shares held', v:q=>q.out.toLocaleString()},
+  sharesout:{t:'Shares held', v:q=>num(q.out)},
   founder:{t:'Founder stake', v:q=>{ const f=q.holds.find(h=>h.owner_id===q.pid); return q.out&&f?(f.shares/q.out*100).toFixed(1)+'%':'0%'; }},
   tophold:{t:'Biggest holder', v:q=>{ const h=[...q.holds].sort((a,b)=>b.shares-a.shares)[0]; return h&&q.out?`${tk(S.byId[h.owner_id])} ${(h.shares/q.out*100).toFixed(1)}%`:'–'; }},
   trades7:{t:'Trades (7 days)', v:q=>String(q.tr.filter(t=>new Date(t.created_at)>=q.now-7*D).length)},
@@ -3286,13 +3294,13 @@ function analyze(p){ const id=p.id, now=Date.now(), nw=S.standings[id]?.nw ?? p.
   const filings=S.events.filter(e=>e.player_id===id&&/^(filing|correction)$/.test(e.event));
   const allFil=S.events.filter(e=>e.event==='filing');
   const sus=[], susT=new Map(), add=(t,sev,rule,detail,tr)=>{ sus.push({t,sev,rule,detail}); if(tr) susT.set(tr.id,(susT.get(tr.id)||[]).concat(rule)); };
-  filings.forEach(e=>{ if(e.event==='correction') add(e.t,'med','Grade corrected',`${esc(e.subject||'')} ${esc(e.assignment||'')}: ${pct(e.move_pct)} (P$${e.old_price.toFixed(2)} → P$${e.new_price.toFixed(2)})`);
+  filings.forEach(e=>{ if(e.event==='correction') add(e.t,'med','Grade corrected',`${esc(e.subject||'')} ${esc(e.assignment||'')}: ${pct(e.move_pct)} (${money(e.old_price)} → ${money(e.new_price)})`);
     else if(Math.abs(e.move_pct)>=20) add(e.t,Math.abs(e.move_pct)>=40?'high':'med','Huge filing move',`${esc(e.subject||'')} ${esc(e.assignment||'')} moved the stock ${pct(e.move_pct)}`); });
   const fl=filings.filter(e=>e.event==='filing'); for(let i=0;i+2<fl.length;i++) if(fl[i+2].t-fl[i].t<=36e5){ add(fl[i].t,'med','Rapid filings',`3+ grades filed within an hour (${dt(fl[i].t)} – ${dt(fl[i+2].t)})`); i+=2; }
   trades.forEach(t=>{ const s=S.byId[t.stock_id]; if(!s) return;
-    if(t.stock_id===id) add(t.t,'med','Traded own stock',`${t.side==='buy'?'Bought':'Sold'} ${t.shares} of own stock at P$${t.price.toFixed(2)}`,t);
+    if(t.stock_id===id) add(t.t,'med','Traded own stock',`${t.side==='buy'?'Bought':'Sold'} ${t.shares} of own stock at ${money(t.price)}`,t);
     if(t.side==='buy'){ const f=allFil.find(e=>e.player_id===t.stock_id&&e.t>t.t&&e.t-t.t<=30*6e4&&e.move_pct>0); if(f) add(t.t,t.stock_id===id?'high':'med','Bought right before a filing',`Bought ${t.shares} ${esc(s.ticker)} ${Math.round((f.t-t.t)/6e4)} min before ${esc(s.ticker)} filed a ${pct(f.move_pct)} grade`,t); }
-    if(t.side==='sell'){ const b=trades.find(x=>x.side==='buy'&&x.stock_id===t.stock_id&&x.t<t.t&&t.t-x.t<=10*6e4&&t.price>x.price); if(b) add(t.t,'low','Quick flip',`Bought ${esc(s.ticker)} at P$${b.price.toFixed(2)} and sold ${Math.round((t.t-b.t)/6e4)} min later at P$${t.price.toFixed(2)}`,t); }
+    if(t.side==='sell'){ const b=trades.find(x=>x.side==='buy'&&x.stock_id===t.stock_id&&x.t<t.t&&t.t-x.t<=10*6e4&&t.price>x.price); if(b) add(t.t,'low','Quick flip',`Bought ${esc(s.ticker)} at ${money(b.price)} and sold ${Math.round((t.t-b.t)/6e4)} min later at ${money(t.price)}`,t); }
     if(nw>0&&t.total>=0.4*nw) add(t.t,'low','Very large trade',`${t.side} of ${money(t.total)} (${Math.round(t.total/nw*100)}% of current net worth)`,t); });
   sus.sort((a,b)=>b.t-a.t);
   // holdings value replay
@@ -3330,7 +3338,7 @@ async function openPI(pid){ const p=S.byId[pid]; if(!p) return; document.querySe
    <h2 id="pi-gr">Graphs</h2><div class="pi-g">
     <div class="pi-card"><h3>Stock price</h3>${chartFig(seriesOf(pid).map(e=>({t:e.t,v:e.new_price,label:eventLabel(e),m:/^(filing|correction)$/.test(e.event)?e.move_pct:undefined})).concat([{t:Date.now(),v:p.price}]),200,'Price history',false)}</div>
     <div class="pi-card"><h3>Value of stocks they own, over time</h3>${A.pts.length>1?chartFig(A.pts,200,'Holdings value',false):'<p class="empty">No trades yet.</p>'}<p class="note">Rebuilt from their trades and each stock's price at the time. Cash isn't included.</p></div>
-    <div class="pi-card"><h3>Grade filings: price move per filing</h3>${bars(A.filings.slice(-40).map(e=>({v:e.move_pct,l:`${dt(e.t)} ${e.subject||''}${e.event==='correction'?' (correction)':''}`,c:e.event==='correction'?'#ff9f0a':null})),{fmt:v=>(v>0?'+':'')+v.toFixed(1)+'%',signed:true})}<p class="note">Orange bars are corrections.</p></div>
+    <div class="pi-card"><h3>Grade filings: price move per filing</h3>${bars(A.filings.slice(-40).map(e=>({v:e.move_pct,l:`${dt(e.t)} ${e.subject||''}${e.event==='correction'?' (correction)':''}`,c:e.event==='correction'?'#ff9f0a':null})),{fmt:v=>(v>0?'+':'')+pnum(v,1)+'%',signed:true})}<p class="note">Orange bars are corrections.</p></div>
     <div class="pi-card"><h3>Trading per day, last 30 active days</h3>${bars(dayKeys.flatMap(d=>[{v:A.days[d].b,l:d+' bought',c:'#30d158'},{v:A.days[d].s,l:d+' sold',c:'#8e8e93'}]),{fmt:v=>money(v)})}<p class="note">Green = bought, grey = sold, in P$.</p></div>
     ${flags.length?`<div class="pi-card"><h3>Flags by rule</h3>${bars(Object.entries(ruleCount).map(([k,v])=>({v,l:k,c:'#ff453a'})),{fmt:v=>v+' flags'})}<p class="note">${Object.keys(ruleCount).map(esc).join(' · ')}</p></div>`:''}
    </div>
@@ -3573,7 +3581,7 @@ const K='ps-island', D={hide:false,opacity:.85,tint:0,size:'xl',mode:'me',ticker
 const P=()=>{ try{ return {...D,...JSON.parse(localStorage.getItem(K)||'{}')}; }catch(e){ return {...D}; } };
 const put=p=>{ try{ localStorage.setItem(K,JSON.stringify(p)); }catch(e){} draw(); };
 const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fm=n=>'P$'+Number(n||0).toLocaleString('en-CA',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fm=n=>'P$'+num(n,2);
 const host=()=>typeof H!=='undefined'&&H.on;
 const ok=()=>typeof S!=='undefined'&&(host()?!!(H.data&&S.players?.length):!!S.me);
 const realMe=()=>S.me&&S.me.id!=='__spectator'&&S.players.some(p=>p.id===S.me.id)?S.me:null;
@@ -3583,7 +3591,7 @@ const mount=()=>{ if(!el.isConnected) document.body.appendChild(el); draw(); }; 
 function spark(vals){ if(vals.length<2) vals=[vals[0]??100,vals[0]??100]; vals=vals.slice(-40); const lo=Math.min(...vals),hi=Math.max(...vals),n=vals.length;
   const d=vals.map((v,i)=>`${i?'L':'M'}${(i/(n-1)*54).toFixed(1)} ${(18-(v-lo)/((hi-lo)||1)*16).toFixed(1)}`).join(''), c=vals[n-1]>=vals[0]?'#30d158':'#ff453a';
   return `<svg class="di-sp" viewBox="0 0 54 20" preserveAspectRatio="none"><path d="${d}" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`; }
-const chg=n=>`<span class="di-ch ${n>0.004?'di-up':n<-0.004?'di-dn':''}">${n>0?'+':''}${n.toFixed(1)}%</span>`;
+const chg=n=>`<span class="di-ch ${n>0.004?'di-up':n<-0.004?'di-dn':''}">${n>0?'+':''}${pnum(n,1)}%</span>`;
 function data(p){ try{
   if(p.mode==='me'&&!realMe()) p={...p,mode:'index'};
   if(p.mode==='stock'&&!S.players.some(x=>x.ticker===p.ticker)&&!realMe()) p={...p,mode:'index'};
