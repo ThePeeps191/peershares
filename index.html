@@ -3522,5 +3522,117 @@ let q=0; new MutationObserver(()=>{ if(!q) q=requestAnimationFrame(()=>{ q=0; sc
 scan();
 })();
 </script>
+<style id="di-css">
+#di{position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);z-index:9990;color:#fff;font-family:system-ui,-apple-system,sans-serif;
+ border-radius:24px;overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;
+ transition:width .5s cubic-bezier(.32,1.25,.5,1),height .5s cubic-bezier(.32,1.25,.5,1),border-radius .5s cubic-bezier(.32,1.25,.5,1),transform .25s,opacity .3s,top .4s,bottom .4s;
+ width:var(--di-w,220px);height:38px}
+#di.bottom{top:auto;bottom:max(14px,env(safe-area-inset-bottom))}
+#di::before{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--di-bg);opacity:var(--di-op,.85);pointer-events:none}
+#di.glass::before{background:linear-gradient(160deg,rgba(255,255,255,.22),rgba(255,255,255,.05) 45%,rgba(255,255,255,.12));opacity:1}
+#di.glass{backdrop-filter:blur(calc(22px * var(--di-op,.85))) saturate(1.8) brightness(.92);-webkit-backdrop-filter:blur(calc(22px * var(--di-op,.85))) saturate(1.8) brightness(.92);
+ background:rgba(18,18,22,calc(var(--di-op,.85) * .55));box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -1px 0 rgba(255,255,255,.08),inset 0 0 0 1px rgba(255,255,255,.14),0 8px 30px rgba(0,0,0,.35)}
+#di.open::after{opacity:0}#di.glass::after{transition:opacity .3s;content:"";position:absolute;left:12%;right:12%;top:0;height:45%;border-radius:0 0 50% 50%;background:linear-gradient(rgba(255,255,255,.18),transparent);pointer-events:none;filter:blur(2px)}
+#di.black{--di-bg:#000;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+#di:not(.open):hover{transform:translateX(-50%) scale(1.04)}#di:not(.open):active{transform:translateX(-50%) scale(.96)}
+#di.open{width:min(380px,calc(100vw - 20px));height:var(--di-h,420px);border-radius:34px;cursor:default}
+#di.hidden{display:none}
+#di .di-c{position:relative;height:38px;width:max-content;box-sizing:border-box;display:flex;align-items:center;gap:9px;padding:0 14px;white-space:nowrap;transition:opacity .2s}
+#di.open .di-c{opacity:0;pointer-events:none;position:absolute;inset:0 0 auto 0}
+#di .di-tk{font-weight:800;font-size:13px;letter-spacing:.02em;padding:2px 7px;border-radius:8px;background:hsl(var(--h,210) 70% 45% / .9)}
+#di .di-px{font-weight:700;font-size:14px;font-variant-numeric:tabular-nums;margin-left:auto}
+#di .di-ch{font-weight:700;font-size:12px;font-variant-numeric:tabular-nums}
+#di .di-up{color:#30d158}#di .di-dn{color:#ff453a}
+#di svg.di-sp{width:54px;height:20px;flex:0 0 54px}
+#di .di-p{position:relative;padding:20px 20px 18px;opacity:0;transform:scale(.96);transition:opacity .25s .12s,transform .35s .1s;pointer-events:none}
+#di.open .di-p{opacity:1;transform:none;pointer-events:auto}
+#di .di-hd{display:flex;align-items:center;gap:10px;margin-bottom:12px}#di .di-hd b{font-size:17px;flex:1}
+#di .di-x{border:0;background:rgba(255,255,255,.16);color:#fff;border-radius:50%;width:28px;height:28px;font:700 14px system-ui;cursor:pointer}
+#di .di-l{font:700 11px system-ui;text-transform:uppercase;letter-spacing:.05em;color:rgba(255,255,255,.6);margin:12px 0 6px}
+#di .di-seg{display:flex;flex-wrap:wrap;gap:6px}
+#di .di-seg button{border:0;border-radius:999px;padding:7px 12px;font:600 13px system-ui;background:rgba(255,255,255,.12);color:#fff;cursor:pointer}
+#di .di-seg button.on{background:#fff;color:#000}
+#di select,#di input[type=search]{width:100%;box-sizing:border-box;border:0;border-radius:12px;padding:9px 11px;background:rgba(255,255,255,.12);color:#fff;font:600 14px system-ui}
+#di select option{color:#000}
+#di input[type=range]{width:100%;accent-color:#fff}
+#di .di-hide{margin-top:16px;width:100%;border:0;border-radius:14px;padding:11px;background:rgba(255,69,58,.18);color:#ff6961;font:700 14px system-ui;cursor:pointer}
+#di .di-pv{display:flex;align-items:center;gap:9px;padding:8px 12px;border-radius:14px;background:rgba(255,255,255,.08)}
+.di-warn{position:fixed;inset:0;z-index:10001;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:20px}
+.di-warn>div{width:min(300px,100%);border-radius:16px;overflow:hidden;text-align:center;color:#fff;background:rgba(40,40,44,.82);backdrop-filter:blur(30px) saturate(1.8);-webkit-backdrop-filter:blur(30px) saturate(1.8);font-family:system-ui;animation:di-pop .25s cubic-bezier(.32,1.25,.5,1)}
+@keyframes di-pop{from{transform:scale(1.15);opacity:0}}
+.di-warn h4{margin:18px 16px 4px;font-size:17px}.di-warn p{margin:0 16px 16px;font-size:13px;color:rgba(255,255,255,.75);line-height:1.4}
+.di-warn .b{display:flex;border-top:1px solid rgba(255,255,255,.15)}.di-warn button{flex:1;border:0;background:none;color:#0a84ff;font:600 16px system-ui;padding:12px;cursor:pointer}
+.di-warn button+button{border-left:1px solid rgba(255,255,255,.15);color:#ff453a}
+@media(prefers-reduced-motion:reduce){#di{transition:none}}
+</style>
+<script>
+(()=>{
+const K='ps-island', D={hide:false,opacity:.85,mode:'me',ticker:'',league:'',style:'glass',pos:'top'};
+const P=()=>{ try{ return {...D,...JSON.parse(localStorage.getItem(K)||'{}')}; }catch(e){ return {...D}; } };
+const put=p=>{ try{ localStorage.setItem(K,JSON.stringify(p)); }catch(e){} draw(); };
+const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fm=n=>'P$'+Number(n||0).toLocaleString('en-CA',{minimumFractionDigits:2,maximumFractionDigits:2});
+const ok=()=>typeof S!=='undefined'&&S.me&&!(typeof H!=='undefined'&&H.on);
+const el=document.createElement('div'); el.id='di'; el.setAttribute('role','button'); el.setAttribute('aria-label','Live ticker. Tap to customize.'); el.tabIndex=0;
+el.innerHTML='<div class="di-c"></div><div class="di-p"></div>';
+const mount=()=>{ if(!el.isConnected) document.body.appendChild(el); draw(); }; setTimeout(()=>document.body?mount():document.addEventListener('DOMContentLoaded',mount),0);
+function spark(vals){ if(vals.length<2) vals=[vals[0]??100,vals[0]??100]; vals=vals.slice(-40); const lo=Math.min(...vals),hi=Math.max(...vals),n=vals.length;
+  const d=vals.map((v,i)=>`${i?'L':'M'}${(i/(n-1)*54).toFixed(1)} ${(18-(v-lo)/((hi-lo)||1)*16).toFixed(1)}`).join(''), c=vals[n-1]>=vals[0]?'#30d158':'#ff453a';
+  return `<svg class="di-sp" viewBox="0 0 54 20"><path d="${d}" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`; }
+const chg=n=>`<span class="di-ch ${n>0.004?'di-up':n<-0.004?'di-dn':''}">${n>0?'+':''}${n.toFixed(1)}%</span>`;
+function data(p){ try{
+  if(p.mode==='stock'){ const s=S.players.find(x=>x.ticker===p.ticker)||S.me; return {tk:s.ticker,h:s.hue,vals:seriesOf(s.id).map(e=>e.new_price).concat(s.price),px:s.price,c:change7(s)}; }
+  if(p.mode==='fund'){ const v=(S.idxSeries||[]).map(x=>x.v); return {tk:typeof FUND_TK==='string'&&!FUND_TK.includes('<')?FUND_TK:'ETF',h:45,vals:v.concat(S.idxLevel),px:S.idxLevel,c:fundChange7()}; }
+  if(p.mode==='index'){ const cur={}, v=[], cut=Date.now()-7*864e5; let base=null; for(const e of evs()){ cur[e.player_id]=e.new_price; const a=Object.values(cur), x=a.reduce((m,y)=>m+y,0)/a.length; v.push(x); if(e.t<=cut||base==null) base=x; }
+    const now=S.players.length?S.players.reduce((a,x)=>a+x.price,0)/S.players.length:100; return {tk:'INDEX',h:200,vals:v.concat(now),px:now,c:((now/(base||now))-1)*100}; }
+  if(p.mode==='league'){ const m=S.mine.find(x=>x.league_id===p.league)||S.mine[0], st=S.myStand[m?.league_id]||{}, L=S.leagues[m?.league_id];
+    if(m&&m.league_id===S.active) return {tk:S.me.ticker,h:S.me.hue,vals:seriesOf(S.me.id).map(e=>e.new_price).concat(S.me.price),px:S.me.price,c:change7(S.me)};
+    return {tk:m?.ticker||'—',h:m?.hue,px:m?.price,rank:st.rank?`#${st.rank} · ${E(L?.name||'')}`:E(L?.name||'')}; }
+  return {tk:S.me.ticker,h:S.me.hue,vals:seriesOf(S.me.id).map(e=>e.new_price).concat(S.me.price),px:S.me.price,c:change7(S.me)};
+ }catch(e){ return {tk:S.me?.ticker||'—',px:S.me?.price}; } }
+const pill=d=>`<span class="di-tk" style="--h:${Number(d.h)||210}">${E(d.tk)}</span>${d.vals?spark(d.vals):d.rank?`<span class="di-ch" style="opacity:.75;max-width:110px;overflow:hidden;text-overflow:ellipsis">${d.rank}</span>`:''}<span class="di-px">${fm(d.px)}</span>${d.c!=null?chg(d.c):''}`;
+function draw(){ const p=P(); if(!ok()||p.hide){ el.classList.add('hidden'); return; } el.classList.remove('hidden');
+  el.className=el.className.replace(/\b(glass|black|bottom)\b/g,'').trim(); el.classList.add(p.style); if(p.pos==='bottom') el.classList.add('bottom');
+  el.style.setProperty('--di-op',p.opacity);
+  const c=el.querySelector('.di-c'); c.innerHTML=pill(data(p)); if(!el.classList.contains('open')){ el.style.setProperty('--di-w',Math.ceil(c.offsetWidth+1)+'px'); } }
+function panel(){ const p=P(), b=(k,v,t)=>`<button data-k="${k}" data-v="${v}" class="${String(p[k])===String(v)?'on':''}">${t}</button>`;
+  const ps=[...S.players].sort((a,b)=>a.ticker.localeCompare(b.ticker)), lg=S.mine.filter(m=>S.leagues[m.league_id]);
+  el.querySelector('.di-p').innerHTML=`<div class="di-hd"><b>Dynamic Island</b><button class="di-x" aria-label="Close">✕</button></div>
+   <div class="di-pv">${pill(data(p))}</div>
+   <div class="di-l">Show</div><div class="di-seg">${b('mode','me','My stock')}${b('mode','stock','Another stock')}${b('mode','fund','Index fund (ETF)')}${b('mode','index','League index')}${lg.length>1?b('mode','league','Another league'):''}</div>
+   ${p.mode==='stock'?`<div class="di-l">Ticker</div><select data-sel="ticker">${ps.map(s=>`<option value="${E(s.ticker)}" ${s.ticker===p.ticker?'selected':''}>${E(s.ticker)} · ${E(s.display_name)}</option>`).join('')}</select>`:''}
+   ${p.mode==='league'?`<div class="di-l">League</div><select data-sel="league">${lg.map(m=>`<option value="${E(m.league_id)}" ${m.league_id===p.league?'selected':''}>${E(S.leagues[m.league_id].name)}</option>`).join('')}</select>`:''}
+   <div class="di-l">Look</div><div class="di-seg">${b('style','glass','Liquid Glass')}${b('style','black','Classic black')}</div>
+   <div class="di-l">${p.style==='glass'?'Glass strength':'Opacity'} · ${Math.round(p.opacity*100)}%</div><input type="range" min="0.2" max="1" step="0.05" value="${p.opacity}">
+   <div class="di-l">Position</div><div class="di-seg">${b('pos','top','Top')}${b('pos','bottom','Bottom')}</div>
+   <button class="di-hide">Hide Dynamic Island</button>`;
+  const q=el.querySelector('.di-p');
+  q.querySelector('.di-x').onclick=ev=>{ ev.stopPropagation(); close(); };
+  q.querySelectorAll('[data-k]').forEach(x=>x.onclick=ev=>{ ev.stopPropagation(); const n=P(); n[x.dataset.k]=x.dataset.v; if(n.mode==='stock'&&!n.ticker) n.ticker=ps.find(s=>s.id!==S.me.id)?.ticker||S.me.ticker; if(n.mode==='league'&&!n.league) n.league=lg.find(m=>m.league_id!==S.active)?.league_id||''; put(n); panel(); size(); });
+  q.querySelectorAll('[data-sel]').forEach(x=>x.onchange=()=>{ const n=P(); n[x.dataset.sel]=x.value; put(n); panel(); });
+  const r=q.querySelector('input[type=range]'); r.oninput=()=>{ const n=P(); n.opacity=+r.value; put(n); q.querySelectorAll('.di-l')[ p.mode==='stock'||p.mode==='league'?3:2 ].textContent=`${n.style==='glass'?'Glass strength':'Opacity'} · ${Math.round(n.opacity*100)}%`; q.querySelector('.di-pv').innerHTML=pill(data(n)); };
+  q.querySelector('.di-hide').onclick=ev=>{ ev.stopPropagation(); warn(); }; }
+const size=()=>{ const q=el.querySelector('.di-p'); el.style.setProperty('--di-h',Math.min(innerHeight-30,q.scrollHeight)+'px'); };
+function open(){ if(el.classList.contains('open')) return; panel(); el.classList.add('open'); size(); }
+function close(){ el.classList.remove('open'); draw(); }
+function warn(){ const w=document.createElement('div'); w.className='di-warn';
+  w.innerHTML='<div role="alertdialog" aria-labelledby="diw"><h4 id="diw">Hide the Dynamic Island?</h4><p>It won\'t show on any page on this device. You can turn it back on any time in <b>Settings</b> → <b>Dynamic Island</b>.</p><div class="b"><button class="c">Cancel</button><button class="h">Hide</button></div></div>';
+  w.querySelector('.c').onclick=()=>w.remove(); w.onclick=ev=>{ if(ev.target===w) w.remove(); };
+  w.querySelector('.h').onclick=()=>{ w.remove(); close(); const n=P(); n.hide=true; put(n); syncSettings(); };
+  document.body.appendChild(w); w.querySelector('.c').focus(); }
+el.addEventListener('click',ev=>{ if(!el.classList.contains('open')) open(); });
+el.addEventListener('keydown',ev=>{ if((ev.key==='Enter'||ev.key===' ')&&!el.classList.contains('open')){ ev.preventDefault(); open(); } if(ev.key==='Escape') close(); });
+document.addEventListener('pointerdown',ev=>{ if(el.classList.contains('open')&&!el.contains(ev.target)&&!ev.target.closest('.di-warn')) close(); });
+/* Settings page toggle */
+function syncSettings(){ const v=document.getElementById('view'); if(!v||!/^#settings/.test(location.hash)) return; const g=v.querySelector('.set-grid'); if(!g) return;
+  let s=document.getElementById('diSet'); if(!s){ s=document.createElement('section'); s.className='panel'; s.id='diSet'; g.prepend(s); }
+  const p=P(); s.innerHTML=`<h2>Dynamic Island</h2><p class="hint" style="margin-top:0">The live ticker that floats at the ${p.pos==='bottom'?'bottom':'top'} of every page. Tap it to choose what it shows and how it looks.</p>
+   <label style="display:flex;gap:10px;align-items:center;font-weight:600;margin-top:10px"><input type="checkbox" id="diShow" ${p.hide?'':'checked'}> Show the Dynamic Island</label>`;
+  s.querySelector('#diShow').onchange=e=>{ const n=P(); n.hide=!e.target.checked; put(n); }; }
+let q=0; new MutationObserver(()=>{ if(!q) q=requestAnimationFrame(()=>{ q=0; if(!document.getElementById('diSet')) syncSettings(); if(!el.classList.contains('open')) draw(); }); }).observe(document.getElementById('view')||document.documentElement,{childList:true,subtree:true});
+setInterval(()=>{ if(!el.classList.contains('open')) draw(); },3000);
+addEventListener('hashchange',()=>setTimeout(syncSettings,0));
+})();
+</script>
 </body>
 </html>
