@@ -348,7 +348,7 @@ code{font-size:.9em;background:var(--card2);padding:1px 6px;border-radius:6px}
 .widgets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:16px}
 .list.mv li{min-height:44px;padding:5px 0}
 .w{background:var(--card);border-radius:var(--r);padding:16px 18px;box-shadow:var(--lift)}
-.w.wide{grid-column:span 2}.w.span3{grid-column:span 3}.w.full{grid-column:1/-1}
+.w.wide{grid-column:span 2}.w.gain{display:flex;flex-direction:column}.w.gain .gg{flex:1;grid-auto-rows:1fr}.w.gain .gg>a{justify-content:center;padding:10px 12px!important}.w.span3{grid-column:span 3}.w.full{grid-column:1/-1}
 .w h3{font-size:13px;font-weight:700;color:var(--mute);letter-spacing:0;margin-bottom:4px}
 .w .v{font-family:var(--cond);font-size:clamp(28px,3.4vw,38px);font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.1}
 .w .s{font-size:14px;font-weight:600;margin-top:4px}
@@ -1359,11 +1359,11 @@ function viewMarket(){
       : ''}
     ${ps.length ? (()=>{ const lead=ranked[0], topPx=[...ps].sort((a,b)=>b.p.price-a.p.price)[0];
       const tg=movers.filter(x=>x.c>0.004).slice(0,4), tl=movers.filter(x=>x.c<-0.004).reverse().slice(0,3);
-      const gr=(arr,empty)=>arr.length?`<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:6px">${arr.map(({p,c})=>`<a href="#stock-${esc(p.ticker)}" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:6px 8px;border:1px solid var(--line,#26272b);border-radius:10px;min-width:0">${tk(p)}<span class="pill ${cls(c)}">${pct(c)}</span></a>`).join('')}</div>`:`<p class="hint">${empty}</p>`;
+      const gr=(arr,empty)=>arr.length?`<div class="gg" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:6px">${arr.map(({p,c})=>`<a href="#stock-${esc(p.ticker)}" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:6px 8px;border:1px solid var(--line,#26272b);border-radius:10px;min-width:0">${tk(p)}<span class="pill ${cls(c)}">${pct(c)}</span></a>`).join('')}</div>`:`<p class="hint">${empty}</p>`;
       const lret=(lead.nw/startNW(S.league)-1)*100; return `<div class="w wide"><h3>Leading by net worth</h3><div class="v" style="white-space:normal;overflow-wrap:anywhere">${money(lead.nw)}</div><div class="s">${tk(lead.p)} <span class="muted">${esc(lead.p.display_name)}</span></div><div class="s ${cls(lret)}">${pct(lret)} total return</div></div>
-    <div class="w"><h3>Leading by stock price</h3><div class="v" style="white-space:normal;overflow-wrap:anywhere">${money(topPx.p.price)}</div><div class="s">${tk(topPx.p)} <span class="muted">${esc(topPx.p.display_name)}</span></div><div class="s ${cls(topPx.c)}">${pct(topPx.c)} this week</div></div>
-    <div class="w"><h3>Top gainers <span class="muted" style="font-weight:500">· 7 days</span></h3>${gr(tg,'No gainers this week.')}</div>`; })() : ''}
-    <div class="w full"><h3 style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${FUND_TK} ${esc(fundName(S.league))} fund ${fundOn()?'':'<span class="tag off">Closed to new buys</span>'}</h3>
+    <div class="w wide gain"><h3>Top gainers <span class="muted" style="font-weight:500">· 7 days</span></h3>${gr(tg,'No gainers this week.')}</div>
+    <div class="w wide"><h3>Leading by stock price</h3><div class="v" style="white-space:normal;overflow-wrap:anywhere">${money(topPx.p.price)}</div><div class="s">${tk(topPx.p)} <span class="muted">${esc(topPx.p.display_name)}</span></div><div class="s ${cls(topPx.c)}">${pct(topPx.c)} this week</div></div>`; })() : ''}
+    <div class="w full" data-wid="fund"><h3 style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${FUND_TK} ${esc(fundName(S.league))} fund ${fundOn()?'':'<span class="tag off">Closed to new buys</span>'}</h3>
       <div style="display:flex;gap:14px;align-items:baseline;flex-wrap:wrap"><div class="v">${money(S.idxLevel)}</div><div class="s ${cls(fundChange7())}">${pct(fundChange7())} this week</div>
       <span class="s muted" style="margin-left:auto">${myFund()?`You own ${myFund().shares}`:'Bet on the whole league at once'}</span><a class="btn small ${fundOn()?'primary':''}" href="#fund">${myFund()||!fundOn()?'Open the fund':'Buy the index'}</a></div>
       ${chartFig(fundPts(), 170, 'Index fund price over time')}
@@ -3047,15 +3047,15 @@ function hostMarket(){
   const wkTrades=S.trades.filter(t=>Date.now()-new Date(t.created_at)<7*864e5).length;
   const topPx=[...ps].sort((a,b)=>b.p.price-a.p.price)[0];
   const topGain=movers.filter(x=>x.c>0.004).slice(0,4), topLose=movers.filter(x=>x.c<-0.004).reverse().slice(0,3);
-  const gainRow=(arr,empty)=>arr.length?`<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:6px">${arr.map(({p,c})=>`<a href="${esc(hostHref(L.id,'stock',p.ticker))}" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:6px 8px;border:1px solid var(--line,#26272b);border-radius:10px;min-width:0">${tk(p)}<span class="pill ${cls(c)}">${pct(c)}</span></a>`).join('')}</div>`:`<p class="hint">${empty}</p>`;
+  const gainRow=(arr,empty)=>arr.length?`<div class="gg" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:6px">${arr.map(({p,c})=>`<a href="${esc(hostHref(L.id,'stock',p.ticker))}" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:6px 8px;border:1px solid var(--line,#26272b);border-radius:10px;min-width:0">${tk(p)}<span class="pill ${cls(c)}">${pct(c)}</span></a>`).join('')}</div>`:`<p class="hint">${empty}</p>`;
   const rows=[...ps].sort((a,b)=>b.p.price-a.p.price).map(({p,c})=>`<tr class="click" data-go="${esc(hostHref(L.id,'stock',p.ticker))}" tabindex="0">
     <td><div class="who">${tk(p)}<span class="nm">${esc(p.display_name)}</span></div></td><td class="hide-s">${spark(p.id, cls(c)==='flat'?'mute':cls(c))}</td>
     <td class="n price">${money(p.price)}</td><td class="n ${cls(c)}">${pct(c)}</td><td class="n hide-s">${held(p.id)||'–'}</td><td class="n hide-s">${money(S.standings[p.id]?.nw)}</td></tr>`).join('');
   return `${hostLeagueHead(L)}<p>${ps.length} stock${ps.length===1?'':'s'} · <span class="tag">${L.is_public?'Public':'Private'}</span> <span class="tag">${money(L.start_cash)} start</span></p></div>
   <div class="widgets">
    <div class="w wide"><h3>Leading by net worth</h3>${lead?`<div class="v" style="white-space:normal;overflow-wrap:anywhere">${money(lead.nw)}</div><div class="s">${tk(lead.p)} <span class="muted">${esc(lead.p.display_name)}</span></div>${(()=>{ const ret=(lead.nw/startNW(L)-1)*100; return `<div class="s ${cls(ret)}">${pct(ret)} total return</div>`; })()}`:'<p class="muted">No players yet.</p>'}</div>
-   <div class="w"><h3>Leading by stock price</h3>${topPx?`<div class="v" style="white-space:normal;overflow-wrap:anywhere">${money(topPx.p.price)}</div><div class="s">${tk(topPx.p)} <span class="muted">${esc(topPx.p.display_name)}</span></div><div class="s ${cls(topPx.c)}">${pct(topPx.c)} this week</div>`:'<p class="muted">No players yet.</p>'}</div>
-   <div class="w"><h3>Top gainers <span class="muted" style="font-weight:500">· 7 days</span></h3>${gainRow(topGain,'No gainers this week.')}</div>
+   <div class="w wide gain" data-size="l"><h3>Top gainers <span class="muted" style="font-weight:500">· 7 days</span></h3>${gainRow(topGain,'No gainers this week.')}</div>
+   <div class="w wide"><h3>Leading by stock price</h3>${topPx?`<div class="v" style="white-space:normal;overflow-wrap:anywhere">${money(topPx.p.price)}</div><div class="s">${tk(topPx.p)} <span class="muted">${esc(topPx.p.display_name)}</span></div><div class="s ${cls(topPx.c)}">${pct(topPx.c)} this week</div>`:'<p class="muted">No players yet.</p>'}</div>
    <div class="w full"><h3>League index</h3><div style="display:flex;gap:14px;align-items:baseline;flex-wrap:wrap"><div class="v">${money(idxNow)}</div><div class="s ${cls(idxChg)}">${pct(idxChg)} this week</div><a class="btn small" href="${esc(hostHref(L.id,'index'))}" style="margin-left:auto">Open the index</a></div>
     ${idx.length>1 ? chartFig(idx, 150, 'League index over time') : '<p class="hint">The average price of every stock. It starts moving once someone files a grade.</p>'}</div>
 
@@ -3221,6 +3221,116 @@ if(sb){
   else sb.auth.onAuthStateChange((ev, session)=>{ if(ev==='INITIAL_SESSION' || ev==='SIGNED_IN' || ev==='SIGNED_OUT'){ if(ev==='SIGNED_IN' && S.session && session && S.session.user.id===session.user.id) return; setTimeout(()=>boot(session),0); } else if(session) S.session=session; });
 }
 }
+</script>
+<style id="wl-css">
+.widgets{grid-auto-flow:row dense;grid-auto-rows:minmax(112px,auto)}
+.widgets>.w{position:relative;-webkit-touch-callout:none}
+.widgets>.w[data-size=s]{grid-column:span 1;grid-row:auto}
+.widgets>.w[data-size=m]{grid-column:span 2;grid-row:auto}
+.widgets>.w[data-size=l]{grid-column:span 2;grid-row:span 2}
+.widgets>.w[data-size=xl]{grid-column:1/-1;grid-row:auto}
+@media(max-width:860px){.widgets>.w[data-size=m],.widgets>.w[data-size=l],.widgets>.w[data-size=xl]{grid-column:1/-1}}
+.widgets>.w.wl-hide{display:none!important}
+.wl-edit .widgets>.w{touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;animation:wl-j .26s ease-in-out infinite alternate}
+.wl-edit .widgets>.w:nth-child(2n){animation-delay:-.13s;animation-duration:.24s}
+.wl-edit .widgets>.w:nth-child(3n){animation-delay:-.07s;animation-duration:.28s}
+.wl-edit .widgets>.w>*:not(.wl-ctl){pointer-events:none}
+@keyframes wl-j{from{transform:rotate(-.7deg)}to{transform:rotate(.7deg)}}
+@media(prefers-reduced-motion:reduce){.wl-edit .widgets>.w{animation:none}}
+.widgets>.w.wl-drag{opacity:0;animation:none!important}
+.wl-ghost{position:fixed;z-index:9999;pointer-events:none;margin:0;transform:scale(1.05);box-shadow:0 18px 40px rgba(0,0,0,.45)!important;opacity:.95;transition:transform .15s}
+.wl-ctl{position:absolute;inset:0;pointer-events:none;z-index:5}
+.wl-min{pointer-events:auto;position:absolute;top:-8px;left:-8px;width:24px;height:24px;border-radius:50%;border:0;background:#8e8e93;color:#fff;font:700 18px/22px system-ui;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.4);padding:0}
+.wl-sz{pointer-events:auto;position:absolute;bottom:8px;right:8px;display:flex;gap:2px;background:rgba(20,20,24,.82);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:999px;padding:3px}
+.wl-sz button{border:0;background:none;color:#ddd;font:700 11px system-ui;padding:4px 8px;border-radius:999px;cursor:pointer}
+.wl-sz button.on{background:#fff;color:#000}
+.wl-edit-btn{display:block;margin:8px 0 0 auto;background:none;border:0;color:var(--mute,#888);font:600 13px system-ui;cursor:pointer;padding:4px 2px}
+.wl-bar{display:none;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.wl-edit .wl-bar{display:flex}.wl-edit .wl-edit-btn{display:none}
+.wl-bar button{border:0;border-radius:999px;padding:8px 14px;font:700 13px system-ui;cursor:pointer;background:var(--card,#1c1c1f);color:inherit;box-shadow:var(--lift)}
+.wl-bar .wl-done{margin-left:auto;background:#fff;color:#000}
+.wl-done-fix{display:none;position:fixed;top:14px;right:14px;z-index:9998;border:0;border-radius:999px;padding:8px 18px;font:700 14px system-ui;background:#fff;color:#000;box-shadow:0 6px 20px rgba(0,0,0,.4);cursor:pointer}
+.wl-edit .wl-done-fix{display:block}
+.wl-sheet{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center}
+.wl-sheet>div{background:var(--card,#1c1c1f);width:min(520px,100%);max-height:70vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px}
+.wl-sheet h3{margin:0 0 10px;font-size:17px}
+.wl-sheet .wl-it{display:flex;align-items:center;justify-content:space-between;padding:12px 4px;border-top:1px solid var(--line,#2a2a2e);font-weight:600}
+.wl-sheet .wl-it button{border:0;border-radius:50%;width:28px;height:28px;background:#30d158;color:#fff;font:700 20px/26px system-ui;cursor:pointer;padding:0}
+</style>
+<script>
+(()=>{
+const SIZES=['s','m','l','xl'], LBL={s:'S',m:'M',l:'L',xl:'XL'};
+const W={edit:false,drag:null};
+const done=document.createElement('button'); done.className='wl-done-fix'; done.textContent='Done'; done.onclick=()=>setEdit(false);
+document.addEventListener('DOMContentLoaded',()=>document.body.appendChild(done)); if(document.body) document.body.appendChild(done);
+const slug=t=>(t||'').toLowerCase().replace(/[^a-z ]+/g,' ').trim().split(/\s+/).slice(0,4).join('-')||'w';
+const items=c=>[...c.children].filter(e=>e.classList.contains('w'));
+const keyOf=c=>{ const all=[...document.querySelectorAll('.widgets')]; const r=(location.hash.slice(1).split(/[-\/?=&]/)[0])||'home'; return 'psw:'+r+':'+all.indexOf(c); };
+const load=k=>{ try{ return JSON.parse(localStorage.getItem(k))||null; }catch(e){ return null; } };
+const save=c=>{ const its=items(c); const d={order:its.map(e=>e.dataset.wid),hidden:its.filter(e=>e.classList.contains('wl-hide')).map(e=>e.dataset.wid),size:{}}; its.forEach(e=>{ if(e.dataset.size!==e.dataset.wdef) d.size[e.dataset.wid]=e.dataset.size; }); try{ localStorage.setItem(c.dataset.wkey,JSON.stringify(d)); }catch(e){} };
+const nameOf=e=>{ const h=e.querySelector('h3'); return (h?h.textContent:'Widget').replace(/\s+/g,' ').trim().slice(0,48); };
+
+function init(c){
+  if(c.dataset.wkey) return; c.dataset.wkey=keyOf(c);
+  const seen={};
+  items(c).forEach(e=>{ let id=e.dataset.wid||slug(e.querySelector('h3')?.textContent); seen[id]=(seen[id]||0)+1; if(seen[id]>1) id+='-'+seen[id]; e.dataset.wid=id;
+    const def=e.dataset.size||(e.classList.contains('full')||e.classList.contains('span3')?'xl':e.classList.contains('wide')?'m':'s'); e.dataset.wdef=def; e.dataset.size=def;
+    e.addEventListener('pointerdown',down); });
+  const d=load(c.dataset.wkey);
+  if(d){ const its=items(c), pos=id=>{ const i=d.order.indexOf(id); return i<0?1e3:i; };
+    its.map((e,i)=>({e,k:pos(e.dataset.wid),i})).sort((a,b)=>a.k-b.k||a.i-b.i).forEach(({e})=>c.appendChild(e));
+    its.forEach(e=>{ if(d.size&&SIZES.includes(d.size[e.dataset.wid])) e.dataset.size=d.size[e.dataset.wid]; if(d.hidden&&d.hidden.includes(e.dataset.wid)) e.classList.add('wl-hide'); }); }
+  const eb=document.createElement('button'); eb.className='wl-edit-btn'; eb.textContent='Edit widgets'; eb.onclick=()=>setEdit(true);
+  const bar=document.createElement('div'); bar.className='wl-bar';
+  bar.innerHTML='<button class="wl-add">+ Add widget</button><button class="wl-reset">Reset layout</button><button class="wl-done">Done</button>';
+  bar.querySelector('.wl-add').onclick=()=>sheet(c); bar.querySelector('.wl-done').onclick=()=>setEdit(false);
+  bar.querySelector('.wl-reset').onclick=()=>{ try{ localStorage.removeItem(c.dataset.wkey); }catch(e){} rebuild(); };
+  c.after(eb,bar);
+  if(W.edit) decorate(c);
+}
+function rebuild(){ document.querySelectorAll('.widgets').forEach(c=>{ c.nextElementSibling?.classList.contains('wl-edit-btn')&&c.nextElementSibling.remove(); c.nextElementSibling?.classList.contains('wl-bar')&&c.nextElementSibling.remove(); c.querySelectorAll('.wl-ctl').forEach(x=>x.remove()); }); try{ typeof render==='function'&&render(); }catch(e){} setTimeout(scan,0); }
+function decorate(c){ items(c).forEach(e=>{ if(e.querySelector(':scope>.wl-ctl')) return; const k=document.createElement('div'); k.className='wl-ctl';
+  k.innerHTML='<button class="wl-min" aria-label="Remove widget">−</button><div class="wl-sz">'+SIZES.map(s=>`<button data-s="${s}">${LBL[s]}</button>`).join('')+'</div>';
+  k.querySelector('.wl-min').onclick=ev=>{ ev.stopPropagation(); flip(c,()=>e.classList.add('wl-hide')); save(c); };
+  k.querySelectorAll('.wl-sz button').forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); flip(c,()=>e.dataset.size=b.dataset.s); mark(e); save(c); });
+  k.querySelectorAll('button').forEach(b=>b.addEventListener('pointerdown',ev=>ev.stopPropagation()));
+  e.appendChild(k); mark(e); }); }
+const mark=e=>e.querySelectorAll('.wl-sz button').forEach(b=>b.classList.toggle('on',b.dataset.s===e.dataset.size));
+function setEdit(on){ W.edit=on; document.body.classList.toggle('wl-edit',on);
+  document.querySelectorAll('.widgets').forEach(c=>{ if(on) decorate(c); else c.querySelectorAll('.wl-ctl').forEach(x=>x.remove()); }); }
+function sheet(c){ const hid=items(c).filter(e=>e.classList.contains('wl-hide')); const s=document.createElement('div'); s.className='wl-sheet';
+  s.innerHTML='<div><h3>Add widget</h3>'+(hid.length?hid.map(e=>`<div class="wl-it"><span>${nameOf(e).replace(/[<>&]/g,'')}</span><button data-id="${e.dataset.wid}" aria-label="Add">+</button></div>`).join(''):'<p class="muted">Every widget is already on this page.</p>')+'</div>';
+  s.onclick=ev=>{ if(ev.target===s) s.remove(); const id=ev.target.dataset?.id; if(id){ const e=items(c).find(x=>x.dataset.wid===id); flip(c,()=>{ e.classList.remove('wl-hide'); c.appendChild(e); }); save(c); s.remove(); } };
+  document.body.appendChild(s); }
+function flip(c,fn){ const its=items(c), r=new Map(its.map(e=>[e,e.getBoundingClientRect()])); fn();
+  items(c).forEach(e=>{ const a=r.get(e), b=e.getBoundingClientRect(); if(!a||e.classList.contains('wl-drag')||e.classList.contains('wl-hide')) return; const dx=a.left-b.left, dy=a.top-b.top; if(!dx&&!dy) return;
+    e.animate([{translate:`${dx}px ${dy}px`},{translate:'0 0'}],{duration:220,easing:'cubic-bezier(.2,.8,.2,1)'}); }); }
+
+let lp=null, sx=0, sy=0, suppress=false;
+function down(ev){ const e=ev.currentTarget; if(ev.button>0) return; sx=ev.clientX; sy=ev.clientY;
+  if(!W.edit){ clearTimeout(lp); lp=setTimeout(()=>{ suppress=true; setEdit(true); navigator.vibrate&&navigator.vibrate(10); },550);
+    const cancel=m=>{ if(Math.hypot(m.clientX-sx,m.clientY-sy)>8) end(); }, end=()=>{ clearTimeout(lp); removeEventListener('pointermove',cancel); removeEventListener('pointerup',end); removeEventListener('pointercancel',end); };
+    addEventListener('pointermove',cancel); addEventListener('pointerup',end); addEventListener('pointercancel',end); return; }
+  ev.preventDefault(); const c=e.parentElement; let g=null, ox=0, oy=0;
+  const mv=m=>{ if(!g){ if(Math.hypot(m.clientX-sx,m.clientY-sy)<5) return; const r=e.getBoundingClientRect(); ox=sx-r.left; oy=sy-r.top;
+      g=e.cloneNode(true); g.classList.add('wl-ghost'); g.querySelector('.wl-ctl')?.remove(); Object.assign(g.style,{width:r.width+'px',height:r.height+'px'}); document.body.appendChild(g); e.classList.add('wl-drag'); W.drag=e; }
+    g.style.left=(m.clientX-ox)+'px'; g.style.top=(m.clientY-oy)+'px';
+    if(m.clientY<70) scrollBy(0,-12); else if(m.clientY>innerHeight-70) scrollBy(0,12);
+    const t=document.elementFromPoint(m.clientX,m.clientY)?.closest('.w'); if(!t||t===e||t.parentElement!==c) return;
+    const its=items(c), a=its.indexOf(e), b=its.indexOf(t); flip(c,()=>{ if(a<b) t.after(e); else t.before(e); }); };
+  const up=()=>{ removeEventListener('pointermove',mv); removeEventListener('pointerup',up); removeEventListener('pointercancel',up);
+    if(g){ const r=e.getBoundingClientRect(); g.style.transition='left .18s,top .18s,transform .18s'; g.style.left=r.left+'px'; g.style.top=r.top+'px'; g.style.transform='none';
+      setTimeout(()=>{ g.remove(); e.classList.remove('wl-drag'); },180); W.drag=null; if(c.isConnected) save(c); } };
+  addEventListener('pointermove',mv); addEventListener('pointerup',up); addEventListener('pointercancel',up); }
+document.addEventListener('click',ev=>{ if(suppress||(W.edit&&ev.target.closest('.widgets>.w')&&!ev.target.closest('.wl-ctl'))){ suppress=false; ev.preventDefault(); ev.stopPropagation(); } },true);
+document.addEventListener('contextmenu',ev=>{ if(ev.target.closest('.widgets>.w')&&(W.edit||suppress)) ev.preventDefault(); });
+document.addEventListener('keydown',ev=>{ if(ev.key==='Escape'&&W.edit&&!document.querySelector('.wl-sheet')) setEdit(false); });
+document.addEventListener('pointerdown',ev=>{ if(W.edit&&!ev.target.closest('.widgets,.wl-bar,.wl-sheet,.wl-done-fix')) setEdit(false); });
+addEventListener('hashchange',()=>W.edit&&setEdit(false));
+function scan(){ document.querySelectorAll('.widgets').forEach(init); }
+let q=0; new MutationObserver(()=>{ if(!q) q=requestAnimationFrame(()=>{ q=0; scan(); }); }).observe(document.documentElement,{childList:true,subtree:true});
+scan();
+})();
 </script>
 </body>
 </html>
