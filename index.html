@@ -714,8 +714,10 @@ async function loadLeague(){
     sb.from('index_trades').select('*').eq('league_id', L).order('created_at',{ascending:false}).limit(300),
     // the after-filing bounce: lots of small moves, so only the last 8 days, loaded apart from the real history
     sb.from('price_events').select('id,player_id,league_id,event,old_price,new_price,move_pct,created_at,counted').eq('league_id', L).in('event',['tick','noise','trade']).gte('created_at', new Date(Date.now()-8*864e5).toISOString()).order('created_at',{ascending:false}).limit(6000),
-    sb.from('lev_holdings').select('*'),
-    sb.from('lev_trades').select('*').eq('league_id', L).order('created_at',{ascending:false}).limit(300),
+    sb.from('lev_positions').select('*'),
+    sb.from('lev_trades').select('*').eq('league_id', L).not('fund_id','is',null).order('created_at',{ascending:false}).limit(300),
+    sb.from('lev_funds').select('*').eq('league_id', L).order('created_at'),
+    sb.from('lev_events').select('fund_id,old_price,new_price,created_at').eq('league_id', L).order('created_at').limit(20000),
   ]);
   const bad = q.find(r=>r.error); if(bad) throw bad.error;
   q[3].data = [...(q[3].data||[]), ...(q[12].data||[])].sort((a,b)=>b.created_at.localeCompare(a.created_at) || b.id-a.id);
@@ -736,34 +738,46 @@ async function loadLeague(){
   S.idxHold = (q[10].data||[]).filter(h=>S.byId[h.owner_id]).map(h=>({...h, shares:Number(h.shares), cost:Number(h.cost)}));
   S.idxTrades = (q[11].data||[]).map(t=>({...t, price:Number(t.price), total:Number(t.total), shares:Number(t.shares)}));
   // 3x fund: every index move since it was switched on, tripled (a single step can lose at most 95%), never below P$5 (same rule as the database)
-  loadLev(q[9].data, q[13].data, q[14].data);
+  loadLev(q[15].data, q[16].data, q[13].data, q[14].data);
 }
-function loadLev(idxEvents, holds, trades){
-  const since=S.league?.lev_since ? new Date(S.league.lev_since).getTime() : null; let lx=100; S.levSeries=[];
-  if(since){ S.levSeries.push({t:since, v:100}); for(const e of idxEvents||[]){ const t=new Date(e.created_at).getTime(); if(t<since) continue; lx*=Math.max(0.05, 1+3*(Number(e.factor)-1)); S.levSeries.push({t, v:r2(Math.max(5,lx)), pid:e.player_id}); } }
-  else S.levSeries=[{t:Date.now(), v:100}];
-  S.levLevel = r2(Math.max(5,lx));
-  S.levHold = (holds||[]).filter(h=>S.byId[h.owner_id]).map(h=>({...h, shares:Number(h.shares), cost:Number(h.cost)}));
-  S.levTrades = (trades||[]).map(t=>({...t, price:Number(t.price), total:Number(t.total), shares:Number(t.shares)}));
+function loadLev(funds, events, pos, trades){
+  S.levFunds=(funds||[]).map(f=>({...f, id:Number(f.id), mult:Number(f.mult), price:Number(f.price), t0:new Date(f.created_at).getTime()}));
+  S.levById={}; for(const f of S.levFunds) S.levById[f.id]=f;
+  S.levEv={}; for(const e of events||[]){ const k=Number(e.fund_id); (S.levEv[k] ||= []).push({t:new Date(e.created_at).getTime(), o:Number(e.old_price), v:Number(e.new_price)}); }
+  S.levPos=(pos||[]).filter(h=>S.byId[h.owner_id] && S.levById[Number(h.fund_id)]).map(h=>({...h, fund_id:Number(h.fund_id), shares:Number(h.shares), cost:Number(h.cost)}));
+  S.levTrades=(trades||[]).filter(t=>t.fund_id!=null).map(t=>({...t, fund_id:Number(t.fund_id), price:Number(t.price), total:Number(t.total), shares:Number(t.shares)}));
 }
 const FUND_TK = '<span class="tk idx"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V10M10 19V5M16 19v-7M22 19H2"/></svg>INDEX</span>';
 const fundName = L => `${L?.name||'League'} index`;
 const fundOn = () => S.league?.rule_index_fund !== false;
 const myFund = () => S.idxHold.find(h=>h.owner_id===S.me?.id);
-const levOn = () => !!S.league?.rule_lev_fund;
 const REGS = [
   ['quiet_file','Quiet period after filing','No trading your own stock for 6 hours after filing a grade.'],
   ['quiet_buy','Quiet period after buying yourself','No filing or fixing grades for 6 hours after buying your own stock.'],
   ['own_cap','Own-stock limit','Your own stock can be at most 25% of your net worth.'],
-  ['lev_quiet','3X fund quiet period','No trading the 3X fund for 6 hours after filing, and no filing for 6 hours after buying it.'],
+  ['lev_quiet','Leveraged fund quiet period','No trading leveraged funds or ETFs for 6 hours after filing, and no filing for 6 hours after buying one.'],
 ];
 const regPreset = L => presetOf(rulesOf(L)) || 'custom';
 const regOn = (L,k) => { const pre=regPreset(L); if(pre==='strict') return true; const v=L?.['reg_'+k]; return v==null ? pre!=='chaos' : !!v; };
-const myLev = () => (S.levHold||[]).find(h=>h.owner_id===S.me?.id);
 const levCap = () => Math.max(10, Math.floor(rulesOf(S.league).position_cap/4));
-const LEV_TK = '<span class="tk idx" style="background:#ff9800;color:#000">3X</span>';
-function levPts(){ let prev=null; return (S.levSeries||[]).map(p=>{ const who=S.byId[p.pid], m=prev==null?0:(p.v/prev-1)*100; prev=p.v; return {t:p.t, v:p.v, label: who ? `${who.ticker} moved the 3× fund ${pctT(m)}` : (p.pid?'A player who left':'3× fund opened'), m: p.pid ? m : undefined}; }); }
-function levChange7(){ const cut=Date.now()-7*864e5, pts=S.levSeries||[]; let base=pts[0]?.v ?? 100; for(const p of pts){ if(p.t>cut) break; base=p.v; } return (S.levLevel/base-1)*100; }
+const maxLev = L => ({chaos:999999, strict:3}[regPreset(L)] ?? 5);
+const playersMayCreate = L => regPreset(L)==='chaos' && L?.allow_player_funds!==false;
+const canCreateLev = L => !!S.me && regPreset(L)==='chaos' && (playersMayCreate(L) || isCommish());
+const fmtMult = m => { const n=Number(m); return n>=1000 ? Math.round(n).toLocaleString() : String(Math.round(n*100)/100); };
+const levChip = f => `<span class="tk idx" style="background:#ff9800;color:#000">${fmtMult(f.mult)}X</span>`;
+const ONE_X = '<span class="tk idx">1X</span>';
+const isLevPid = pid => typeof pid==='string' && pid.startsWith('LEV:');
+const levOfPid = pid => S.levById?.[Number(String(pid).slice(4))];
+const myLevPos = id => (S.levPos||[]).find(h=>h.owner_id===S.me?.id && h.fund_id===id);
+function levPtsOf(id){ const f=S.levById[id]; if(!f) return []; const ev=S.levEv[id]||[], out=[{t:f.t0, v:100, label:'Listed at P$100'}];
+  for(const e of ev){ const m=(e.v/e.o-1)*100; out.push({t:e.t, v:e.v, label:`${f.name} ${pctT(m)}`, m}); }
+  if(!ev.length && Math.abs(f.price-100)>0.005) out.push({t:Date.now(), v:f.price, label:f.name});
+  return out; }
+function levChangeOf(id){ const pts=levPtsOf(id), f=S.levById[id], cut=Date.now()-7*864e5; let base=pts[0]?.v ?? 100; for(const p of pts){ if(p.t>cut) break; base=p.v; } return ((f?.price ?? 100)/base-1)*100; }
+function levSpark(id, c){ const s=levPtsOf(id).map(p=>p.v); if(s.length<2) s.unshift(100); const lo=Math.min(...s), hi=Math.max(...s), n=s.length;
+  const pts=s.map((v,i)=>`${(i/(n-1)*94+1).toFixed(1)},${(26-(hi===lo?.5:(v-lo)/(hi-lo))*24).toFixed(1)}`).join(' ');
+  return `<svg class="spark" viewBox="0 0 96 28" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="var(--${c})" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`; }
+const levWhat = f => f.kind==='stock' ? (S.byId[f.stock_id] ? `${S.byId[f.stock_id].ticker}` : 'a stock that left the league') : 'the index';
 function fundChange7(){ const cut=Date.now()-7*864e5; let base=S.idxSeries[0]?.v ?? 100; for(const p of S.idxSeries){ if(p.t>cut) break; base=p.v; } return (S.idxLevel/base-1)*100; }
 function fundPts(){ let prev=null; return S.idxSeries.map(p=>{ const who=S.byId[p.pid], m=prev==null?0:(p.v/prev-1)*100; prev=p.v; return {t:p.t, v:p.v, label: who ? `${who.ticker} moved the fund ${pctT(m)}` : (p.pid?'A player who left':'Fund opened'), m: p.pid ? m : undefined}; }); }
 async function loadPersonal(){
@@ -794,7 +808,7 @@ const seriesOf = pid => evs().filter(e=>e.player_id===pid);
 function priceAt(pid, t){ let p=null; for(const e of S.events){ if(e.t>t) break; if(e.player_id===pid) p=e.new_price; } return p; }
 function change7(p){ const base = priceAt(p.id, Date.now()-7*864e5) ?? 100; return (p.price/base-1)*100; }
 /* the league index / index fund treated like a stock, so it gets the same pro chart and stats */
-const IDX='__IDX', LEV='__LEV';
+const IDX='__IDX';
 function leagueIdxPts(){ const cur={}, out=[]; let prev=null;
   for(const e of evs()){ cur[e.player_id]=e.new_price; const vals=Object.values(cur), v=r2(vals.reduce((a,b)=>a+b,0)/vals.length), who=S.byId[e.player_id];
     const m=prev==null?undefined:(v/prev-1)*100; if(prev!=null && Math.abs(v-prev)<0.005){ continue; }
@@ -804,9 +818,9 @@ function leagueIdxPts(){ const cur={}, out=[]; let prev=null;
 const idxPts = () => (typeof H!=='undefined' && H.on) ? leagueIdxPts() : fundPts();
 function idxPseudo(){ const pts=idxPts(), last=pts[pts.length-1]?.v ?? 100, hostIdx=(typeof H!=='undefined' && H.on);
   return { id:IDX, ticker: hostIdx?'INDEX':'FUND', display_name: hostIdx?'League index':(fundName(S.league)+' fund'), price:last }; }
-function levPseudo(){ return { id:LEV, ticker:'3X', display_name:'3X index fund', price:S.levLevel ?? 100 }; }
-function evOf(pid){ if(pid!==IDX && pid!==LEV) return S.events.filter(e=>e.player_id===pid);
-  const pts=pid===LEV?levPts():idxPts(); return pts.map((p,i)=>({t:p.t, player_id:pid, event: i===0?'ipo':'filing', old_price: i?pts[i-1].v:p.v, new_price:p.v, move_pct: p.m ?? 0, assignment:p.label})); }
+function levPseudoOf(pid){ const f=levOfPid(pid); return { id:pid, ticker:f?fmtMult(f.mult)+'X':'LEV', display_name:f?.name||'Leveraged fund', price:f?.price ?? 100 }; }
+function evOf(pid){ if(pid!==IDX && !isLevPid(pid)) return S.events.filter(e=>e.player_id===pid);
+  const pts=isLevPid(pid)?levPtsOf(Number(pid.slice(4))):idxPts(); return pts.map((p,i)=>({t:p.t, player_id:pid, event: i===0?'ipo':'filing', old_price: i?pts[i-1].v:p.v, new_price:p.v, move_pct: p.m ?? 0, assignment:p.label})); }
 function idxChange7(){ const pts=idxPts(), cut=Date.now()-7*864e5; let base=pts[0]?.v ?? 100; for(const p of pts){ if(p.t>cut) break; base=p.v; } return ((pts[pts.length-1]?.v??100)/base-1)*100; }
 const holding = (owner, stock) => S.holdings.find(h=>h.owner_id===owner && h.stock_id===stock);
 
@@ -857,6 +871,7 @@ function subscribe(){
     .on('postgres_changes',{event:'INSERT',schema:'public',table:'trades',filter:f}, ()=>queueReload())
     .on('postgres_changes',{event:'INSERT',schema:'public',table:'index_trades',filter:f}, ()=>queueReload())
     .on('postgres_changes',{event:'INSERT',schema:'public',table:'lev_trades',filter:f}, ()=>queueReload())
+    .on('postgres_changes',{event:'INSERT',schema:'public',table:'lev_funds',filter:f}, ()=>queueReload())
     .on('postgres_changes',{event:'INSERT',schema:'public',table:'league_log',filter:f}, ({new:g})=>{ if(g.user_id!==S.uid) toast(`New rules: ${g.summary}.`, false, {title:'House rules changed', scrawl:'read the fine print.'}); queueReload(); })
     .on('postgres_changes',{event:'INSERT',schema:'public',table:'join_requests',filter:f}, ({new:r})=>{ if(isCommish()) toast(`${r.display_name} (${r.ticker}) wants to join`, false, {title:'At the door', scrawl:'let them in?'}); queueReload(); })
     .on('postgres_changes',{event:'*',schema:'public',table:'assignments',filter:f}, ()=>queueReload())
@@ -949,12 +964,13 @@ function render(){ renderChrome(); renderView(); }
 function renderView(){
   for(const o of S.observers) o.disconnect(); S.observers=[];
   let r=route(); if(!S.me && r!=='rules' && r!=='admin' && r!=='settings' && !r.startsWith('adm-')) r='leagues';
-  const base=r.startsWith('stock-')||r==='fund'||r==='lev'?'market':r==='lset'?'league':r;
+  const base=r.startsWith('stock-')||r.startsWith('lev-')||r==='fund'?'market':r==='lset'?'league':r;
   for(const a of document.querySelectorAll('.nav a')){ if(a.getAttribute('href')==='#'+base) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); }
   const v=$('#view');
   if(r.startsWith('stock-')) v.innerHTML = viewStock(r.slice(6));
+  else if(r.startsWith('lev-')) v.innerHTML = viewLevFund(r.slice(4));
   else if(r.startsWith('adm-')) v.innerHTML = viewAdminLeague(r.slice(4));
-  else v.innerHTML = ({market:viewMarket, portfolio:viewPortfolio, file:viewFile, study:viewStudy, league:viewLeague, leagues:viewHub, rules:viewRules, admin:viewAdmin, fund:viewFund, lev:viewLev, lset:viewLeagueSettings, settings:viewSettings}[r]||viewMarket)();
+  else v.innerHTML = ({market:viewMarket, portfolio:viewPortfolio, file:viewFile, study:viewStudy, league:viewLeague, leagues:viewHub, rules:viewRules, admin:viewAdmin, fund:viewFund, lset:viewLeagueSettings, settings:viewSettings}[r]||viewMarket)();
   for(const t of v.querySelectorAll('table.stack')){ const hs=[...t.querySelectorAll('thead th')].map(th=>th.textContent); for(const tr of t.querySelectorAll('tbody tr')) [...tr.cells].forEach((c,i)=>c.dataset.l=hs[i]||''); }
   mountCharts(); bindView(r); enhanceTables(v);
 }
@@ -1058,7 +1074,7 @@ function pcCandles(pid, iv, maxN=120){
   if(!ev.length) return [];
   const last=bucketStart(Date.now(), iv), first=bucketStart(ev[0].t, iv);
   let i=0, price=ev[0].old_price || ev[0].new_price || 100;
-  const trades=(pid===IDX ? (S.idxTrades||[]) : pid===LEV ? (S.levTrades||[]) : S.trades.filter(t=>t.stock_id===pid)).map(t=>({t:new Date(t.created_at).getTime(), sh:Number(t.shares), px:Number(t.price)}));
+  const trades=(pid===IDX ? (S.idxTrades||[]) : isLevPid(pid) ? (S.levTrades||[]).filter(t=>t.fund_id===Number(pid.slice(4))) : S.trades.filter(t=>t.stock_id===pid)).map(t=>({t:new Date(t.created_at).getTime(), sh:Number(t.shares), px:Number(t.price)}));
   const out=[];
   for(let b=first; b<=last; b=bucketNext(b, iv)){
     const e=bucketNext(b, iv), o=price; let h=o, l=o, c=o; const moves=[];
@@ -1097,7 +1113,7 @@ document.addEventListener('click', e=>{ const b=e.target.closest('[data-pciv]');
 
 function pcMount(obs=S.observers){ for(const f of document.querySelectorAll('.pc[data-pc]')) pcDraw(f, obs); }
 function pcDraw(box, obs){
-  const svg=box.querySelector('svg'), leg=box.querySelector('.pc-leg'), tbl=box.querySelector('.pc-tbl'), pid=box.dataset.pc, p=S.byId[pid] || (pid===IDX ? idxPseudo() : pid===LEV ? levPseudo() : null);
+  const svg=box.querySelector('svg'), leg=box.querySelector('.pc-leg'), tbl=box.querySelector('.pc-tbl'), pid=box.dataset.pc, p=S.byId[pid] || (pid===IDX ? idxPseudo() : isLevPid(pid) ? levPseudoOf(pid) : null);
   const draw=()=>{
     const W=svg.clientWidth; let H=svg.clientHeight; if(!W||!p) return;
     const iv=pcIv(), C=pcCandles(pid, iv, W<520?60:120), R=62, L=8, T=(feat('ma')||feat('vwap')||feat('compare')?58:40)+(W<600?30:0), mainH=360+(W<600?30:0), B=24;
@@ -1225,7 +1241,7 @@ function spark(pid, c){ const s=seriesOf(pid).map(e=>e.new_price); if(s.length<2
 const isMarketEv = e => e.event==='tick' || e.event==='noise' || e.event==='trade';   // market moves: on charts, not in feeds
 const divYield = e => `${Number(e.move_pct).toFixed(2)}% yield`;
 function reportHTML(e){ return `<li><span>${e.event==='correction'?`<b>${esc(e.assignment||e.subject)}</b> <span class="muted">corrected after a vote or fix</span>`:e.event==='filing'?(e.assignment?`<b>${esc(e.assignment)}</b>`:`<b>${esc(e.subject)}</b> ${esc(String(KIND[e.kind]||'').toLowerCase())}`):e.event==='baseline'?`<b>${esc(e.subject)}</b> baseline set`:e.event==='study'?`Studied for ${Number(e.minutes)} minutes`:e.event==='dividend'?`<b>Dividend paid</b> <span class="muted">${divYield(e)}, price goes ex-dividend</span>`:'Listed at P$100.00'}</span>${/^(filing|correction)$/.test(e.event)?`<span class="pill ${cls(e.move_pct)}">${pct(e.move_pct)}</span><span class="num muted">${money(e.new_price)}</span>`:''}<span class="when">${ago(e.created_at)}</span></li>`; }
-function eventLabel(e){ if(e.player_id===IDX || e.player_id===LEV) return e.assignment||'Index move'; if(e.event==='ipo') return 'Listed'; if(e.event==='tick') return 'Market move'; if(e.event==='noise') return `Market noise ${pctT(e.move_pct)}`; if(e.event==='trade') return `Trading pressure ${pctT(e.move_pct)}`; if(e.event==='dividend') return `Ex-dividend, ${divYield(e)}`; if(e.event==='baseline') return `${e.subject} baseline set`; if(e.event==='study') return `Studied ${e.minutes} min`; if(e.event==='correction') return `${e.assignment||e.subject} correction ${pctT(e.move_pct)}`; return `${e.assignment||e.subject+' '+String(KIND[e.kind]||e.kind).toLowerCase()} ${pctT(e.move_pct)}`; }
+function eventLabel(e){ if(e.player_id===IDX || isLevPid(e.player_id)) return e.assignment||'Index move'; if(e.event==='ipo') return 'Listed'; if(e.event==='tick') return 'Market move'; if(e.event==='noise') return `Market noise ${pctT(e.move_pct)}`; if(e.event==='trade') return `Trading pressure ${pctT(e.move_pct)}`; if(e.event==='dividend') return `Ex-dividend, ${divYield(e)}`; if(e.event==='baseline') return `${e.subject} baseline set`; if(e.event==='study') return `Studied ${e.minutes} min`; if(e.event==='correction') return `${e.assignment||e.subject} correction ${pctT(e.move_pct)}`; return `${e.assignment||e.subject+' '+String(KIND[e.kind]||e.kind).toLowerCase()} ${pctT(e.move_pct)}`; }
 
 /* ---------- MARKET ---------- */
 function viewMarket(){
@@ -1266,17 +1282,103 @@ function viewMarket(){
       <span class="s muted" style="margin-left:auto">${myFund()?`You own ${myFund().shares}`:'Bet on the whole league at once'}</span><a class="btn small ${fundOn()?'primary':''}" href="#fund">${myFund()||!fundOn()?'Open the fund':'Buy the index'}</a></div>
       ${chartFig(fundPts(), 170, 'Index fund price over time')}
       <p class="hint" style="margin-top:8px">Moves with the whole league: when anyone's stock moves, the fund moves by that much divided by the number of players.</p></div>
-    ${levOn()||myLev() ? `<div class="w full"><h3 style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${LEV_TK} ${esc(fundName(S.league))} 3× fund ${levOn()?'':'<span class="tag off">Closed to new buys</span>'}</h3>
-      <div style="display:flex;gap:14px;align-items:baseline;flex-wrap:wrap"><div class="v">${money(S.levLevel)}</div><div class="s ${cls(levChange7())}">${pct(levChange7())} this week</div>
-      <span class="s muted" style="margin-left:auto">${myLev()?`You own ${myLev().shares}`:'3× the index, both ways'}</span><a class="btn small" href="#lev">Open the 3× fund</a></div>
-      ${chartFig(levPts(), 170, '3× fund price over time')}
-      <p class="hint" style="margin-top:8px">High risk: moves 3× the index and can drop sharply in choppy weeks.</p></div>` : ''}
+
   </div>
   ${heatmapHTML(p=>'#stock-'+esc(p.ticker))}
+  ${levTableHTML(false)}
   <section class="block"><h2>All stocks</h2><div class="scroll"><table>
     <thead><tr><th>Player</th><th class="hide-s">Trend</th><th class="n">Price</th><th class="n">7 days</th><th class="n hide-s">You own</th></tr></thead>
     <tbody>${rows}</tbody></table></div>
     <p class="hint">Select a stock to see its chart and trade.</p></section>`;
+}
+
+/* ---------- LEVERAGED TABLE (market page + admin view) ---------- */
+function levTableHTML(host){
+  const L=S.league, href=f=> host ? hostHref(L.id,'lev',String(f.id)) : '#lev-'+f.id, fundHref = host ? hostHref(L.id,'index') : '#fund';
+  const fundOpen = L.rule_index_fund!==false, idxC = host ? null : fundChange7();
+  const rows=[{one:true, price:S.idxLevel ?? 100, c:idxC}, ...(S.levFunds||[]).map(f=>({f, price:f.price, c:levChangeOf(f.id)}))].sort((a,b)=>b.price-a.price);
+  const own=f=> host ? (S.levPos||[]).filter(h=>h.fund_id===f.id).reduce((a,h)=>a+h.shares,0) : (myLevPos(f.id)?.shares||0);
+  const body=rows.map(r=>{ if(r.one){ const mine=host ? (S.idxHold||[]).reduce((a,h)=>a+h.shares,0) : (myFund()?.shares||0);
+      return `<tr class="click" data-go="${esc(fundHref)}" tabindex="0"><td><div class="who">${ONE_X}<span class="nm">${esc(fundName(L))} fund</span>${fundOpen?'':'<span class="tag off">Off</span>'}</div>${fundOpen?'':'<div class="hint" style="margin:2px 0 0">Off in this league. The owner can turn it on in League settings.</div>'}</td>
+        <td class="hide-s"></td><td class="n price">${money(r.price)}</td><td class="n ${r.c==null?'':cls(r.c)}">${r.c==null?'–':pct(r.c)}</td><td class="n hide-s">${mine||'–'}</td></tr>`; }
+    const f=r.f, frozen=f.kind==='stock' && !S.byId[f.stock_id];
+    return `<tr class="click" data-go="${esc(href(f))}" tabindex="0"><td><div class="who">${levChip(f)}<span class="nm">${esc(f.name)}</span>${!f.open?'<span class="tag off">Closed</span>':''}${frozen?'<span class="tag off">Frozen</span>':''}</div></td>
+      <td class="hide-s">${levSpark(f.id, cls(r.c)==='flat'?'mute':cls(r.c))}</td><td class="n price">${money(f.price)}</td><td class="n ${cls(r.c)}">${pct(r.c)}</td><td class="n hide-s">${own(f)||'–'}</td></tr>`; }).join('');
+  const none = (S.levFunds||[]).length ? '' : `<tr><td colspan="5"><p class="hint" style="margin:4px 0">No leveraged funds in this league yet.${regPreset(L)==='chaos'?'':' The owner can create one in League settings.'}</p></td></tr>`;
+  const foot = !host && canCreateLev(L) ? `<tfoot><tr><td colspan="5"><button type="button" class="btn small primary" data-levcreate>+ Create a leveraged fund or ETF</button> <span class="hint">Up to ${fmtMult(maxLev(L))}× on the index or any player's stock.</span></td></tr></tfoot>` : '';
+  return `<section class="block"><h2>Leveraged</h2><div class="scroll"><table>
+    <thead><tr><th>Fund</th><th class="hide-s">Trend</th><th class="n">Price</th><th class="n">7 days</th><th class="n hide-s">${host?'Shares held':'You own'}</th></tr></thead>
+    <tbody>${body}${none}</tbody>${foot}</table></div>
+    <p class="hint">Leveraged funds move a multiple of what they follow, both ways. They can drop fast. Prices never go below P$5.</p></section>`;
+}
+function createLevDialog(){ const L=S.league, chaos=regPreset(L)==='chaos', max=maxLev(L);
+  dialog({ title:'Create a leveraged product', ok:'List it at P$100',
+    body:`<label for="lvKind">What should it follow?</label><select id="lvKind"><option value="index">The whole league (index fund)</option>${chaos?S.players.map(p=>`<option value="${esc(p.id)}">${esc(p.ticker)}: ${esc(p.display_name)}</option>`).join(''):''}</select>
+      <div id="lvNameRow"><label for="lvName">Fund name</label><input type="text" id="lvName" maxlength="40" placeholder="Moon Mission Fund"></div>
+      <p class="hint" id="lvNameNote" hidden></p>
+      <label for="lvMult">Leverage</label><input type="number" id="lvMult" min="1.01" max="${max}" step="0.01" value="${Math.min(3,max)}" inputmode="decimal">
+      <p class="hint">More than 1× and up to ${fmtMult(max)}× in this league. Moves that many times what it follows, both ways. Price never goes below P$5.</p>`,
+    onOpen:()=>{ const k=$('#lvKind'), sync=()=>{ const st=k.value!=='index'; $('#lvNameRow').hidden=st; const n=$('#lvNameNote'); n.hidden=!st; if(st) n.textContent=`It'll be called "${S.byId[k.value]?.ticker} Leveraged ETF".`; }; k.onchange=sync; sync(); },
+    onOk: async()=>{ const k=$('#lvKind').value, st=k!=='index';
+      const { data, error } = await sb.rpc('create_lev_fund',{ p_league:L.id, p_kind:st?'stock':'index', p_stock:st?k:null, p_name:st?null:$('#lvName').value, p_mult:Number($('#lvMult').value) });
+      if(error) throw error; toast(`${data.name} is listed at P$100.`, false, {title:'New fund listed', scrawl:'to the moon?'}); await loadAll(); location.hash='#lev-'+data.id; render(); } });
+}
+document.addEventListener('click', e=>{ if(e.target.closest('[data-levcreate]')){ e.preventDefault(); e.stopPropagation(); createLevDialog(); } }, true);
+
+function viewLevFund(id){
+  id=Number(id); const f=S.levById?.[id]; if(!f) return `<div class="head"><h1>That leveraged fund isn't in this league</h1><p><a href="#market">Back to the market</a></p></div>`;
+  const pid='LEV:'+id, mayToggle=isCommish() || f.created_by===S.uid;
+  const L=S.league, c=levChangeOf(id), all=(f.price/100-1)*100, h=myLevPos(id), own=h?.shares||0;
+  const holders=(S.levPos||[]).filter(x=>x.fund_id===id && x.shares>0).sort((a,b)=>b.shares-a.shares), tot=holders.reduce((a,x)=>a+x.shares,0);
+  const recent=(S.levTrades||[]).filter(t=>t.fund_id===id).slice(0,20);
+  return `<div class="head"><p style="margin:0"><a href="#market">Market</a> / ${esc(f.name)}</p>
+    <h1 style="margin-top:8px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">${levChip(f)} ${esc(f.name)} ${f.open?'':'<span class="tag off">Closed to new buys</span>'}</h1>
+    <p>Moves <b>${fmtMult(f.mult)} times</b> as much as ${esc(levWhat(f))}, both ways. Listed ${esc(ago(f.created_at))} at P$100. Its price never goes below P$5 and can drop fast.${regOn(L,'lev_quiet')?' Quiet period: no trading it for 6 hours after filing a grade, and no filing for 6 hours after buying it.':''}</p>${mayToggle?`<button class="btn small ghost" id="lvToggle">${f.open?'Close to new buys':'Reopen for buys'}</button>`:''}</div>
+  <div class="grid2">
+    <div><div class="stat"><div>Price<b>${money(f.price)}</b></div><div>7 days<b class="${cls(c)}">${pct(c)}</b></div><div>Since it opened<b class="${cls(all)}">${pct(all)}</b></div><div>Shares held<b>${tot}</b></div></div>
+      ${statsStrip(levPseudoOf(pid))}${pcHTML(pid, f.name+' chart')}
+      <p class="hint">Each candle shows where the fund opened, went highest and lowest, and closed. Dots mark moves caused by a stock in the league. Hover to see whose.</p></div>
+    <div class="panel">
+      <h2>Trade ${esc(f.name)}</h2>
+      ${f.open?'':'<p class="hint" style="margin-top:4px">Closed to new buys. You can still sell what you own.</p>'}
+      <div class="tabs" role="tablist" style="margin-top:8px"><button type="button" role="tab" data-fside="buy" aria-selected="${S.ui.side==='buy'}" ${f.open?'':'disabled'}>Buy</button><button type="button" role="tab" data-fside="sell" aria-selected="${S.ui.side==='sell'}">Sell</button></div>
+      <label for="fqty">Shares</label>
+      <div style="display:flex;gap:8px"><button type="button" class="btn ghost" data-fq="-1" aria-label="One fewer"><svg class="ic" viewBox="0 0 24 24" style="margin:0"><path d="M5 12h14"/></svg></button><input type="number" id="fqty" min="1" max="1000" step="1" value="${S.ui.qty}" inputmode="numeric"><button type="button" class="btn ghost" data-fq="1" aria-label="One more"><svg class="ic" viewBox="0 0 24 24" style="margin:0"><path d="M5 12h14M12 5v14"/></svg></button><button type="button" class="btn ghost" data-fq="max">Max</button></div>
+      <div class="stat" style="margin:16px 0 4px"><div>Total<b id="fTotal">–</b></div><div>You own<b>${own}</b></div>${h?`<div>Your gain<b class="${cls(own*f.price-h.cost)}">${own*f.price-h.cost>=0?'+':'−'}${money(Math.abs(own*f.price-h.cost))}</b></div>`:''}</div>
+      <p class="hint" id="fHint"></p>
+      <button class="btn buy" id="fGoTrade" style="width:100%;margin-top:10px"></button>
+    </div>
+  </div>
+  <div class="grid2" style="margin-top:10px">
+    <section class="block"><h2>Recent trades</h2>${recent.length?`<ul class="list">${recent.map(t=>`<li class="trade">${tk(S.byId[t.player_id])}<div class="grow">${fundSlip(t).replace('INDEX @',fmtMult(f.mult)+'X @')}</div></li>`).join('')}</ul>`:'<p class="muted">Nobody has traded it yet.</p>'}</section>
+    <section class="block"><h2>Who holds it</h2>${holders.length?`<ul class="list">${holders.map(x=>{ const o=S.byId[x.owner_id]; return `<li>${tk(o)}<span>${esc(o?.display_name)}</span><span class="num" style="margin-left:auto">${x.shares} sh</span></li>`; }).join('')}</ul>`:'<p class="muted">Nobody owns it yet. Be the first.</p>'}</section>
+  </div>`;
+}
+function bindLevFund(id){
+  id=Number(id); const f=S.levById?.[id]; if(!f) return;
+  const tg=$('#lvToggle'); if(tg) tg.onclick=async()=>{ const { error } = await busy(tg, 'Saving…', ()=>sb.rpc('set_lev_open',{ p_fund:id, p_open:!f.open })); if(error){ toast(msgOf(error), true); return; } await loadAll(); render(); };
+  if(!f.open && S.ui.side==='buy') S.ui.side='sell';
+  const q=$('#fqty'), go=$('#fGoTrade'), R=rulesOf(S.league), price=f.price;
+  const own=()=>myLevPos(id)?.shares||0;
+  const fresh=()=>(S.levTrades||[]).filter(t=>t.fund_id===id && t.player_id===S.me.id && t.side==='buy' && Date.now()-new Date(t.created_at)<R.hold_hours*3600e3).reduce((a,t)=>a+t.shares,0);
+  const sellable=()=>Math.max(0, own()-fresh());
+  const maxBuy=()=>Math.max(0,Math.min(1000, Math.floor(S.me.cash/(price*(1+R.fee/100))), levCap()-own()));
+  const upd=()=>{ const n=Math.floor(Number(q.value)), side=S.ui.side; S.ui.qty=n||1; const gross=r2((n||0)*price), fee=feeOf(gross), total=side==='buy'?r2(gross+fee):r2(gross-fee); $('#fTotal').textContent=money(total);
+    let msg='', ok=n>=1 && n<=1000;
+    if(side==='buy'){ if(!f.open){ ok=false; msg='Closed to new buys.'; } else if(total>S.me.cash){ ok=false; msg=`You have ${money(S.me.cash)} cash.`; } else if(own()+n>levCap()){ ok=false; msg=`This league's limit: ${levCap()} shares of any leveraged fund.`; } else msg=`Cash after: ${money(S.me.cash-total)}`; }
+    else { if(n>own()){ ok=false; msg= own()?`You own ${own()} shares.`:"You don't own any yet."; } else if(n>sellable()){ ok=false; msg=`In this league, shares can be sold ${R.hold_hours} hours after you buy them. You can sell ${sellable()} now.`; } else msg=`Cash after: ${money(S.me.cash+total)}`; }
+    if(ok && fee) msg=`Fee ${money(fee)} (${R.fee}%). ${msg}`;
+    const wait=myCooldownLeft(); if(ok && wait>0){ ok=false; msg=`Next trade in ${wait} s. This league allows one trade every ${R.cooldown} s.`; cooldownRetick(go, upd); }
+    $('#fHint').textContent=msg; go.disabled=!ok; go.className='btn '+side; go.textContent=`${side==='buy'?'Buy':'Sell'} ${n||0} ${fmtMult(f.mult)}X`; };
+  q.addEventListener('input', upd);
+  for(const b of document.querySelectorAll('[data-fq]')) b.onclick=()=>{ const v=b.dataset.fq; q.value = v==='max' ? (S.ui.side==='buy'?maxBuy():sellable()) || 1 : Math.max(1,(Math.floor(Number(q.value))||0)+Number(v)); upd(); };
+  for(const b of document.querySelectorAll('[data-fside]')) b.onclick=()=>{ S.ui.side=b.dataset.fside; renderView(); };
+  go.onclick = async ()=>{ const n=Math.floor(Number(q.value));
+    const { data, error } = await busy(go, S.ui.side==='buy'?'Buying…':'Selling…', ()=>sb.rpc('trade_lev',{ p_fund:id, p_side:S.ui.side, p_shares:n }));
+    if(error){ toast(msgOf(error), true); upd(); return; }
+    toast(`${S.ui.side==='buy'?'Bought':'Sold'} ${n} ${esc(f.name)} at ${money(data.price)}`, false, {title:'Order filled', scrawl: S.ui.side==='buy'?'triple or nothing.':'cashed out!'}); S.ui.qty=1;
+    await loadAll(); render(); };
+  upd();
 }
 
 /* ---------- STOCK ---------- */
@@ -1377,33 +1479,6 @@ function viewFund(){
     <section class="block"><h2>Who holds it</h2>${holders.length?`<ul class="list">${holders.map(x=>{ const o=S.byId[x.owner_id]; return `<li>${tk(o)}<span>${esc(o?.display_name)}</span><span class="num" style="margin-left:auto">${x.shares} sh</span></li>`; }).join('')}</ul>`:'<p class="muted">Nobody owns it yet. Be the first.</p>'}</section>
   </div>`;
 }
-function viewLev(){
-  const L=S.league, c=levChange7(), all=(S.levLevel/100-1)*100, h=myLev(), own=h?.shares||0, fundOn=levOn;
-  const holders=(S.levHold||[]).filter(x=>x.shares>0).sort((a,b)=>b.shares-a.shares), tot=holders.reduce((a,x)=>a+x.shares,0);
-  const recent=(S.levTrades||[]).slice(0,20);
-  return `<div class="head"><p style="margin:0"><a href="#market">Market</a> / 3× index fund</p>
-    <h1 style="margin-top:8px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">${LEV_TK} ${esc(fundName(L))} 3× fund</h1>
-    <p>Moves <b>3 times</b> as much as the ${esc(fundName(L))} fund, both ways. If the index rises 2%, this rises 6%. In choppy weeks it can lose money even when the index ends flat. Its price never goes below P$5. Quiet period: you can't trade it for 6 hours after filing a grade, and you can't file for 6 hours after buying it.</p></div>
-  <div class="grid2">
-    <div><div class="stat"><div>Price<b>${money(S.levLevel)}</b></div><div>7 days<b class="${cls(c)}">${pct(c)}</b></div><div>Since it opened<b class="${cls(all)}">${pct(all)}</b></div><div>Shares held<b>${tot}</b></div></div>
-      ${statsStrip(levPseudo())}${pcHTML(LEV, '3× fund chart')}
-      <p class="hint">Each candle shows where the fund opened, went highest and lowest, and closed. Dots mark moves caused by a stock in the league. Hover to see whose.</p></div>
-    <div class="panel">
-      <h2>Trade the 3× fund</h2>
-      ${levOn()?'':'<p class="hint" style="margin-top:4px">The 3× fund is switched off in this league. You can still sell what you own.</p>'}
-      <div class="tabs" role="tablist" style="margin-top:8px"><button type="button" role="tab" data-fside="buy" aria-selected="${S.ui.side==='buy'}" ${levOn()?'':'disabled'}>Buy</button><button type="button" role="tab" data-fside="sell" aria-selected="${S.ui.side==='sell'}">Sell</button></div>
-      <label for="fqty">Shares</label>
-      <div style="display:flex;gap:8px"><button type="button" class="btn ghost" data-fq="-1" aria-label="One fewer"><svg class="ic" viewBox="0 0 24 24" style="margin:0"><path d="M5 12h14"/></svg></button><input type="number" id="fqty" min="1" max="1000" step="1" value="${S.ui.qty}" inputmode="numeric"><button type="button" class="btn ghost" data-fq="1" aria-label="One more"><svg class="ic" viewBox="0 0 24 24" style="margin:0"><path d="M5 12h14M12 5v14"/></svg></button><button type="button" class="btn ghost" data-fq="max">Max</button></div>
-      <div class="stat" style="margin:16px 0 4px"><div>Total<b id="fTotal">–</b></div><div>You own<b>${own}</b></div>${h?`<div>Your gain<b class="${cls(own*S.levLevel-h.cost)}">${own*S.levLevel-h.cost>=0?'+':'−'}${money(Math.abs(own*S.levLevel-h.cost))}</b></div>`:''}</div>
-      <p class="hint" id="fHint"></p>
-      <button class="btn buy" id="fGoTrade" style="width:100%;margin-top:10px"></button>
-    </div>
-  </div>
-  <div class="grid2" style="margin-top:10px">
-    <section class="block"><h2>Recent 3× trades</h2>${recent.length?`<ul class="list">${recent.map(t=>`<li class="trade">${tk(S.byId[t.player_id])}<div class="grow">${fundSlip(t).replace('INDEX @','3X @')}</div></li>`).join('')}</ul>`:'<p class="muted">Nobody has traded the 3× fund yet.</p>'}</section>
-    <section class="block"><h2>Who holds it</h2>${holders.length?`<ul class="list">${holders.map(x=>{ const o=S.byId[x.owner_id]; return `<li>${tk(o)}<span>${esc(o?.display_name)}</span><span class="num" style="margin-left:auto">${x.shares} sh</span></li>`; }).join('')}</ul>`:'<p class="muted">Nobody owns it yet. Be the first.</p>'}</section>
-  </div>`;
-}
 function fundSlip(t){ const list=TRADE_SCRAWL[t.side]; return `<div class="oslip"><div><b>${t.side==='buy'?'BUY':'SELL'} ${t.shares} INDEX @ ${Number(t.price).toFixed(2)}</b><span class="scr">${t.side==='buy'?'whole market, baby.':list[Number(t.id)%list.length]}</span></div><span class="t">${esc(stampTime(t.created_at))}</span></div>`; }
 function bindFund(){
   if(!fundOn() && S.ui.side==='buy') S.ui.side='sell';
@@ -1426,30 +1501,6 @@ function bindFund(){
     const { data, error } = await busy(go, S.ui.side==='buy'?'Buying…':'Selling…', ()=>sb.rpc('trade_index',{ p_league:S.active, p_side:S.ui.side, p_shares:n }));
     if(error){ toast(msgOf(error), true); upd(); return; }
     toast(`${S.ui.side==='buy'?'Bought':'Sold'} ${n} INDEX at ${money(data.price)}`, false, {title:'Order filled', scrawl: S.ui.side==='buy'?'whole market, baby.':'cashed out!'}); S.ui.qty=1;
-    await loadAll(); render(); };
-  upd();
-}
-function bindLev(){
-  if(!levOn() && S.ui.side==='buy') S.ui.side='sell';
-  const q=$('#fqty'), go=$('#fGoTrade'), R=rulesOf(S.league), price=S.levLevel;
-  const own=()=>myLev()?.shares||0;
-  const fresh=()=>(S.levTrades||[]).filter(t=>t.player_id===S.me.id && t.side==='buy' && Date.now()-new Date(t.created_at)<R.hold_hours*3600e3).reduce((a,t)=>a+t.shares,0);
-  const sellable=()=>Math.max(0, own()-fresh());
-  const maxBuy=()=>Math.max(0,Math.min(1000, Math.floor(S.me.cash/(price*(1+R.fee/100))), levCap()-own()));
-  const upd=()=>{ const n=Math.floor(Number(q.value)), side=S.ui.side; S.ui.qty=n||1; const gross=r2((n||0)*price), fee=feeOf(gross), total=side==='buy'?r2(gross+fee):r2(gross-fee); $('#fTotal').textContent=money(total);
-    let msg='', ok=n>=1 && n<=1000;
-    if(side==='buy'){ if(!levOn()){ ok=false; msg='The 3× fund is switched off in this league.'; } else if(total>S.me.cash){ ok=false; msg=`You have ${money(S.me.cash)} cash.`; } else if(own()+n>levCap()){ ok=false; msg=`This league's limit: ${levCap()} shares of the 3× fund.`; } else msg=`Cash after: ${money(S.me.cash-total)}`; }
-    else { if(n>own()){ ok=false; msg= own()?`You own ${own()} shares.`:"You don't own any of the 3× fund yet."; } else if(n>sellable()){ ok=false; msg=`In this league, shares can be sold ${R.hold_hours} hours after you buy them. You can sell ${sellable()} now.`; } else msg=`Cash after: ${money(S.me.cash+total)}`; }
-    if(ok && fee) msg=`Fee ${money(fee)} (${R.fee}%). ${msg}`;
-    const wait=myCooldownLeft(); if(ok && wait>0){ ok=false; msg=`Next trade in ${wait} s. This league allows one trade every ${R.cooldown} s.`; cooldownRetick(go, upd); }
-    $('#fHint').textContent=msg; go.disabled=!ok; go.className='btn '+side; go.textContent=`${side==='buy'?'Buy':'Sell'} ${n||0} 3X`; };
-  q.addEventListener('input', upd);
-  for(const b of document.querySelectorAll('[data-fq]')) b.onclick=()=>{ const v=b.dataset.fq; q.value = v==='max' ? (S.ui.side==='buy'?maxBuy():sellable()) || 1 : Math.max(1,(Math.floor(Number(q.value))||0)+Number(v)); upd(); };
-  for(const b of document.querySelectorAll('[data-fside]')) b.onclick=()=>{ S.ui.side=b.dataset.fside; renderView(); };
-  go.onclick = async ()=>{ const n=Math.floor(Number(q.value));
-    const { data, error } = await busy(go, S.ui.side==='buy'?'Buying…':'Selling…', ()=>sb.rpc('trade_lev',{ p_league:S.active, p_side:S.ui.side, p_shares:n }));
-    if(error){ toast(msgOf(error), true); upd(); return; }
-    toast(`${S.ui.side==='buy'?'Bought':'Sold'} ${n} 3X at ${money(data.price)}`, false, {title:'Order filled', scrawl: S.ui.side==='buy'?'triple or nothing.':'cashed out!'}); S.ui.qty=1;
     await loadAll(); render(); };
   upd();
 }
@@ -2048,7 +2099,7 @@ function viewLeague(){
     ${boss?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><a class="btn" href="#lset">League settings</a><button class="btn ghost" id="lCode">New invite code</button><button class="btn ghost" id="lManage" aria-pressed="${!!manage}">${manage?'Done managing':'Manage players'}</button></div>`:''}</div>
    ${(()=>{ const r=rulesOf(L), k=presetOf(r); return `<div class="panel"><h2 style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">House rules ${rulesBadge(r)}</h2>
      <p class="hint" style="margin-top:0">${k?PRESETS[k].blurb:'The commissioner has set custom limits for this league.'}</p>
-     <dl class="rules">${RULE_KEYS.map(x=>`<div><dt>${RULE_INFO[x].label}</dt><dd>${ruleText(x, r[x])}</dd></div>`).join('')}<div><dt>Index fund</dt><dd>${L.rule_index_fund===false?'closed to new buys':'open'}</dd></div><div><dt>3X index fund</dt><dd>${L.rule_lev_fund?'open':'off'}</dd></div>${REGS.map(([k,t])=>`<div><dt>${t}</dt><dd>${regOn(L,k)?'on':'off'}</dd></div>`).join('')}<div><dt>Chart extras</dt><dd>${(f=>f.length?esc(f.join(', ')):'none')(FEATURES.filter(([k])=>feat(k)).map(([,t])=>t))}</dd></div></dl>
+     <dl class="rules">${RULE_KEYS.map(x=>`<div><dt>${RULE_INFO[x].label}</dt><dd>${ruleText(x, r[x])}</dd></div>`).join('')}<div><dt>Index fund</dt><dd>${L.rule_index_fund===false?'closed to new buys':'open'}</dd></div><div><dt>Leveraged funds</dt><dd>${(S.levFunds||[]).length} listed, up to ${fmtMult(maxLev(L))}×${regPreset(L)==='chaos'?(L.allow_player_funds!==false?'; players can create their own':'; commissioner only'):''}</dd></div>${REGS.map(([k,t])=>`<div><dt>${t}</dt><dd>${regOn(L,k)?'on':'off'}</dd></div>`).join('')}<div><dt>Chart extras</dt><dd>${(f=>f.length?esc(f.join(', ')):'none')(FEATURES.filter(([k])=>feat(k)).map(([,t])=>t))}</dd></div></dl>
      ${S.leagueLog.length?`<h3 style="font-size:15px;margin:14px 0 4px">Rule changes</h3><ul class="past" style="list-style:none;padding:0;margin:0;font-size:13px;display:grid;gap:6px">${S.leagueLog.slice(0,4).map(g=>`<li>${esc(g.summary)} <span class="muted">· ${ago(g.created_at)}</span></li>`).join('')}</ul>`:''}</div>`; })()}
    </div>
   </div>
@@ -2173,8 +2224,12 @@ function viewLeagueSettings(){
      ${strict?'':'<button class="btn primary" id="sRegs" style="margin-top:10px">Save fair-play rules</button>'}</section>
    <section class="panel"><h2>Index funds</h2>
      ${sw('sFund', L.rule_index_fund!==false, 'Index fund', 'Players can buy one share that follows the whole league. Closing it stops new buys; holders can still sell.')}
-     ${sw('sLev', !!L.rule_lev_fund, '3X index fund', `High risk: moves 3 times as much as the index, both ways. On by default in Chaos leagues, off in others. Lists at P$100 the first time it's turned on. Position limit ${Math.max(10,Math.floor(r.position_cap/4))} shares.`)}
      <button class="btn primary" id="sFunds" style="margin-top:10px">Save funds</button></section>
+   <section class="panel"><h2>Leveraged funds</h2>
+     <p class="hint" style="margin-top:0">Up to ${fmtMult(maxLev(L))}× in ${esc(preName)} leagues${pre==='chaos'?'':'. ETFs on player stocks are Chaos-only'}. New funds list at P$100.</p>
+     ${(S.levFunds||[]).length?`<ul class="list">${S.levFunds.map(f=>`<li>${levChip(f)}<span class="nm">${esc(f.name)}</span><span class="num muted" style="margin-left:auto">${money(f.price)}</span><button type="button" class="btn small ghost" data-levtoggle="${f.id}">${f.open?'Close':'Reopen'}</button></li>`).join('')}</ul>`:'<p class="muted">None yet.</p>'}
+     <button class="btn" data-levcreate style="margin-top:10px">Create a leveraged fund</button>
+     ${pre==='chaos'?sw('sPlayers', L.allow_player_funds!==false, 'Players can create their own', 'Anyone in the league can list leveraged index funds and leveraged ETFs on any player stock, up to 999999×.')+'<button class="btn primary" id="sPlayersSave" style="margin-top:10px">Save</button>':''}</section>
   </div>`;
 }
 function bindLeagueSettings(){
@@ -2186,10 +2241,12 @@ function bindLeagueSettings(){
     const { data, error } = await busy(rg, 'Saving…', ()=>sb.rpc('set_regulations',{ p_league:L.id, p_quiet_file:v('quiet_file'), p_quiet_buy:v('quiet_buy'), p_own_cap:v('own_cap'), p_lev_quiet:v('lev_quiet') }));
     if(error){ toast(msgOf(error), true); return; }
     toast(data?.changed?'Fair-play rules saved. Everyone in the league sees the change.':'Nothing changed.'); await loadAll(); render(); };
-  const fb=$('#sFunds'); if(fb) fb.onclick=async()=>{ const f=$('#sFund').checked, l=$('#sLev').checked; let changed=false;
+  for(const b of document.querySelectorAll('[data-levtoggle]')) b.onclick=async()=>{ const f=S.levById[Number(b.dataset.levtoggle)]; const { error } = await busy(b, '…', ()=>sb.rpc('set_lev_open',{ p_fund:f.id, p_open:!f.open })); if(error){ toast(msgOf(error), true); return; } await loadAll(); render(); };
+  const ps=$('#sPlayersSave'); if(ps) ps.onclick=async()=>{ const on=$('#sPlayers').checked; if(on===(L.allow_player_funds!==false)){ toast('Nothing changed.'); return; } const { error } = await busy(ps, 'Saving…', ()=>sb.rpc('set_player_funds',{ p_league:L.id, p_on:on })); if(error){ toast(msgOf(error), true); return; } toast('Saved. Everyone in the league sees the change.'); await loadAll(); render(); };
+  const fb=$('#sFunds'); if(fb) fb.onclick=async()=>{ const f=$('#sFund').checked; let changed=false;
     try{ await busy(fb, 'Saving…', async()=>{
       if(f!==(L.rule_index_fund!==false)){ const x=await sb.rpc('set_index_fund',{ p_league:L.id, p_on:f }); if(x.error) throw x.error; changed=true; }
-      if(l!==!!L.rule_lev_fund){ const x=await sb.rpc('set_lev_fund',{ p_league:L.id, p_on:l }); if(x.error) throw x.error; changed=true; } return {}; }); }
+      return {}; }); }
     catch(e){ toast(msgOf(e), true); return; }
     toast(changed?'Funds updated. Everyone in the league sees the change.':'Nothing changed.'); await loadAll(); render(); };
 }
@@ -2653,7 +2710,7 @@ function bindView(r){
   if(r==='leagues') bindHub();
   if(r==='admin') bindAdmin();
   if(r==='fund') bindFund();
-  if(r==='lev') bindLev();
+  if(r.startsWith('lev-')) bindLevFund(r.slice(4));
   if(r==='lset') bindLeagueSettings();
   if(r==='settings') bindSettings();
   for(const b of document.querySelectorAll('[data-copy]')) b.onclick=async()=>{ try{ await navigator.clipboard.writeText(S.league.code); toast('Invite code copied'); }catch{ toast('Copy failed. The code is '+S.league.code, true); } };
@@ -2799,7 +2856,8 @@ async function hostLoad(lid){
   S.holdings=(data.holdings||[]).filter(h=>S.byId[h.owner_id]).map(h=>({...h, shares:Number(h.shares), cost:Number(h.cost)}));
   S.events=(data.events||[]).slice().reverse().map(e=>({...e, assignment:asgTitle(e.assignment, e.subject), old_price:Number(e.old_price), new_price:Number(e.new_price), move_pct:Number(e.move_pct), t:new Date(e.created_at).getTime()}));
   S.trades=(data.trades||[]).map(t=>({...t, price:Number(t.price), total:Number(t.total)}));
-  loadLev(data.index_events, data.lev_holdings, data.lev_trades);
+  loadLev(data.lev_funds, data.lev_events, data.lev_holdings, data.lev_trades);
+  { let lv=100; for(const e of data.index_events||[]) lv*=Number(e.factor); S.idxLevel=r2(lv); }
   const sv={}; for(const s of data.standings||[]) sv[s.id]={cash:Number(s.cash), stock:Number(s.stock_value), nw:Number(s.net_worth)};
   S.standings={};
   for(const p of S.players){ // use the league_standings view, or work it out from holdings if it's missing
@@ -2889,10 +2947,10 @@ function hostMarket(){
    <div class="w"><h3>Top gainers <span class="muted" style="font-weight:500">· 7 days</span></h3>${gainRow(topGain,'No gainers this week.')}</div>
    <div class="w full"><h3>League index</h3><div style="display:flex;gap:14px;align-items:baseline;flex-wrap:wrap"><div class="v">${money(idxNow)}</div><div class="s ${cls(idxChg)}">${pct(idxChg)} this week</div><a class="btn small" href="${esc(hostHref(L.id,'index'))}" style="margin-left:auto">Open the index</a></div>
     ${idx.length>1 ? chartFig(idx, 150, 'League index over time') : '<p class="hint">The average price of every stock. It starts moving once someone files a grade.</p>'}</div>
-   ${L.rule_lev_fund || (S.levHold||[]).length ? `<div class="w full"><h3 style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${LEV_TK} 3X index fund ${L.rule_lev_fund?'':'<span class="tag off">Closed to new buys</span>'}</h3><div style="display:flex;gap:14px;align-items:baseline;flex-wrap:wrap"><div class="v">${money(S.levLevel)}</div><div class="s ${cls(levChange7())}">${pct(levChange7())} this week</div><span class="s muted" style="margin-left:auto">${(S.levHold||[]).reduce((a,h)=>a+h.shares,0)} shares held</span><a class="btn small" href="${esc(hostHref(L.id,'lev'))}">Open the 3X fund</a></div>
-    ${chartFig(levPts(), 150, '3X fund price over time')}</div>` : `<div class="w full"><h3>${LEV_TK} 3X index fund</h3><p class="hint">Off in this league. The owner can turn it on in League settings.</p></div>`}
+
   </div>
   ${heatmapHTML(p=>esc(hostHref(L.id,'stock',p.ticker)))}
+  ${levTableHTML(true)}
   <section class="block"><h2>All stocks</h2>${rows?`<div class="scroll"><table>
    <thead><tr><th>Player</th><th class="hide-s">Trend</th><th class="n">Price</th><th class="n">7 days</th><th class="n hide-s">Shares held</th><th class="n hide-s">Net worth</th></tr></thead>
    <tbody>${rows}</tbody></table></div><p class="hint">Select a stock to see its chart, holdings and trades.</p>`:'<p class="muted">Nobody has listed in this league yet.</p>'}</section>`;
@@ -2913,14 +2971,15 @@ function hostIndex(){
    <section class="block"><h2>Biggest drivers</h2>${top.length?`<ul class="list">${top.map(([t,m])=>{ const sp=S.byTk[t]; return `<li>${sp?`<a href="${esc(hostHref(L.id,'stock',t))}" style="text-decoration:none;color:inherit" class="who">${tk(sp)}<span class="nm">${esc(sp.display_name)}</span></a>`:`<span>${esc(t)}</span>`}<span class="pill ${cls(m)}" style="margin-left:auto">${pctT(m)}</span></li>`; }).join('')}</ul><p class="hint">Total index points each stock has added or taken away.</p>`:'<p class="muted">No moves yet.</p>'}</section>
   </div>`;
 }
-function hostLev(){
-  const L=S.league, p=levPseudo(), c=levChange7(), all=(S.levLevel/100-1)*100, link=s=>esc(hostHref(L.id,'stock',s.ticker));
-  const holders=(S.levHold||[]).filter(x=>x.shares>0).sort((a,b)=>b.shares-a.shares), tot=holders.reduce((a,x)=>a+x.shares,0), recent=(S.levTrades||[]).slice(0,25);
-  return `<div class="head"><p style="margin:0"><a href="#host">All leagues</a> / <a href="${esc(hostHref(L.id))}">${esc(L.name)}</a> / 3X fund</p>
-    <h1 style="margin-top:8px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">${LEV_TK} 3X index fund ${L.rule_lev_fund?'':'<span class="tag off">Off</span>'}</h1>
-    <p>Moves 3 times as much as the index fund, both ways. Never below P$5.${L.lev_since?` Listed ${esc(ago(L.lev_since))}.`:' Not listed yet: it lists at P$100 the first time it is turned on.'}</p></div>
-  <div class="stat"><div>Price<b>${money(S.levLevel)}</b></div><div>7 days<b class="${cls(c)}">${pct(c)}</b></div><div>Since listing<b class="${cls(all)}">${pct(all)}</b></div><div>Shares held<b>${tot}</b></div></div>
-  ${statsStrip(p)}${pcHTML(LEV, '3X fund chart')}
+function hostLev(id){
+  id=Number(id); const f=S.levById?.[id]; if(!f) return `<div class="head"><h1>That leveraged fund isn't here</h1><p><a href="${esc(hostHref(S.league.id))}">Back to the market</a></p></div>`; const pid='LEV:'+id;
+  const L=S.league, p=levPseudoOf(pid), c=levChangeOf(id), all=(f.price/100-1)*100, link=s=>esc(hostHref(L.id,'stock',s.ticker));
+  const holders=(S.levPos||[]).filter(x=>x.fund_id===id && x.shares>0).sort((a,b)=>b.shares-a.shares), tot=holders.reduce((a,x)=>a+x.shares,0), recent=(S.levTrades||[]).filter(t=>t.fund_id===id).slice(0,25);
+  return `<div class="head"><p style="margin:0"><a href="#host">All leagues</a> / <a href="${esc(hostHref(L.id))}">${esc(L.name)}</a> / ${esc(f.name)}</p>
+    <h1 style="margin-top:8px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">${levChip(f)} ${esc(f.name)} ${f.open?'':'<span class="tag off">Closed</span>'}</h1>
+    <p>Moves ${fmtMult(f.mult)} times as much as ${esc(levWhat(f))}, both ways. Never below P$5. Listed ${esc(ago(f.created_at))}${f.creator_player&&S.byId[f.creator_player]?` by ${esc(S.byId[f.creator_player].ticker)}`:''}.</p></div>
+  <div class="stat"><div>Price<b>${money(f.price)}</b></div><div>7 days<b class="${cls(c)}">${pct(c)}</b></div><div>Since listing<b class="${cls(all)}">${pct(all)}</b></div><div>Shares held<b>${tot}</b></div></div>
+  ${statsStrip(p)}${pcHTML(pid, f.name+' chart')}
   <div class="grid2" style="margin-top:10px">
    <section class="block"><h2>Recent 3X trades</h2>${recent.length?`<ul class="list">${recent.map(t=>{ const o=S.byId[t.player_id]; return `<li>${o?`<a href="${link(o)}" style="text-decoration:none;color:inherit" class="who">${tk(o)}</a>`:''}<span>${t.side==='buy'?'Bought':'Sold'} ${t.shares} @ ${money(t.price)}</span><span class="num muted" style="margin-left:auto">${esc(ago(t.created_at))}</span></li>`; }).join('')}</ul>`:'<p class="muted">No trades yet.</p>'}</section>
    <section class="block"><h2>Who holds it</h2>${holders.length?`<ul class="list">${holders.map(x=>{ const o=S.byId[x.owner_id]; return `<li><a href="${link(o)}" style="text-decoration:none;color:inherit" class="who">${tk(o)}<span>${esc(o?.display_name)}</span></a><span class="num" style="margin-left:auto">${x.shares} sh</span></li>`; }).join('')}</ul>`:'<p class="muted">Nobody owns it yet.</p>'}</section>
@@ -2993,7 +3052,7 @@ function hostRender(){
   if(!H.key || !H.data){ v.innerHTML=hostGate(); bindHostGate(); return; }
   if(!lid) v.innerHTML=hostOverview();
   else if(!S.league || !sameId(S.league.id, lid)) v.innerHTML=`<div class="head"><h1>That league isn't here anymore</h1><p><a href="#host">Back to all leagues</a></p></div>`;
-  else v.innerHTML = sub==='tools' ? viewAdminLeague(S.league.id) : sub==='stock' ? hostStock(arg) : sub==='index' ? hostIndex() : sub==='lev' ? hostLev() : sub==='standings' ? hostStandings() : sub==='activity' ? hostActivity() : hostMarket();
+  else v.innerHTML = sub==='tools' ? viewAdminLeague(S.league.id) : sub==='stock' ? hostStock(arg) : sub==='index' ? hostIndex() : sub==='lev' ? hostLev(arg) : sub==='standings' ? hostStandings() : sub==='activity' ? hostActivity() : hostMarket();
   for(const t of v.querySelectorAll('table.stack')){ const hs=[...t.querySelectorAll('thead th')].map(th=>th.textContent); for(const tr of t.querySelectorAll('tbody tr')) [...tr.cells].forEach((c,i)=>c.dataset.l=hs[i]||''); }
   mountCharts(); enhanceTables(v);
   for(const tr of v.querySelectorAll('[data-go]')){ tr.onclick=()=>location.hash=tr.dataset.go; tr.onkeydown=e=>{ if(e.key==='Enter') location.hash=tr.dataset.go; }; }
