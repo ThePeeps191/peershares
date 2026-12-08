@@ -3519,7 +3519,7 @@ let q=0; new MutationObserver(()=>{ if(!q) q=requestAnimationFrame(()=>{ q=0; if
 setInterval(()=>{ if(!el.classList.contains('open')) draw(); },3000);
 /* sit just under the header + ticker tape; once that scrolls away, stick 10px from the top */
 let diPosQ=0; function place(){ diPosQ=0; if(el.classList.contains('bottom')){ el.style.top=''; return; }
-  const hs=[...document.querySelectorAll('header.top')].filter(h=>h.offsetParent!==null), b=hs.length?Math.max(...hs.map(h=>h.getBoundingClientRect().bottom)):0;
+  const hs=[...document.querySelectorAll('header.top, #adminBar, .adminbar')].filter(h=>h.offsetParent!==null), b=hs.length?Math.max(...hs.map(h=>h.getBoundingClientRect().bottom)):0;
   el.style.top=Math.max(10,Math.round(b+8))+'px'; }
 const placeSoon=()=>{ if(!diPosQ) diPosQ=requestAnimationFrame(place); };
 addEventListener('scroll',placeSoon,{passive:true}); addEventListener('resize',placeSoon); setInterval(place,1000);
