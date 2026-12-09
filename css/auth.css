@@ -18,4 +18,4 @@
 .hp{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
 .authcard{background:var(--card);border-radius:28px;padding:26px clamp(18px,3vw,30px) 28px;box-shadow:var(--lift)}
 @media(max-width:820px){.auth-l{display:contents}.auth .wordmark{order:1}.auth .tagline{order:2;margin:-14px 0 0}.authcard{order:3}.auth .lede{order:4;margin:6px 0 0}.auth .wall{order:5;margin-top:0}.auth .slips{order:6}
- .auth{grid-template-columns:minmax(0,1fr);min-height:0;padding-top:28px;gap:20px}.wall{margin-top:20px}.wall
+ .auth{grid-template-columns:minmax(0,1fr);min-height:0;padding-top:28px;gap:20px}.wall{margin-top:20px}}
