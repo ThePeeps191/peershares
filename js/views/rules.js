@@ -1,5 +1,5 @@
 /* ---------- RULES ---------- */
-function viewRules(){
+function viewRules() {
   return `<div class="head"><h1>The prospectus</h1><p>Your grades are your stock. The game rewards getting better, not being the smartest person in class.</p></div>
   <div class="grid2"><div style="max-width:66ch">
    <h2 style="margin-top:10px">Your price</h2>
@@ -15,8 +15,16 @@ function viewRules(){
    <p>Your first mark in a subject sets your usual for it, and only the drift counts that time. Under the standard “Fair play” rules, one filing can at most triple your price or cut it to a third, grades can lift it at most +300% (×4) in any 24 hours, and no price falls below P$5. Your usual never drops below 50%, so tanking marks on purpose can't set up an easy jump. And only marks that move your price in at least one of your leagues update your usual: filings past a league's daily limit are still recorded, but they don't change it.</p>
    <h2 style="margin-top:26px">Bigger tests move more</h2>
    <table class="nosort" style="max-width:620px"><thead><tr><th>Type</th><th class="n">Weight</th><th class="n">100% on a 75% usual</th><th class="n">90% on an 88% usual</th><th class="n">82% on a 98% usual</th><th class="n">5th 100% in a row</th></tr></thead><tbody>
-    ${Object.keys(KIND).map(k=>{ const w=WEIGHTS[k], cell=g=>{ const r=cappedMove(g.raw,1,200); return `<td class="n ${cls(r)}">${mult(r)}</td>`; };
-      return `<tr><td>${KIND[k]}</td><td class="n">×${w}</td>${cell(gradeMove(100,75,8,1,w,0))}${cell(gradeMove(90,88,5,1,w,0))}${cell(gradeMove(82,98,5,1,w,0))}${cell(gradeMove(100,99.7,5,1,w,5))}</tr>`; }).join('')}
+    ${Object.keys(KIND)
+      .map((k) => {
+        const w = WEIGHTS[k],
+          cell = (g) => {
+            const r = cappedMove(g.raw, 1, 200);
+            return `<td class="n ${cls(r)}">${mult(r)}</td>`;
+          };
+        return `<tr><td>${KIND[k]}</td><td class="n">×${w}</td>${cell(gradeMove(100, 75, 8, 1, w, 0))}${cell(gradeMove(90, 88, 5, 1, w, 0))}${cell(gradeMove(82, 98, 5, 1, w, 0))}${cell(gradeMove(100, 99.7, 5, 1, w, 5))}</tr>`;
+      })
+      .join('')}
    </tbody></table>
    <p class="hint">Fair-play rules, before the bounce. “Usual swing” here is 8 points for the 75% student and 5 for the others.</p>
    <h2 style="margin-top:26px">House rules</h2>
@@ -35,17 +43,26 @@ function viewRules(){
    <h2 style="margin-top:26px">Getting paid</h2>
    <p><b>Dividends:</b> every Friday at the closing bell, each stock pays its shareholders out of its earnings. Earnings are hidden, and they grow with how strong the student is across all their classes, so a student on 100s pays far more per share than one on 70s. You only ever see dividends as a <b>yield</b>: the payout as a share of the price. If a stock's price runs far ahead of the student's marks, its yield drops; if a strong student's price crashes, its yield jumps, and that's a bargain. You're paid on shares you've held since Thursday's close, and the price drops by the dividend after it's paid, like a real ex-dividend date. Under Fair play, half of earnings are paid out; your league can set 0% to 100%.</p>
    <p><b>Honesty bonus:</b> every filing earns P$20, even a bad mark. Hiding bad grades doesn't pay.</p>
-   <p><b>Study bonus:</b> pick a session from ${STUDY_MIN} to ${STUDY_MAX} minutes. Finish it to earn P$${STUDY_RATE} a minute in each of your leagues, plus a finish bonus that grows with the length (up to +50% for a 2-hour session) and a streak bonus of +5% for each session you finish in a row, up to +25%. Give up early and you get P$${STUDY_RATE/2} a minute for the time you put in, but your streak resets. Bonuses cover up to ${STUDY_CAP} minutes a day. The timer only runs while the PeerShares tab is open and in front.</p>
+   <p><b>Study bonus:</b> pick a session from ${STUDY_MIN} to ${STUDY_MAX} minutes. Finish it to earn P$${STUDY_RATE} a minute in each of your leagues, plus a finish bonus that grows with the length (up to +50% for a 2-hour session) and a streak bonus of +5% for each session you finish in a row, up to +25%. Give up early and you get P$${STUDY_RATE / 2} a minute for the time you put in, but your streak resets. Bonuses cover up to ${STUDY_CAP} minutes a day. The timer only runs while the PeerShares tab is open and in front.</p>
    <h2 style="margin-top:26px">Privacy and fair play</h2>
    <p>Your actual scores are visible only to you. In Settings you can also hide your trades, holdings, classes and study sessions from other players; they'll see which of these you've hidden, but never the details. League-mates see the subject, the type and how much your price moved. You can file up to 30 marks in 24 hours; each league decides how many of those move its prices (8 under Fair play). You get one typo fix per filing within the hour, so enter real marks. It's an honour system, and the whole league is trusting your numbers.</p>
    <p>Sign up with a username and password, with no email or school info, or continue with Google. If you use Google, PeerShares keeps your Google email for signing in, but other players only ever see the username you pick. Names, mottos and league names are checked for rude words. PeerShares money is pretend and can't be bought or cashed out.</p>
   </div>
-  ${(()=>{ const a=gradeMove(100,75,8,1,1.25,0), ra=cappedMove(a.raw,1,200), fa=r2(100*Math.exp(ra)), pk=r2(fa*Math.exp(GM.OVER*ra));
-     const s=[1,2,3,4,5,6,7,8,9,10].map(n=>{ const g=gradeMove(100,99.7,5,1,1.25,n); return cappedMove(g.raw,1,200); }), tot=Math.exp(s.reduce((x,y)=>x+y,0));
-     return `<div class="panel"><h2>Example: the comeback</h2><p>Your usual Science mark is <b>75%</b> and you normally swing about 8 points either way. You get <b>100%</b> on a test.</p>
-   <p>That's 25 points above your usual, ${(25/8).toFixed(1)} of your normal swings: a big surprise.<br>Surprise: <b class="up">${pctT(lpct(a.core))}</b><br>Drift for a mark above 80%: <b class="up">${pctT(lpct(a.drift))}</b><br>Together that's ${pctT(lpct(a.raw))}, which the Fair play ×3 limit smooths to <b class="up">${pctT(lpct(ra))}</b>.</p>
+  ${(() => {
+    const a = gradeMove(100, 75, 8, 1, 1.25, 0),
+      ra = cappedMove(a.raw, 1, 200),
+      fa = r2(100 * Math.exp(ra)),
+      pk = r2(fa * Math.exp(GM.OVER * ra));
+    const s = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => {
+        const g = gradeMove(100, 99.7, 5, 1, 1.25, n);
+        return cappedMove(g.raw, 1, 200);
+      }),
+      tot = Math.exp(s.reduce((x, y) => x + y, 0));
+    return `<div class="panel"><h2>Example: the comeback</h2><p>Your usual Science mark is <b>75%</b> and you normally swing about 8 points either way. You get <b>100%</b> on a test.</p>
+   <p>That's 25 points above your usual, ${(25 / 8).toFixed(1)} of your normal swings: a big surprise.<br>Surprise: <b class="up">${pctT(lpct(a.core))}</b><br>Drift for a mark above 80%: <b class="up">${pctT(lpct(a.drift))}</b><br>Together that's ${pctT(lpct(a.raw))}, which the Fair play ×3 limit smooths to <b class="up">${pctT(lpct(ra))}</b>.</p>
    <p>Your fair value goes from P$100.00 to about <b>${money(fa)}</b>. The market overshoots first, to around ${money(pk)} or higher in the next few hours, then bounces back down and settles near ${money(fa)} within a day or so.</p>
    <h2 style="margin-top:22px">Example: the streak</h2><p>Your usual is <b>99.7%</b> and you get <b>100%</b> on ten tests in a row.</p>
    <p>Each one is barely a surprise, but the streak bonus compounds: the 1st adds ${pctT(lpct(s[0]))}, the 5th ${pctT(lpct(s[4]))}, the 10th ${pctT(lpct(s[9]))}. Together that's <b class="up">×${tot.toFixed(2)}</b>. One 88% in the middle resets the streak and drops the stock by about 40%.</p>
-   <h2 style="margin-top:22px">Example: dividends</h2><p>A top student and an average one each pay a dividend on Friday. The top student's earnings are about 5 times bigger. If both stocks cost the same, the top student's yield is 5 times higher. If the top student's price has already run up 5 times, both yields are the same.</p></div></div>`; })()}`;
+   <h2 style="margin-top:22px">Example: dividends</h2><p>A top student and an average one each pay a dividend on Friday. The top student's earnings are about 5 times bigger. If both stocks cost the same, the top student's yield is 5 times higher. If the top student's price has already run up 5 times, both yields are the same.</p></div></div>`;
+  })()}`;
 }

@@ -1,0 +1,16 @@
+{
+  "name": "peershares",
+  "private": true,
+  "description": "PeerShares: a stock market where the stocks are your grades. Static site, no build step.",
+  "scripts": {
+    "serve": "python3 -m http.server 8000",
+    "format": "prettier --write \"js/**/*.js\" \"css/**/*.css\"",
+    "format:check": "prettier --check \"js/**/*.js\" \"css/**/*.css\"",
+    "lint": "eslint js"
+  },
+  "devDependencies": {
+    "eslint": "^9.39.1",
+    "globals": "^16.5.0",
+    "prettier": "^3.6.2"
+  }
+}
