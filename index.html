@@ -691,11 +691,24 @@ let sb = null;
 try { sb = window.supabase.createClient(SB_URL, SB_KEY, { auth:{ flowType:'pkce' } }); }
 catch(e){ $('#boot').textContent = 'Could not load PeerShares. Check your internet connection and refresh.'; }
 
-/* Admin view sandbox: reads are live, writes never leave the page */
-const ADMIN_READS = new Set(['host_snapshot','am_i_admin','my_account','league_flags','league_staff_list','my_flags']);
-const ADMIN_BLOCK = { data:null, error:{ message:'Admin view: nothing was posted. This sandbox is read-only, so the game is unchanged.' } };
+/* Admin view sandbox: reads are live. Admin and moderation controls really run (the database checks who may use each one).
+   Player gameplay (trading, filing, voting, joining, your own profile) stays blocked here: in admin view it would act as YOUR
+   account, not the player you're viewing, so it never leaves the page. */
+const ADMIN_READS = new Set(['host_snapshot','am_i_admin','my_account','league_flags','league_staff_list','my_flags','can_inspect','short_interest','admin_overview','admin_feedback','admin_find_league','admin_league_view','list_public_leagues','school_leagues','my_subjects']);
+const ADMIN_WRITES = new Set([
+  // cheat judging and corrections
+  'mark_cheat','clear_cheat','admin_reverse_trade','admin_void_filing','admin_set_player',
+  // site-wide admin
+  'admin_set_lockdown','admin_delete_league','admin_delete_account','admin_feedback_status',
+  // league moderation
+  'kick_player','unban_player','answer_request','set_lev_open',
+  // league settings (only work if you're the admin or that league's commissioner)
+  'set_league_rules','set_market_rules','set_trade_rules','set_regulations','set_bears','set_player_funds','set_index_fund',
+  'set_staff_inspect','set_chart_features','set_google_only','set_league_password','set_max_players','set_league_school',
+  'update_league','new_invite_code','create_lev_fund']);
+const ADMIN_BLOCK = { data:null, error:{ message:'Admin view: player actions like trading, filing and voting are off here, because they would act as your own account, not the player you\'re viewing. Nothing was posted.' } };
 if(sb){ const _rpc=sb.rpc.bind(sb), _from=sb.from.bind(sb);
-  sb.rpc=(fn, args, opts)=> (typeof H!=='undefined' && H.on && !ADMIN_READS.has(fn)) ? Promise.resolve(ADMIN_BLOCK) : _rpc(fn, args, opts);
+  sb.rpc=(fn, args, opts)=> (typeof H!=='undefined' && H.on && !ADMIN_READS.has(fn) && !ADMIN_WRITES.has(fn)) ? Promise.resolve(ADMIN_BLOCK) : _rpc(fn, args, opts);
   sb.from=(t)=>{ const q=_from(t); if(typeof H!=='undefined' && H.on) for(const m of ['insert','update','upsert','delete']) q[m]=()=>{ const r=Promise.resolve(ADMIN_BLOCK); const ch={then:(a,b)=>r.then(a,b), select:()=>ch, eq:()=>ch, single:()=>ch, maybeSingle:()=>ch, in:()=>ch, match:()=>ch}; return ch; }; return q; }; }
 const S = { session:null, uid:null, mine:[], leagues:{}, myStand:{}, active:null, me:null, league:null,
   players:[], requests:[], bans:[], leagueLog:[], myRequests:[], isAdmin:false, subj:{subjects:[], suggested:[]}, mateSubjects:{}, admin:null, byId:{}, byTk:{}, standings:{}, holdings:[], events:[], trades:[], payouts:[], grades:[], baselines:[], sessions:[], assignments:[], petitions:[], myVotes:{}, publicLeagues:[],
@@ -730,6 +743,12 @@ const hiddenList = p => (p?.hidden||[]).map(k=>HIDE_LBL[k]).filter(Boolean);
 const andJoin = a => a.length<2 ? (a[0]||'') : a.slice(0,-1).join(', ')+' and '+a[a.length-1];
 const LOCK = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
 const lockTag = p => { const h=hiddenList(p); return h.length ? ` <span class="tag" title="${esc(p.display_name)} has ${esc(andJoin(h))} hidden">${LOCK}${h.length>1?'Private':esc(h[0][0].toUpperCase()+h[0].slice(1))+' hidden'}</span>` : ''; };
+const RISK_HEAD = '<p><b>⚠️ This can let players make huge, unfair gains or break the league.</b></p>';
+const riskConfirm = (title, lines, ok='Yes, change it') => new Promise(res=>{ const d=$('#dlg'); let done=false;
+  const h=()=>{ d.removeEventListener('close',h); if(!done) res(false); }; d.addEventListener('close',h);
+  dialog({ title, ok, body: RISK_HEAD+`<ul>${lines.map(l=>`<li>${esc(l)}</li>`).join('')}</ul><p class="hint">Everyone in the league sees the change.</p>`, onOk:()=>{ done=true; res(true); } }); });
+// two-press warning for actions already inside a dialog: first press shows it, second press goes ahead
+const riskGate = (key, lines) => { if(riskGate._k===key) { riskGate._k=null; return; } riskGate._k=key; throw new Error('⚠️ This can let players make huge, unfair gains or break the league. '+lines.join(' ')+' Press the button again to confirm.'); };
 const msgOf = e => (e && (e.message || e.error_description || e.msg)) || 'Something went wrong. Try again.';
 const swatchHTML = (name, cur) => `<div class="swatches">${HUES.map(h=>`<label aria-label="Colour ${h}"><input type="radio" name="${name}" value="${h}" ${h===cur?'checked':''}><span style="--h:${h}"></span></label>`).join('')}</div>`;
 const iconHTML = (name, cur) => `<div class="icons">${Object.keys(ICONS).map(k=>`<label aria-label="${k}"><input type="radio" name="${name}" value="${k}" ${k===cur?'checked':''}><span>${icon(k)}</span></label>`).join('')}</div>`;
@@ -880,7 +899,7 @@ const regPreset = L => presetOf(rulesOf(L)) || 'custom';
 const regOn = (L,k) => { const pre=regPreset(L); if(pre==='strict') return true; const v=L?.['reg_'+k]; return v==null ? pre!=='chaos' : !!v; };
 const levCap = () => Math.max(10, Math.floor(rulesOf(S.league).position_cap/4));
 const maxLev = L => ({chaos:999999, strict:3}[regPreset(L)] ?? 5);
-const playersMayCreate = L => regPreset(L)==='chaos' && L?.allow_player_funds!==false;
+const playersMayCreate = L => regPreset(L)==='chaos' && L?.allow_player_funds===true;
 const canCreateLev = L => !!S.me && regPreset(L)==='chaos' && (playersMayCreate(L) || isCommish());
 const fmtMult = m => { const n=Number(m); return isBig(n) ? abbr(n) : n>=1000 ? Math.round(n).toLocaleString() : String(Math.round(n*100)/100); };
 const levChip = f => `<span class="tk idx" style="background:#ff9800;color:#000">${fmtMult(f.mult)}X</span>`;
@@ -1498,7 +1517,7 @@ function levTableHTML(host){
     <tbody>${body}${none}</tbody>${foot}</table></div>
     <p class="hint">Leveraged funds move a multiple of what they follow, both ways. They can drop fast. Prices never go below P$5.</p></section>`;
 }
-function createLevDialog(){ const L=S.league, chaos=regPreset(L)==='chaos', max=maxLev(L);
+function createLevDialog(){ riskGate._k=null; const L=S.league, chaos=regPreset(L)==='chaos', max=maxLev(L);
   dialog({ title:'Create a leveraged product', ok:'List it at P$100',
     body:`<label for="lvKind">What should it follow?</label><select id="lvKind"><option value="index">The whole league (index fund)</option>${chaos?S.players.map(p=>`<option value="${esc(p.id)}">${esc(p.ticker)}: ${esc(p.display_name)}</option>`).join(''):''}</select>
       <div id="lvNameRow"><label for="lvName">Fund name</label><input type="text" id="lvName" maxlength="40" placeholder="Moon Mission Fund"></div>
@@ -1506,7 +1525,8 @@ function createLevDialog(){ const L=S.league, chaos=regPreset(L)==='chaos', max=
       <label for="lvMult">Leverage</label><input type="number" id="lvMult" min="1.01" max="${max}" step="0.01" value="${Math.min(3,max)}" inputmode="decimal">
       <p class="hint">More than 1× and up to ${fmtMult(max)}× in this league. Moves that many times what it follows, both ways. Price never goes below P$5.</p>`,
     onOpen:()=>{ const k=$('#lvKind'), sync=()=>{ const st=k.value!=='index'; $('#lvNameRow').hidden=st; const n=$('#lvNameNote'); n.hidden=!st; if(st) n.textContent=`It'll be called "${S.byId[k.value]?.ticker} Leveraged ETF".`; }; k.onchange=sync; sync(); },
-    onOk: async()=>{ const k=$('#lvKind').value, st=k!=='index';
+    onOk: async()=>{ const k=$('#lvKind').value, st=k!=='index', mv=Number($('#lvMult').value);
+      { const w=[]; if(mv>5) w.push(`${fmtMult(mv)}× is far beyond Fair play's 5× cap; a single grade filing can move this fund's price enormously.`); if(st) w.push('An ETF on a player stock lets that player (or their friends) profit from moving their own grades.'); if(w.length) riskGate('lev:'+k+':'+mv, w); }
       const { data, error } = await sb.rpc('create_lev_fund',{ p_league:L.id, p_kind:st?'stock':'index', p_stock:st?k:null, p_name:st?null:$('#lvName').value, p_mult:Number($('#lvMult').value) });
       if(error) throw error; toast(`${data.name} is listed at P$100.`, false, {title:'New fund listed', scrawl:'to the moon?'}); await loadAll(); location.hash='#lev-'+data.id; render(); } });
 }
@@ -1544,7 +1564,7 @@ function viewLevFund(id){
 }
 function bindLevFund(id){
   id=Number(id); const f=S.levById?.[id]; if(!f) return;
-  const tg=$('#lvToggle'); if(tg) tg.onclick=async()=>{ const { error } = await busy(tg, 'Saving…', ()=>sb.rpc('set_lev_open',{ p_fund:id, p_open:!f.open })); if(error){ toast(msgOf(error), true); return; } await loadAll(); render(); };
+  const tg=$('#lvToggle'); if(tg) tg.onclick=async()=>{ if(!f.open && Number(f.mult)>maxLev(S.league) && !await riskConfirm('Reopen a fund above the cap?', [`${f.name} is ${fmtMult(f.mult)}×, above this league\'s ${fmtMult(maxLev(S.league))}× cap.`, 'Players could buy into it again and make or lose huge amounts.'], 'Reopen it')) return; const { error } = await busy(tg, 'Saving…', ()=>sb.rpc('set_lev_open',{ p_fund:id, p_open:!f.open })); if(error){ toast(msgOf(error), true); return; } await loadAll(); render(); };
   if(!f.open && S.ui.side==='buy') S.ui.side='sell';
   const q=$('#fqty'), go=$('#fGoTrade'), R=rulesOf(S.league), price=f.price;
   const own=()=>myLevPos(id)?.shares||0;
@@ -2289,7 +2309,7 @@ function viewLeague(){
     ${boss?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><a class="btn" href="#lset">League settings</a><button class="btn ghost" id="lCode">New invite code</button><button class="btn ghost" id="lManage" aria-pressed="${!!manage}">${manage?'Done managing':'Manage players'}</button></div>`:S.staffOf[S.active]?'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><a class="btn" href="#lset">League settings</a></div>':''}</div>
    ${(()=>{ const r=rulesOf(L), k=presetOf(r); return `<div class="panel"><h2 style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">House rules ${rulesBadge(r)}</h2>
      <p class="hint" style="margin-top:0">${k?PRESETS[k].blurb:'The commissioner has set custom limits for this league.'}</p>
-     <dl class="rules">${RULE_KEYS.map(x=>`<div><dt>${RULE_INFO[x].label}</dt><dd>${ruleText(x, r[x])}</dd></div>`).join('')}<div><dt>Index fund</dt><dd>${L.rule_index_fund===false?'closed to new buys':'open'}</dd></div><div><dt>Leveraged funds</dt><dd>${(S.levFunds||[]).length} listed, up to ${fmtMult(maxLev(L))}×${regPreset(L)==='chaos'?(L.allow_player_funds!==false?'; players can create their own':'; commissioner only'):''}</dd></div>${REGS.map(([k,t])=>`<div><dt>${t}</dt><dd>${regOn(L,k)?'on':'off'}</dd></div>`).join('')}<div><dt>Chart extras</dt><dd>${(f=>f.length?esc(f.join(', ')):'none')(FEATURES.filter(([k])=>feat(k)).map(([,t])=>t))}</dd></div></dl>
+     <dl class="rules">${RULE_KEYS.map(x=>`<div><dt>${RULE_INFO[x].label}</dt><dd>${ruleText(x, r[x])}</dd></div>`).join('')}<div><dt>Index fund</dt><dd>${L.rule_index_fund===false?'closed to new buys':'open'}</dd></div><div><dt>Leveraged funds</dt><dd>${(S.levFunds||[]).length} listed, up to ${fmtMult(maxLev(L))}×${regPreset(L)==='chaos'?(L.allow_player_funds===true?'; players can create their own':'; commissioner only'):''}</dd></div>${REGS.map(([k,t])=>`<div><dt>${t}</dt><dd>${regOn(L,k)?'on':'off'}</dd></div>`).join('')}<div><dt>Chart extras</dt><dd>${(f=>f.length?esc(f.join(', ')):'none')(FEATURES.filter(([k])=>feat(k)).map(([,t])=>t))}</dd></div></dl>
      ${S.leagueLog.length?`<h3 style="font-size:15px;margin:14px 0 4px">Rule changes</h3><ul class="past" style="list-style:none;padding:0;margin:0;font-size:13px;display:grid;gap:6px">${S.leagueLog.slice(0,4).map(g=>`<li>${esc(g.summary)} <span class="muted">· ${ago(g.created_at)}</span></li>`).join('')}</ul>`:''}</div>`; })()}
    </div>
   </div>
@@ -2425,7 +2445,7 @@ function viewLeagueSettings(){
      <p class="hint" style="margin-top:0">Up to ${fmtMult(maxLev(L))}× in ${esc(preName)} leagues${pre==='chaos'?'':'. ETFs on player stocks are Chaos-only'}. New funds list at P$100.</p>
      ${(S.levFunds||[]).length?`<ul class="list">${S.levFunds.map(f=>`<li>${levChip(f)}<span class="nm">${esc(f.name)}</span><span class="num muted" style="margin-left:auto">${money(f.price)}</span><button type="button" class="btn small ghost" data-levtoggle="${f.id}">${f.open?'Close':'Reopen'}</button></li>`).join('')}</ul>`:'<p class="muted">None yet.</p>'}
      <button class="btn" data-levcreate style="margin-top:10px">Create a leveraged fund</button>
-     ${pre==='chaos'?sw('sPlayers', L.allow_player_funds!==false, 'Players can create their own', 'Anyone in the league can list leveraged index funds and leveraged ETFs on any player stock, up to 999999×.')+'<button class="btn primary" id="sPlayersSave" style="margin-top:10px">Save</button>':''}</section>
+     ${pre==='chaos'?sw('sPlayers', L.allow_player_funds===true, 'Players can create their own', 'Anyone in the league can list leveraged index funds and leveraged ETFs on any player stock, up to 999999×.')+'<button class="btn primary" id="sPlayersSave" style="margin-top:10px">Save</button>':''}</section>
    <section class="panel"><h2>Bear positions</h2>
      <p class="hint" style="margin-top:0">${strict?'Strict leagues never allow bear positions. Switch the house rules to another preset to offer them.':esc(bearRulesText(bearRules(L)))+(pre==='chaos'?' On by default in Chaos leagues.':' Off until you turn it on.')}</p>
      ${sw('sBears', bearRules(L).on, 'Allow bear positions', 'Players can bet that someone else\'s stock will fall, risking only what they put up. Nobody sees who holds them. Turning this off stops new ones; open ones stay until they close or expire.', strict)}
@@ -2446,13 +2466,14 @@ function bindLeagueSettings(){
   $('#sRules')?.addEventListener('click', ()=>rulesDialog(S.league));
   $('#sExtras')?.addEventListener('click', ()=>featuresDialog(S.league));
   const rg=$('#sRegs'); if(rg) rg.onclick=async()=>{ const v=k=>$('#reg-'+k).checked;
+    { const off=REGS.filter(([k])=>regOn(L,k) && !v(k)); if(off.length && !await riskConfirm('Turn off fair-play protections?', off.map(([k,t,d])=>`${t} turns off. Right now: ${d}`).concat(['Players could pump and dump their own stock or trade around their own grade filings.']), 'Turn them off')) return; }
     const { data, error } = await busy(rg, 'Saving…', ()=>sb.rpc('set_regulations',{ p_league:L.id, p_quiet_file:v('quiet_file'), p_quiet_buy:v('quiet_buy'), p_own_cap:v('own_cap'), p_lev_quiet:v('lev_quiet') }));
     if(error){ toast(msgOf(error), true); return; }
     toast(data?.changed?'Fair-play rules saved. Everyone in the league sees the change.':'Nothing changed.'); await loadAll(); render(); };
-  for(const b of document.querySelectorAll('[data-levtoggle]')) b.onclick=async()=>{ const f=S.levById[Number(b.dataset.levtoggle)]; const { error } = await busy(b, '…', ()=>sb.rpc('set_lev_open',{ p_fund:f.id, p_open:!f.open })); if(error){ toast(msgOf(error), true); return; } await loadAll(); render(); };
+  for(const b of document.querySelectorAll('[data-levtoggle]')) b.onclick=async()=>{ const f=S.levById[Number(b.dataset.levtoggle)]; if(!f.open && Number(f.mult)>maxLev(L) && !await riskConfirm('Reopen a fund above the cap?', [`${f.name} is ${fmtMult(f.mult)}×, above this league\'s ${fmtMult(maxLev(L))}× cap.`, 'Players could buy into it again and make or lose huge amounts.'], 'Reopen it')) return; const { error } = await busy(b, '…', ()=>sb.rpc('set_lev_open',{ p_fund:f.id, p_open:!f.open })); if(error){ toast(msgOf(error), true); return; } await loadAll(); render(); };
   const si=$('#sInspectSave'); if(si) si.onclick=async()=>{ const on=$('#sInspect').checked; if(on===!!L.staff_inspect){ toast('Nothing changed.'); return; } const { error } = await busy(si, 'Saving…', ()=>sb.rpc('set_staff_inspect',{ p_league:L.id, p_on:on })); if(error){ toast(msgOf(error), true); return; } toast(on?'Player reports are on for you and your co-leagues.':'Player reports are off.'); S.inspectKey=null; await loadAll(); render(); };
-  const bs=$('#sBearsSave'); if(bs) bs.onclick=async()=>{ const on=$('#sBears').checked; if(on===bearRules(L).on){ toast('Nothing changed.'); return; } const { error } = await busy(bs, 'Saving…', ()=>sb.rpc('set_bears',{ p_league:L.id, p_on:on })); if(error){ toast(msgOf(error), true); return; } toast('Saved. Everyone in the league sees the change.'); await loadAll(); render(); };
-  const ps=$('#sPlayersSave'); if(ps) ps.onclick=async()=>{ const on=$('#sPlayers').checked; if(on===(L.allow_player_funds!==false)){ toast('Nothing changed.'); return; } const { error } = await busy(ps, 'Saving…', ()=>sb.rpc('set_player_funds',{ p_league:L.id, p_on:on })); if(error){ toast(msgOf(error), true); return; } toast('Saved. Everyone in the league sees the change.'); await loadAll(); render(); };
+  const bs=$('#sBearsSave'); if(bs) bs.onclick=async()=>{ const on=$('#sBears').checked; if(on===bearRules(L).on){ toast('Nothing changed.'); return; } if(on && !await riskConfirm('Allow bear positions?', ['Players can secretly bet that someone else\'s stock will fall.', regPreset(L)==='chaos'?'In Chaos leagues there are no limits on size, count or length.':'Limits for this preset still apply.', 'Players could team up to profit from a friend filing a bad grade on purpose.'], 'Allow bears')) return; const { error } = await busy(bs, 'Saving…', ()=>sb.rpc('set_bears',{ p_league:L.id, p_on:on })); if(error){ toast(msgOf(error), true); return; } toast('Saved. Everyone in the league sees the change.'); await loadAll(); render(); };
+  const ps=$('#sPlayersSave'); if(ps) ps.onclick=async()=>{ const on=$('#sPlayers').checked; if(on===(L.allow_player_funds===true)){ toast('Nothing changed.'); return; } if(on && !await riskConfirm('Let players create leveraged funds?', ['Anyone in the league can list funds up to 999999×, including ETFs on their own stock.', 'One grade filing could swing a fund\'s price enormously and wreck or inflate balances.', 'You can close or delete funds afterwards, but trades already made stay.'], 'Let players create funds')) return; const { error } = await busy(ps, 'Saving…', ()=>sb.rpc('set_player_funds',{ p_league:L.id, p_on:on })); if(error){ toast(msgOf(error), true); return; } toast('Saved. Everyone in the league sees the change.'); await loadAll(); render(); };
   const fb=$('#sFunds'); if(fb) fb.onclick=async()=>{ const f=$('#sFund').checked; let changed=false;
     try{ await busy(fb, 'Saving…', async()=>{
       if(f!==(L.rule_index_fund!==false)){ const x=await sb.rpc('set_index_fund',{ p_league:L.id, p_on:f }); if(x.error) throw x.error; changed=true; }
@@ -2460,7 +2481,7 @@ function bindLeagueSettings(){
     catch(e){ toast(msgOf(e), true); return; }
     toast(changed?'Funds updated. Everyone in the league sees the change.':'Nothing changed.'); await loadAll(); render(); };
 }
-function generalDialog(){ const L=S.league;
+function generalDialog(){ riskGate._k=null; const L=S.league;
     dialog({ title:'Name, colour and joining', ok:'Save settings',
       body:`<label for="lName">League name</label><input type="text" id="lName" maxlength="40" value="${esc(L.name)}">
         <label for="lDesc">Description (optional)</label><input type="text" id="lDesc" maxlength="140" value="${esc(L.description||'')}" placeholder="Grade 8 homeroom. Study hard, trade harder.">
@@ -2470,11 +2491,12 @@ function generalDialog(){ const L=S.league;
         <label class="toggle"><input type="checkbox" id="lGoog" ${L.google_only?'checked':''}> Google accounts only: new players must sign in with Google</label>
         <p class="hint">Players already in the league stay, whatever account they use.</p>
         <p class="hint">Starting cash (${money(L.start_cash)}) is set when a league starts and can't change.</p>`,
-      onOk: async()=>{ const { error } = await sb.rpc('update_league',{ p_league:L.id, p_name:$('#lName').value, p_description:$('#lDesc').value, p_hue:Number(radio('lhue')??L.hue), p_is_public:$('#lPub').checked, p_require_approval:$('#lAppr').checked });
+      onOk: async()=>{ { const w=[]; if($('#lPub').checked && !$('#lAppr').checked && (L.require_approval || !L.is_public)) w.push('Anyone can find and join instantly, including alt accounts that can be used to pump stocks or dump cash onto one player.'); if(w.length) riskGate('gen:'+L.id, w); }
+      const { error } = await sb.rpc('update_league',{ p_league:L.id, p_name:$('#lName').value, p_description:$('#lDesc').value, p_hue:Number(radio('lhue')??L.hue), p_is_public:$('#lPub').checked, p_require_approval:$('#lAppr').checked });
         if(error) throw error;
         if($('#lGoog').checked!==!!L.google_only){ const g=await sb.rpc('set_google_only',{ p_league:L.id, p_on:$('#lGoog').checked }); if(g.error) throw g.error; } toast('League settings saved'); await loadAll(); render(); } });
 }
-function rulesDialog(L){
+function rulesDialog(L){ riskGate._k=null;
   dialog({ title:`House rules for ${L.name}`, ok:'Save rules',
     body:`<p>Pick a preset or tune each limit. Every change is posted to the league, so players always know the rules they're playing under.</p>${rulesFields(rulesOf(L))}<p class="hint">Index funds and fair-play rules are on the League settings page.</p>`,
     onOpen: ()=>{ bindRulesFields();
@@ -2485,6 +2507,13 @@ function rulesDialog(L){
         $('#rBlurb').textContent='Screenshot leagues always use Strict rules. You can still change max players, market settings, trading and the index fund.'; } },
     onOk: async()=>{ const r=readRules(); checkRules(r);
       if(L.school_id && presetOf(r)==='chaos') throw new Error('School leagues can\'t use Chaos rules. Keep every limit within Fair play, or unlink the school in League settings first.');
+      { const from=regPreset(L), to=presetOf(r), cur=rulesOf(L), lines=[];
+        const nm=k=>PRESETS[k]?.name||k;
+        if(from!==to) lines.push(`Your league changes from ${nm(from)} to ${nm(to)}.`+({chaos:' Leveraged funds can go up to 999999×, leveraged ETFs on player stocks are allowed, bear positions turn on unless you\'ve turned them off, player reports switch off, and players can create funds if that\'s on.', fair:' Leveraged funds are capped at 5×.', strict:' Leveraged funds are capped at 3×; bear positions are off.'}[to]||'')+' Existing funds above the new cap stay listed until you close them.');
+        const up=['grade_scale','filings_day','move_cap','daily_cap','position_cap','dividend'], down=['hold_hours','cooldown','fee'];
+        const loose=[...up.filter(k=>Number(r[k])>Number(cur[k])), ...down.filter(k=>Number(r[k])<Number(cur[k]))];
+        if(loose.length) lines.push('Looser limits: '+loose.map(k=>`${RULE_INFO[k].label} ${ruleText(k,cur[k])} → ${ruleText(k,r[k])}`).join('; ')+'.');
+        if(lines.length) riskGate('rules:'+L.id+':'+JSON.stringify(r), lines); }
       const { data, error } = await sb.rpc('set_league_rules', rulesArgs(L.id, r)); if(error) throw error;
       const cur=rulesOf(L); if(MARKET_KEYS.some(k=>Number(r[k])!==Number(cur[k]))){ const m=await sb.rpc('set_market_rules',{ p_league:L.id, p_baseline_n:Math.round(r.baseline_n), p_noise_pct:r.noise_pct, p_noise_hours:r.noise_hours }); if(m.error) throw m.error; data.changed=true; }
       if(TRADE_KEYS.some(k=>Number(r[k])!==Number(cur[k]))){ const t=await sb.rpc('set_trade_rules',{ p_league:L.id, p_cooldown:Math.round(r.cooldown), p_fee:r.fee }); if(t.error) throw t.error; data.changed=true; }
@@ -2566,13 +2595,14 @@ async function bindHub(){
     if(!(cash>=1000 && cash<=1000000) || cash!==Math.round(cash)) return $('#nErr').textContent='Starting cash must be a whole number from P$1,000 to P$1,000,000.';
     const L={ p_name:name, p_description:$('#nDesc').value.trim()||null, p_hue:Number(radio('nhue')||215), p_is_public:$('#nPub').checked, p_start_cash:cash, p_require_screenshot:$('#nShot').checked };
     if(L.p_require_screenshot && !S.subj?.home_verified_at){ $('#nErr').textContent='Screenshot leagues need your PowerSchool homepage scanned first.'; return homeDialog(); }
+    (async()=>{ if(!L.p_require_screenshot && $('#nRules')?.value==='chaos' && !await riskConfirm('Start a Chaos league?', ['Leveraged funds can go up to 999999×, including ETFs on player stocks.', 'Bear positions are on with no limits, and there are no caps on filings, price moves or position size.', 'Players can make or lose absurd amounts quickly. Fair play is the standard choice.'], 'Make it Chaos')) return;
     joinDialog('Your stock in '+name, `You'll run ${esc(name)} as its commissioner and start with ${money(L.p_start_cash)} cash.`,
       async a=>{ const pre=L.p_require_screenshot?'strict':($('#nRules')?.value||'fair'), goog=$('#nGoog')?.checked;
         const r=await sb.rpc('create_league',{ ...L, p_display_name:a.p_display_name, p_ticker:a.p_ticker, p_player_hue:a.p_player_hue, p_icon:a.p_icon, p_motto:a.p_motto });
         if(!r.error && goog){ const g=await sb.rpc('set_google_only',{ p_league:r.data.league_id, p_on:true }); if(g.error) toast(`League made, but Google-only didn't save: ${msgOf(g.error)}`, true); }
         if(r.error || pre==='fair') return r;
         const x=await sb.rpc('set_league_rules', rulesArgs(r.data.league_id, PRESETS[pre])); if(x.error) toast(`League made, but the rules didn't save: ${msgOf(x.error)}`, true);
-        return r; }); });
+        return r; }); })(); });
   // public list loads after first paint
   const { data } = await sb.rpc('list_public_leagues');
   const pubs = (data||[]).map(l=>({...l, start_cash:Number(l.start_cash)})).sort((a,b)=>b.members-a.members); // most players first
@@ -3566,6 +3596,7 @@ function createSchoolLeague(school){
     onOk: async()=>{ const name=$('#csN').value.trim(), cash=Number($('#csC').value), pre=$('#csR').value;
       if(name.length<2) throw new Error('Give your league a name.');
       if(!(cash>=1000 && cash<=1000000) || cash!==Math.round(cash)) throw new Error('Starting cash must be a whole number from P$1,000 to P$1,000,000.');
+      if(pre==='chaos') riskGate('newchaos:'+name, ['Chaos allows leveraged funds up to 999999× (including ETFs on player stocks), unlimited bear positions, and no caps on filings, price moves or position size.']);
       const L={ p_name:name, p_description:$('#csD').value.trim()||null, p_hue:Number(HUES[Math.floor(Math.random()*HUES.length)]), p_is_public:$('#csP').checked, p_start_cash:cash, p_require_screenshot:false };
       setTimeout(()=>joinDialog('Your stock in '+name, `You'll run ${esc(name)} as its commissioner and start with ${money(cash)} cash.`,
         async a=>{ const r=await sb.rpc('create_league',{ ...L, p_display_name:a.p_display_name, p_ticker:a.p_ticker, p_player_hue:a.p_player_hue, p_icon:a.p_icon, p_motto:a.p_motto });
