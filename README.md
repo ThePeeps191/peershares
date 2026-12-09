@@ -1,1 +1,76 @@
-# wallstreetgrades
+# PeerShares
+
+A stock market where the stocks are your grades. Each player is a stock; filing a mark moves
+their price based on how it compares to their own usual score, friends invest pretend money
+(P$) in each other, and leagues compete on net worth. See [PRODUCT.md](PRODUCT.md) for the
+product and [DESIGN.md](DESIGN.md) for the visual design.
+
+The site is plain static files with **no build step**: GitHub Pages serves this folder as-is.
+The backend is a Supabase project (Postgres, auth, realtime, one sign-up edge function).
+
+## Run it locally
+
+```sh
+npm run serve        # or: python3 -m http.server 8000
+```
+
+Then open <http://localhost:8000>. Any static server works. Prefer a server over opening
+`index.html` from disk: Google sign-in has to redirect back to an `http(s)` address.
+
+The local copy talks to the **real** Supabase project, with real players. Use your own
+account, and don't test sign-ups, trades or filings against other people's leagues.
+
+## Layout
+
+```
+index.html            markup only, plus a tiny inline script that applies the saved theme before first paint
+PeerShares.jpg        logo / favicon
+css/                  one stylesheet per area, linked from <head> in cascade order
+js/
+  core/               config + constants, formatting helpers, Supabase client + app state (S), small UI helpers
+  auth.js             log in / sign up
+  data.js             loading league + personal data from Supabase
+  app.js              boot, header/nav, live price bubble, routing (location.hash -> view)
+  charts.js           price charts (candles, line, area, bars)
+  views/              one file per page: market, stock, portfolio, file (a grade), study, league,
+                      rules, admin, settings, host (read-only admin market view), schools (onboarding)
+  features/           things used across pages: key statistics, sortable tables, tutorial, help
+                      button, admin player inspector, dashboard widgets, floating price bubble
+  main.js             start-up: decides between the admin view and normal sign-in, then boots
+supabase/             SQL migrations that have been applied to the database by hand
+```
+
+### How the scripts fit together
+
+The files in `js/` are **classic scripts that share one global scope** (no modules, no
+bundler). A `const` or `function` declared at the top level of one file can be used from any
+other file. Two rules follow from that:
+
+1. **Order matters.** `index.html` loads them in a fixed order and `main.js` loads last, so
+   by the time the app boots every function exists. Code that runs immediately when a file
+   loads may only use things declared in that file or an earlier one.
+2. **Top-level names must be unique across all files.** `npm run lint` catches clashes and
+   undefined names.
+
+To add a file, create it under `js/` and add a `<script src="...">` line in `index.html`
+before `js/main.js`. To add a stylesheet, add a `<link>` in `<head>`; later files win ties in
+the cascade.
+
+## Tooling (optional)
+
+Only needed for editing; the site itself never uses it.
+
+```sh
+npm install
+npm run lint           # ESLint (catches undefined names, typos, dead code)
+npm run format         # Prettier for js/ and css/
+npm run format:check
+```
+
+## Deploying
+
+Push to `main`; GitHub Pages publishes the folder. Pages caches files for about ten minutes,
+so right after a deploy a visitor's browser may briefly mix old and new files; a refresh fixes it.
+
+Database changes are not deployed from here. Write them as a file in `supabase/` and run
+them in the Supabase SQL editor.

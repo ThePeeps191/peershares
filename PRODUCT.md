@@ -20,7 +20,7 @@ The price is driven by self-improvement against your own baseline, not by absolu
 
 ## Operating Context
 
-- Hosted as a single static `index.html` (plus `PeerShares.jpg` logo) on a free static host (GitHub Pages), backed by a Supabase project (Postgres, auth, realtime, one edge function for sign-up).
+- Hosted as static files (`index.html`, `css/`, `js/`, `PeerShares.jpg` logo; no build step) on a free static host (GitHub Pages), backed by a Supabase project (Postgres, auth, realtime, one edge function for sign-up).
 - Accounts are username + password only; no emails or school info are collected.
 - Leagues: up to 5 per account, private (invite code) or public; each league is a separate economy. A commissioner (league creator) manages settings and can remove players.
 - Grades are filed under shared assignments created by players; assignments close 5 days after creation; one filing per person per assignment; one filing moves the player's stock in every league.
@@ -30,7 +30,7 @@ The price is driven by self-improvement against your own baseline, not by absolu
 
 - Core screens: login/sign-up, leagues hub, market (league index chart, movers, all stocks), stock page (price chart, trade panel, earnings reports, shareholders), portfolio, file a grade (assignment board + filing panel), study timer, league (standings, invite code, settings, activity feed), how it works.
 - Pretend currency "P$". Prices start at P$100; starting cash P$5,000 / 10,000 / 25,000 per league.
-- Must run as one self-contained HTML file loading only CDN libraries (supabase-js) and Google Fonts.
+- Must run as plain static files with no build step, loading only CDN libraries (supabase-js) and Google Fonts.
 - Light and dark appearance follow the device setting.
 
 ## Brand Commitments

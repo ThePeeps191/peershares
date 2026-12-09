@@ -33,10 +33,7 @@ try{ const P=JSON.parse(localStorage.getItem('ps_prefs'))||{}, d=document.docume
 </head>
 <body>
 
-<!-- ===== CONTROLS ===== -->
-
-<!-- ===== AUTH ===== -->
-
+<!-- ===== AUTH: log in / sign up ===== -->
 <section id="auth" class="auth" hidden>
  <div class="auth-l">
   <h1 class="wordmark"><img src="PeerShares.jpg" alt="" onerror="this.remove()">PeerShares</h1>
@@ -77,10 +74,7 @@ try{ const P=JSON.parse(localStorage.getItem('ps_prefs'))||{}, d=document.docume
  </div>
 </section>
 
-<!-- ===== PICKERS (colour + icon) ===== -->
-
-<!-- ===== APP SHELL ===== -->
-
+<!-- ===== APP SHELL: header, nav, ticker tape; views render into #view ===== -->
 <div id="app" hidden>
  <div class="adminbar" id="adminBar" hidden>
   <span class="hbadge">Admin view · read-only</span>
@@ -108,7 +102,6 @@ try{ const P=JSON.parse(localStorage.getItem('ps_prefs'))||{}, d=document.docume
 </div>
 
 <!-- ===== ADMIN MARKET VIEW (read only; index.html#host, admins only) ===== -->
-
 <div id="host" hidden>
  <header class="top">
   <div class="bar">
@@ -124,18 +117,12 @@ try{ const P=JSON.parse(localStorage.getItem('ps_prefs'))||{}, d=document.docume
  <main class="wrap"><div id="hView" tabindex="-1"></div></main>
 </div>
 
-<!-- ===== LIVE ACTIVITY (signature) ===== -->
-
-<!-- ===== SHARED VIEW STYLES ===== -->
-
-<!-- ===== STUDY ===== -->
-
 <!-- ===== DIALOG + NOTIFICATIONS ===== -->
-
 <dialog id="dlg"><form method="dialog" id="dlgForm"><h2 id="dlgTitle"></h2><div id="dlgBody"></div><p class="err" id="dlgErr" role="alert"></p><div class="dlg-actions"><button class="btn ghost" value="cancel" id="dlgCancel">Cancel</button><button class="btn primary" value="ok" id="dlgOk">OK</button></div></form></dialog>
 <div class="toasts" id="toasts" aria-live="polite" popover="manual"></div>
 <p class="boot" id="boot">Opening the market…</p>
 
+<!-- ===== SCRIPTS: classic scripts sharing one global scope; order matters (see README) ===== -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
 <script src="js/core/config.js"></script>
 <script src="js/core/format.js"></script>
