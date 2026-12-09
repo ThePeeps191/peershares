@@ -160,7 +160,8 @@ function drawChart(fig, obs = S.observers) {
     const legend = (c, hover) => {
       if (!leg) return;
       const col = c.c >= c.o ? PC.up : PC.down,
-        ch = c.o ? (c.c / c.o - 1) * 100 : 0;
+        // in % mode the candles are already % changes from the first open, so compare the levels they stand for
+        ch = asPct ? ((100 + c.c) / (100 + c.o) - 1) * 100 : c.o ? (c.c / c.o - 1) * 100 : 0;
       const when = hover
         ? ` · ${esc(iv === '1D' ? new Date(c.t).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' }) : new Date(c.t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric' }))}`
         : '';
@@ -574,7 +575,7 @@ function pcDraw(box, obs) {
           : '')
       );
     }).join('');
-    if (dayH != null) {
+    if (feat('daylevels') && dayH != null) {
       s +=
         `<line x1="${L}" x2="${W - R}" y1="${y(dayH)}" y2="${y(dayH)}" stroke="${PC.up}" stroke-dasharray="2 3" opacity=".7"/><text x="${L + 4}" y="${y(dayH) - 4}" font-size="10" fill="${PC.up}">Day high ${fmt(dayH)}</text>` +
         `<line x1="${L}" x2="${W - R}" y1="${y(dayL)}" y2="${y(dayL)}" stroke="${PC.down}" stroke-dasharray="2 3" opacity=".7"/><text x="${L + 4}" y="${y(dayL) + 12}" font-size="10" fill="${PC.down}">Day low ${fmt(dayL)}</text>`;
