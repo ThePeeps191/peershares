@@ -265,9 +265,7 @@ function renderLive(full) {
   if (!full && box.querySelector('.lv:not(.study)')) return;
   const me = S.me,
     c = change7(me),
-    st = S.myStand[S.active] || {},
-    open = !!S.ui.liveOpen,
-    nw = S.standings[me.id]?.nw ?? st.nw;
+    open = !!S.ui.liveOpen;
   box.innerHTML = `<div class="lv" data-open="${open}">
     <button type="button" class="lv-row" id="lvBtn" aria-expanded="${open}" aria-controls="lvX">${tk(me)}<span class="lv-name muted">You</span><span class="lv-p">${money(me.price)}</span><span class="lv-c ${cls(c)}">${pct(c)}<span class="lv-wk">this week</span></span>${bigSpark(me.id)}</button>
     <div class="lv-x" id="lvX"><div>

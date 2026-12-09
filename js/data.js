@@ -143,16 +143,14 @@ async function loadLeague() {
       bear: Number(s.bear_value || 0),
     };
   S.holdings = (q[2].data || []).filter((h) => S.byId[h.owner_id]).map((h) => ({ ...h, cost: Number(h.cost) }));
-  S.events = (q[3].data || [])
-    .reverse()
-    .map((e) => ({
-      ...e,
-      assignment: asgTitle(e.assignment, e.subject),
-      old_price: Number(e.old_price),
-      new_price: Number(e.new_price),
-      move_pct: Number(e.move_pct),
-      t: new Date(e.created_at).getTime(),
-    }));
+  S.events = (q[3].data || []).reverse().map((e) => ({
+    ...e,
+    assignment: asgTitle(e.assignment, e.subject),
+    old_price: Number(e.old_price),
+    new_price: Number(e.new_price),
+    move_pct: Number(e.move_pct),
+    t: new Date(e.created_at).getTime(),
+  }));
   S.trades = (q[4].data || []).map((t) => ({ ...t, price: Number(t.price), total: Number(t.total) }));
   S.payouts = (q[5].data || []).map((p) => ({ ...p, amount: Number(p.amount) }));
   S.requests = q[6].data || [];

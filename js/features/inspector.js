@@ -485,13 +485,11 @@
     )}</div>
     <div class="pi-card"><h3>Value of stocks they own, over time</h3>${A.pts.length > 1 ? chartFig(A.pts, 200, 'Holdings value', false) : '<p class="empty">No trades yet.</p>'}<p class="note">Rebuilt from their trades and each stock's price at the time. Cash isn't included.</p></div>
     <div class="pi-card"><h3>Grade filings: price move per filing</h3>${bars(
-      A.filings
-        .slice(-40)
-        .map((e) => ({
-          v: e.move_pct,
-          l: `${dt(e.t)} ${e.subject || ''}${e.event === 'correction' ? ' (correction)' : ''}`,
-          c: e.event === 'correction' ? '#ff9f0a' : null,
-        })),
+      A.filings.slice(-40).map((e) => ({
+        v: e.move_pct,
+        l: `${dt(e.t)} ${e.subject || ''}${e.event === 'correction' ? ' (correction)' : ''}`,
+        c: e.event === 'correction' ? '#ff9f0a' : null,
+      })),
       { fmt: (v) => (v > 0 ? '+' : '') + pnum(v, 1) + '%', signed: true },
     )}<p class="note">Orange bars are corrections.</p></div>
     <div class="pi-card"><h3>Trading per day, last 30 active days</h3>${bars(

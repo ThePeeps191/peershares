@@ -7,14 +7,6 @@ function viewStock(ticker) {
     ev = S.events.filter((e) => e.player_id === p.id),
     c = change7(p),
     all = (p.price / 100 - 1) * 100;
-  const pts = ev
-    .filter((e) => e.event !== 'study')
-    .map((e) => ({
-      t: e.t,
-      v: e.new_price,
-      label: eventLabel(e),
-      m: /^(filing|correction)$/.test(e.event) ? e.move_pct : undefined,
-    }));
   const holders = S.holdings.filter((h) => h.stock_id === p.id && h.shares > 0).sort((a, b) => b.shares - a.shares);
   const totalSh = holders.reduce((a, h) => a + h.shares, 0);
   const h = holding(S.me.id, p.id),

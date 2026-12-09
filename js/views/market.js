@@ -29,16 +29,6 @@ function viewMarket() {
       <td class="n hide-s">${h ? h.shares : '–'}</td></tr>`;
     })
     .join('');
-  const mv = (arr) =>
-    arr.length
-      ? `<ul class="list">${arr.map(({ p, c }) => `<li><a href="#stock-${esc(p.ticker)}" style="text-decoration:none;color:inherit" class="who">${tk(p)}<span class="nm">${esc(p.display_name)}</span></a><span class="pill ${cls(c)}" style="margin-left:auto">${pct(c)}</span></li>`).join('')}</ul>`
-      : '<p class="muted">No movement yet.</p>';
-  const gainers = movers.filter((x) => x.c > 0.004).slice(0, 3),
-    losers = movers
-      .filter((x) => x.c < -0.004)
-      .reverse()
-      .slice(0, 1);
-  const gl = [...gainers.slice(0, 3 - losers.length), ...losers];
   const st = S.myStand[S.active] || {},
     mine = S.standings[S.me.id] || { nw: st.nw, cash: S.me.cash, stock: 0 },
     nw = mine.nw,
@@ -67,11 +57,7 @@ function viewMarket() {
         ? (() => {
             const lead = ranked[0],
               topPx = [...ps].sort((a, b) => b.p.price - a.p.price)[0];
-            const tg = movers.filter((x) => x.c > 0.004).slice(0, 4),
-              tl = movers
-                .filter((x) => x.c < -0.004)
-                .reverse()
-                .slice(0, 3);
+            const tg = movers.filter((x) => x.c > 0.004).slice(0, 4);
             const gr = (arr, empty) =>
               arr.length
                 ? `<div class="gg" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:6px">${arr.map(({ p, c }) => `<a href="#stock-${esc(p.ticker)}" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:6px 8px;border:1px solid var(--line,#26272b);border-radius:10px;min-width:0">${tk(p)}<span class="pill ${cls(c)}">${pct(c)}</span></a>`).join('')}</div>`

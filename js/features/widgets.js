@@ -9,8 +9,7 @@ const WX = (() => {
       return null;
     }
   };
-  const me = () => S.me,
-    byTk = (t) => S.players.find((p) => p.ticker === t),
+  const byTk = (t) => S.players.find((p) => p.ticker === t),
     nwOf = (id) => S.standings[id]?.nw ?? S.byId[id]?.cash ?? 0;
   const ranked = () => [...S.players].map((p) => ({ p, nw: nwOf(p.id) })).sort((a, b) => b.nw - a.nw);
   const ago1 = (p) => {
@@ -452,7 +451,7 @@ const WX = (() => {
     c.dataset.wl
       ? 'psw:' + c.dataset.wl
       : 'psw:' +
-        (location.hash.slice(1).split(/[-\/?=&]/)[0] || 'home') +
+        (location.hash.slice(1).split(/[-/?=&]/)[0] || 'home') +
         ':' +
         [...document.querySelectorAll('.widgets')].indexOf(c);
   const load = (k) => {

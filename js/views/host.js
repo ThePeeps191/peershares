@@ -297,23 +297,11 @@ function hostMarket() {
   const wk = idx.filter((i) => i.t <= Date.now() - 7 * 864e5),
     idxBase = wk.length ? wk[wk.length - 1].v : 100,
     idxChg = (idxNow / idxBase - 1) * 100;
-  const movers = [...ps].sort((a, b) => b.c - a.c),
-    gl = [
-      ...movers.filter((x) => x.c > 0.004).slice(0, 3),
-      ...movers
-        .filter((x) => x.c < -0.004)
-        .reverse()
-        .slice(0, 2),
-    ];
+  const movers = [...ps].sort((a, b) => b.c - a.c);
   const lead = hostRanked()[0],
     held = (id) => S.holdings.filter((h) => h.stock_id === id).reduce((a, h) => a + (h.shares || 0), 0);
-  const wkTrades = S.trades.filter((t) => Date.now() - new Date(t.created_at) < 7 * 864e5).length;
   const topPx = [...ps].sort((a, b) => b.p.price - a.p.price)[0];
-  const topGain = movers.filter((x) => x.c > 0.004).slice(0, 4),
-    topLose = movers
-      .filter((x) => x.c < -0.004)
-      .reverse()
-      .slice(0, 3);
+  const topGain = movers.filter((x) => x.c > 0.004).slice(0, 4);
   const gainRow = (arr, empty) =>
     arr.length
       ? `<div class="gg" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:6px">${arr.map(({ p, c }) => `<a href="${esc(hostHref(L.id, 'stock', p.ticker))}" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:6px 8px;border:1px solid var(--line,#26272b);border-radius:10px;min-width:0">${tk(p)}<span class="pill ${cls(c)}">${pct(c)}</span></a>`).join('')}</div>`
@@ -438,14 +426,6 @@ function hostStock(ticker) {
   const ev = S.events.filter((e) => e.player_id === p.id),
     c = change7(p),
     all = (p.price / 100 - 1) * 100;
-  const pts = ev
-    .filter((e) => e.event !== 'study')
-    .map((e) => ({
-      t: e.t,
-      v: e.new_price,
-      label: eventLabel(e),
-      m: /^(filing|correction)$/.test(e.event) ? e.move_pct : undefined,
-    }));
   const holders = S.holdings.filter((h) => h.stock_id === p.id && h.shares > 0).sort((a, b) => b.shares - a.shares),
     totalSh = holders.reduce((a, h) => a + h.shares, 0);
   const reports = ev
