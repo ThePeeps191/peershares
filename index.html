@@ -2948,8 +2948,8 @@ function viewSettings(){
     ${swHTML('stCompact', !!P.compact, 'Compact layout', 'Less space between sections.')}
     ${swHTML('stTape', P.tape!==false, 'Ticker tape', 'The scrolling prices under the menu.')}
     ${swHTML('stMotion', P.motion==='reduce', 'Reduce motion', 'Turns off animations. Your device setting is always respected too.')}
+    <div id="fbSet" class="fb-set"></div>
     <div class="set-row"><button type="button" class="btn small ghost" id="stReset">Reset appearance</button></div>
-    <div id="fbSet" class="fb-set"><h3 style="margin:22px 0 0;font-size:.9375rem">Floating Bubble</h3><p class="hint" style="margin-top:4px">The live ticker that floats on every page.</p></div>
    </section>
    <section class="panel"><h2>Privacy</h2>
     <p class="hint" style="margin-top:0">Choose what other players can see, in every league you're in. Your price, net worth and rank always stay public. The site admin can still see everything, and other players see a note saying which of these you've hidden.</p>
@@ -4254,8 +4254,7 @@ document.addEventListener('pointerdown',ev=>{ if(el.classList.contains('open')&&
 /* Settings page toggle */
 function syncSettings(){ const v=document.getElementById('view'); if(!v||!/^#settings/.test(location.hash)) return; const g=v.querySelector('.set-grid'); if(!g) return;
   let s=document.getElementById('fbSet'); if(!s){ s=document.createElement('div'); s.id='fbSet'; s.className='fb-set'; (g.querySelector('#stAppear')||g).append(s); }
-  const p=P(); s.innerHTML=`<h3 style="margin:22px 0 0;font-size:.9375rem">Floating Bubble</h3><p class="hint" style="margin-top:4px">The live ticker that floats at the ${p.pos==='bottom'?'bottom':'top'} of every page. Tap it to choose what it shows and how it looks.</p>
-   <label style="display:flex;gap:10px;align-items:center;font-weight:600;margin-top:10px"><input type="checkbox" id="fbShow" ${p.hide?'':'checked'}> Show the Floating Bubble</label>`;
+  const p=P(); s.innerHTML=`<label class="sw" for="fbShow"><span class="t">Floating Bubble<small>The live ticker that floats at the ${p.pos==='bottom'?'bottom':'top'} of every page. Tap it to choose what it shows and how it looks.</small></span><input type="checkbox" id="fbShow" ${p.hide?'':'checked'}></label>`;
   s.querySelector('#fbShow').onchange=e=>{ const n=P(); n.hide=!e.target.checked; put(n); }; }
 window.psBubbleSettings = syncSettings;
 let q=0; new MutationObserver(()=>{ if(!q) q=requestAnimationFrame(()=>{ q=0; if(!document.getElementById('fbSet')) syncSettings(); if(!el.classList.contains('open')) draw(); }); }).observe(document.getElementById('view')||document.documentElement,{childList:true,subtree:true});
