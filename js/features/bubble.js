@@ -454,7 +454,10 @@
   }
   window.psBubbleSettings = syncSettings;
   let q = 0;
-  new MutationObserver(() => {
+  new MutationObserver((records) => {
+    // draw() rewrites the bubble and its measuring box; reacting to those changes
+    // redrew the bubble on every animation frame, forever
+    if (records.every((m) => el.contains(m.target) || measBox.contains(m.target))) return;
     if (!q)
       q = requestAnimationFrame(() => {
         q = 0;
