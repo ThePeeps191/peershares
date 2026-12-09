@@ -812,25 +812,28 @@ async function loadMine(){
 }
 async function loadLeague(){
   const L = S.active; S.league = S.leagues[L]; S.me = S.mine.find(p=>p.league_id===L) || (H.on ? spectatorMe(L) : undefined);
+  // The API returns at most 1000 rows per request no matter what .limit() says, so long histories are fetched in pages.
+  // (Without this the index fund and 3x fund froze once a league passed 1000 recorded moves.)
+  const pageAll = async (make, cap) => { let out=[]; for(let from=0; from<cap; from+=1000){ const r=await make().range(from, Math.min(from+999, cap-1)); if(r.error) return r; out=out.concat(r.data||[]); if((r.data||[]).length<1000) break; } return {data:out, error:null}; };
   const q = H.on ? hostLeagueQ() : await Promise.all([
     sb.from('players').select('*').eq('league_id', L),
     sb.from('league_standings').select('*').eq('league_id', L),
     sb.from('holdings').select('*'),
-    sb.from('price_events').select('*').eq('league_id', L).not('event','in','(tick,noise,trade)').order('created_at',{ascending:false}).limit(3000),
+    pageAll(()=>sb.from('price_events').select('*').eq('league_id', L).not('event','in','(tick,noise,trade)').order('created_at',{ascending:false}).order('id',{ascending:false}), 3000),
     sb.from('trades').select('*').eq('league_id', L).order('created_at',{ascending:false}).limit(300),
     sb.from('payouts').select('*').eq('player_id', S.me.id).order('created_at',{ascending:false}).limit(150),
     S.league?.created_by===S.uid ? sb.from('join_requests').select('*').eq('league_id', L).order('created_at') : Promise.resolve({data:[]}),
     S.league?.created_by===S.uid ? sb.from('league_bans').select('*').eq('league_id', L).order('created_at',{ascending:false}) : Promise.resolve({data:[]}),
     sb.from('league_log').select('*').eq('league_id', L).order('created_at',{ascending:false}).limit(10),
-    sb.from('index_events').select('factor,created_at,player_id').eq('league_id', L).order('created_at').limit(20000),
+    pageAll(()=>sb.from('index_events').select('factor,created_at,player_id').eq('league_id', L).order('created_at').order('id'), 20000),
     sb.from('index_holdings').select('*'),
     sb.from('index_trades').select('*').eq('league_id', L).order('created_at',{ascending:false}).limit(300),
     // the after-filing bounce: lots of small moves, so only the last 8 days, loaded apart from the real history
-    sb.from('price_events').select('id,player_id,league_id,event,old_price,new_price,move_pct,created_at,counted').eq('league_id', L).in('event',['tick','noise','trade']).gte('created_at', new Date(Date.now()-8*864e5).toISOString()).order('created_at',{ascending:false}).limit(6000),
+    pageAll(()=>sb.from('price_events').select('id,player_id,league_id,event,old_price,new_price,move_pct,created_at,counted').eq('league_id', L).in('event',['tick','noise','trade']).gte('created_at', new Date(Date.now()-8*864e5).toISOString()).order('created_at',{ascending:false}).order('id',{ascending:false}), 6000),
     sb.from('lev_positions').select('*'),
     sb.from('lev_trades').select('*').eq('league_id', L).not('fund_id','is',null).order('created_at',{ascending:false}).limit(300),
     sb.from('lev_funds').select('*').eq('league_id', L).order('created_at'),
-    sb.from('lev_events').select('fund_id,old_price,new_price,created_at').eq('league_id', L).order('created_at').limit(20000),
+    pageAll(()=>sb.from('lev_events').select('fund_id,old_price,new_price,created_at').eq('league_id', L).order('created_at').order('id'), 20000),
     sb.from('bear_positions').select('*').eq('league_id', L).order('opened_at',{ascending:false}).limit(200),
     sb.rpc('short_interest',{ p_league:L }),
   ]);
