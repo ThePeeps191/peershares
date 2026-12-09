@@ -538,6 +538,44 @@ kbd{font:700 0.75rem/1 Figtree,system-ui,sans-serif;padding:3px 7px;border-radiu
 .tr-skip-in{display:none}
 @media(max-width:720px){.tr>.tr-skip{display:none}.tr-skip-in{display:block;position:static;width:100%;margin-top:12px;box-shadow:none;background:#f7da45}}
 .sp-sub{padding:8px 4px 2px;font-size:0.75rem;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+/* ===== help button (bottom right) ===== */
+#helpBtn{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:9980;width:48px;height:48px;border-radius:50%;border:2px solid color-mix(in srgb,var(--ink) 55%,transparent);background:color-mix(in srgb,var(--card) 35%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:var(--ink);font:800 1.375rem/1 Figtree,system-ui,sans-serif;cursor:pointer;display:grid;place-items:center;touch-action:none;-webkit-user-select:none;user-select:none;transition:transform .15s,border-color .2s}
+#helpBtn:hover{border-color:var(--accent);transform:scale(1.06)}#helpBtn[aria-expanded=true]{border-color:var(--accent)}
+#helpBtn[hidden]{display:none}
+@media(max-width:720px){#app:not(.lobby)~#helpBtn,body:has(#app:not([hidden]):not(.lobby)) #helpBtn{bottom:calc(76px + env(safe-area-inset-bottom))}}
+.help-menu{position:fixed;right:16px;bottom:76px;z-index:9995;max-width:260px;background:var(--card);color:var(--ink);border-radius:16px;padding:10px;box-shadow:0 18px 40px -14px #000c;border:1px solid var(--line)}
+@media(max-width:720px){body:has(#app:not([hidden]):not(.lobby)) .help-menu{bottom:136px}}
+.help-menu button{width:100%;border:0;border-radius:10px;padding:10px 12px;background:var(--card2);color:var(--ink);font:700 .9375rem Figtree,system-ui,sans-serif;cursor:pointer;text-align:left}
+.help-menu p{margin:8px 4px 2px;font-size:.8125rem;color:var(--mute)}
+.help-box{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:76px;z-index:9995;width:min(390px,calc(100vw - 24px));max-height:min(620px,calc(100vh - 110px));display:flex;flex-direction:column;background:var(--card);color:var(--ink);border-radius:22px;box-shadow:0 30px 70px -18px #000d;border:1px solid var(--line);overflow:hidden}
+@media(max-width:720px){.help-box{right:12px;left:12px;width:auto}body:has(#app:not([hidden]):not(.lobby)) .help-box{bottom:136px;max-height:calc(100vh - 180px)}}
+.help-hd{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 6px}.help-hd b{font-family:var(--cond);font-size:1.375rem}
+.help-x{border:0;background:var(--card2);color:var(--ink);width:32px;height:32px;border-radius:50%;cursor:pointer}
+.help-tabs{display:flex;gap:4px;padding:4px 12px;flex-wrap:wrap}
+.help-tabs button{border:0;border-radius:999px;padding:6px 11px;background:transparent;color:var(--mute);font:700 .8125rem Figtree,system-ui,sans-serif;cursor:pointer}
+.help-tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.help-body{padding:8px 16px 16px;overflow:auto;display:flex;flex-direction:column;min-height:0}
+.help-chat{display:flex;flex-direction:column;gap:8px;overflow:auto;max-height:300px;padding:4px 0}
+.hm{background:var(--card2);border-radius:14px 14px 14px 4px;padding:10px 12px;font-size:.9375rem;max-width:92%}
+.hm.me{align-self:flex-end;background:var(--accent);color:var(--bg);border-radius:14px 14px 4px 14px}
+.help-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.help-sugg{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.help-sugg button{border:1.5px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:5px 10px;font:600 .8125rem Figtree,system-ui,sans-serif;cursor:pointer}
+.help-in{display:flex;gap:8px}.help-in input{flex:1}
+.help-note{margin-top:8px}
+.help-h{font-size:1.0625rem;margin:6px 0 10px}
+#helpMsg{width:100%;min-height:110px;border:0;border-radius:14px;background:var(--card2);color:var(--ink);font:inherit;font-size:1rem;padding:10px 12px;resize:vertical}
+.help-stars{display:flex;gap:4px;margin-bottom:10px}.help-stars input{position:absolute;opacity:0}
+.help-stars span{font-size:1.75rem;color:var(--line);cursor:pointer}.help-stars label{margin:0}
+.help-stars:has(input:checked) span{color:#f5c542}.help-stars label:has(input:checked)~label span{color:var(--line)}
+.help-stars input:focus-visible+span{outline:2px solid var(--accent);border-radius:4px}
+.help-inbox{list-style:none;margin:0;padding:0;display:grid;gap:8px}.help-inbox li{background:var(--card2);border-radius:14px;padding:10px 12px;font-size:.875rem}
+.help-inbox li.new{box-shadow:inset 3px 0 0 var(--accent)}.help-inbox p{margin:6px 0 0;white-space:pre-wrap}.help-st{color:#f5c542}
+.help-nudge{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:76px;z-index:9994;display:flex;align-items:flex-start;gap:4px;max-width:260px;background:var(--slip);color:var(--slipink);border-radius:14px;padding:10px 8px 10px 14px;box-shadow:0 18px 40px -14px #000c;animation:rise .4s var(--ease)}
+.help-nudge::after{content:"";position:absolute;right:18px;bottom:-8px;border:8px solid transparent;border-bottom:0;border-top-color:var(--slip)}
+.help-nudge-go{border:0;background:none;color:inherit;text-align:left;font:800 1rem Figtree,system-ui,sans-serif;cursor:pointer;padding:0}.help-nudge-go small{display:block;font-weight:600;font-size:.8125rem;margin-top:3px;opacity:.85}
+.help-nudge-x{border:0;background:none;color:inherit;cursor:pointer;font-size:.875rem;padding:2px 4px}
+@media(max-width:720px){body:has(#app:not([hidden]):not(.lobby)) .help-nudge{bottom:136px}}
 
 </style>
 <dialog id="dlg"><form method="dialog" id="dlgForm"><h2 id="dlgTitle"></h2><div id="dlgBody"></div><p class="err" id="dlgErr" role="alert"></p><div class="dlg-actions"><button class="btn ghost" value="cancel" id="dlgCancel">Cancel</button><button class="btn primary" value="ok" id="dlgOk">OK</button></div></form></dialog>
@@ -3667,12 +3705,13 @@ const TOUR = [
   { id:'leagues', at:['.nav a[href="#leagues"]','#lsel'], title:'All leagues', text:'Switch leagues, join public ones (biggest first) or start your own. Each league has its own money.' },
   { id:'settings', at:['.nav a[href="#settings"]','#hProfile'], title:'Settings', text:'Theme, text size, privacy, password and pop-ups. On a phone, tap your ticker at the top to find Settings.' },
   { id:'profile', at:['#hProfile'], title:'Your profile', text:'Your name, colour, icon and subjects for this league, plus log out.' },
+  { id:'help', at:['#helpBtn'], title:'Questions? Ask the ?', text:'Tap the ? in the corner any time. Ask where something is ("how do I sell?") and it can take you there or point it out. You can also report bugs, leave a review or suggest a feature.' },
 ];
 let TOUR_STOCK=null;
 function tourStock(){ if(TOUR_STOCK && S.byTk[TOUR_STOCK]) return TOUR_STOCK; const o=S.players.find(p=>p.id!==S.me?.id) || S.me; TOUR_STOCK=o?.ticker; return TOUR_STOCK; }
 function tourSteps(){
   const steps=[...TOUR], have=new Set(steps.map(s=>s.id));
-  for(const [h,l] of NAV) if(!have.has(h) && h!=='more' && h!=='rules'){ steps.splice(steps.length-2, 0, { id:h, at:[`.nav a[href="#${h}"]`], go:'#'+h, title:l, text:`Your ${l} page.` }); have.add(h); }
+  for(const [h,l] of NAV) if(!have.has(h) && h!=='more' && h!=='rules'){ steps.splice(steps.length-3, 0, { id:h, at:[`.nav a[href="#${h}"]`], go:'#'+h, title:l, text:`Your ${l} page.` }); have.add(h); }
   for(const el of document.querySelectorAll('[data-tour]')){ const id='el:'+el.dataset.tour; if(!have.has(id)){ steps.push({ id, at:[`[data-tour="${CSS.escape(el.dataset.tour)}"]`], title:el.dataset.tour, text:el.dataset.tourText||'' }); have.add(id); } }
   return steps; }
 const tour = (()=>{
@@ -3680,9 +3719,9 @@ const tour = (()=>{
   let steps=[], i=0, el=null, mode='full';
   const visible = e => { if(!e) return false; const r=e.getBoundingClientRect(); return r.width>0 && r.height>0 && getComputedStyle(e).visibility!=='hidden'; };
   const target = s => { for(const q of s.at||[]){ for(const e of document.querySelectorAll(q)) if(visible(e)) return e; } return null; };
-  function close(markAll){ const seen=new Set(store.get(seenKey())||[]); for(const s of (markAll?tourSteps():steps)) seen.add(s.id); store.set(seenKey(), [...seen]); store.del(pendKey()); el?.remove(); el=null; document.removeEventListener('keydown', key, true); window.removeEventListener('resize', place); }
-  function key(e){ if(!el) return; if(e.key==='Escape'){ e.preventDefault(); close(true); } else if(e.key==='ArrowRight'){ e.preventDefault(); next(); } else if(e.key==='ArrowLeft'){ e.preventDefault(); back(); } }
-  function next(){ if(i>=steps.length-1){ close(true); toast(mode==='new'?'You\'re caught up.':'Tutorial done. Replay it any time from Settings.', false, {title:'Tour complete', scrawl:'class dismissed.'}); return; } i++; show(); }
+  function close(markAll){ if(mode!=='one' && el && typeof help!=='undefined') setTimeout(()=>help.nudge(), 400); const seen=new Set(store.get(seenKey())||[]); for(const s of (markAll?tourSteps():steps)) seen.add(s.id); store.set(seenKey(), [...seen]); store.del(pendKey()); el?.remove(); el=null; document.removeEventListener('keydown', key, true); window.removeEventListener('resize', place); }
+  function key(e){ if(!el) return; if(e.key==='Escape'){ e.preventDefault(); close(mode!=='one'); } else if(e.key==='ArrowRight'){ e.preventDefault(); next(); } else if(e.key==='ArrowLeft'){ e.preventDefault(); back(); } }
+  function next(){ if(i>=steps.length-1 && mode==='one'){ close(false); return; } if(i>=steps.length-1){ close(true); toast(mode==='new'?'You\'re caught up.':'Tutorial done. Replay it any time from Settings.', false, {title:'Tour complete', scrawl:'class dismissed.'}); return; } i++; show(); }
   function back(){ if(i>0){ i--; show(); } }
   function place(){ if(!el) return; const s=steps[i], t=target(s), hole=el.querySelector('.tr-hole'), card=el.querySelector('.tr-card');
     if(!t){ hole.hidden=true; card.classList.add('mid'); card.style.cssText=''; return; }
@@ -3695,25 +3734,157 @@ const tour = (()=>{
     const dest = typeof s.go==='function' ? s.go() : s.go;
     if(dest && location.hash!==dest){ location.hash=dest; await new Promise(r=>setTimeout(r, 380)); }
     let t=target(s); if(t){ t.scrollIntoView({block:'center', behavior:'instant'}); await new Promise(r=>setTimeout(r, 60)); }
-    el.querySelector('.tr-k').textContent = `${mode==='new'?'New · ':''}${i+1} of ${steps.length}`;
+    el.querySelector('.tr-k').textContent = mode==='one' ? 'Here it is' : `${mode==='new'?'New · ':''}${i+1} of ${steps.length}`;
     el.querySelector('.tr-t').textContent = s.title; el.querySelector('.tr-x').textContent = s.text;
     el.querySelector('.tr-back').disabled = i===0; el.querySelector('.tr-next').textContent = i===steps.length-1 ? 'Done' : 'Next';
     place(); el.querySelector('.tr-next').focus(); }
-  function start(m='full'){ if(el || !S.me || (typeof H!=='undefined' && H.on)) return;
-    const seen=new Set(store.get(seenKey())||[]); mode=m; steps = m==='new' ? tourSteps().filter(s=>!seen.has(s.id)) : tourSteps();
+  function start(m='full', only=null){ if(el || !S.me || (typeof H!=='undefined' && H.on)) return;
+    const seen=new Set(store.get(seenKey())||[]); mode=m; steps = only ? tourSteps().filter(s=>s.id===only) : m==='new' ? tourSteps().filter(s=>!seen.has(s.id)) : tourSteps();
     if(m==='new') steps = steps.filter(s=>s.id!=='welcome');
     if(!steps.length) return; i=0;
     el=document.createElement('div'); el.className='tr'; el.setAttribute('role','dialog'); el.setAttribute('aria-modal','true'); el.setAttribute('aria-label','PeerShares tutorial');
     el.innerHTML=`<div class="tr-hole" hidden></div><button type="button" class="tr-skip">Skip tutorial ✕</button>
       <div class="tr-card"><span class="tr-k"></span><h3 class="tr-t"></h3><p class="tr-x"></p><div class="tr-row"><button type="button" class="btn small ghost tr-back">Back</button><button type="button" class="btn small primary tr-next">Next</button></div><button type="button" class="tr-skip tr-skip-in">Skip tutorial ✕</button></div>`;
-    document.body.append(el); for(const b of el.querySelectorAll('.tr-skip')) b.onclick=()=>close(true); el.querySelector('.tr-next').onclick=next; el.querySelector('.tr-back').onclick=back;
+    document.body.append(el); for(const b of el.querySelectorAll('.tr-skip')){ b.onclick=()=>close(mode!=='one'); if(mode==='one') b.textContent='Close ✕'; } el.querySelector('.tr-next').onclick=next; el.querySelector('.tr-back').onclick=back;
     el.addEventListener('click', e=>{ if(e.target===el) e.stopPropagation(); });
     document.addEventListener('keydown', key, true); window.addEventListener('resize', place); show(); }
   // waits until the player is in a league with no dialog open, then runs (or shows only what's new)
   setInterval(()=>{ if(el || !S.uid || !S.me || $('#app').hidden || $('#dlg').open || (typeof H!=='undefined' && H.on) || route()==='school') return;
     if(store.get(pendKey())){ start('full'); return; }
     const seen=store.get(seenKey()); if(Array.isArray(seen) && seen.length && tourSteps().some(s=>!seen.includes(s.id))) start('new'); }, 1500);
-  return { start, queue(){ if(S.uid && !Array.isArray(store.get(seenKey()))) store.set(pendKey(), 1); }, replay(){ store.del(seenKey()); start('full'); } };
+  return { start, one(id){ start('one', id); }, has(id){ return tourSteps().some(s=>s.id===id); }, queue(){ if(S.uid && !Array.isArray(store.get(seenKey()))) store.set(pendKey(), 1); }, replay(){ store.del(seenKey()); start('full'); } };
+})();
+
+/* ---------- HELP BUTTON (bottom right) ----------
+   "Ask" answers questions about finding your way around PeerShares. It runs entirely in the browser, matching your
+   question against the help topics below plus every tutorial step (TOUR) and menu page (NAV), so new features that get
+   a tutorial step are answerable automatically. No AI service is called, so it costs nothing per question.
+   The other tabs send bug reports, reviews and feature ideas to the `feedback` table (site admins read them under Inbox).
+   Accounts older than 7 days can hide the button: hold it (or right-click) → Hide, or Settings → Appearance. */
+const HELP = [
+  { k:'buy purchase invest shares stock get', t:'Buying shares', a:'Open the Market, tap any player\'s stock, choose Buy, set how many shares, then press the green button. Your total and the trading fee show before you confirm.', go:()=>'#stock-'+tourStock(), step:'buy' },
+  { k:'sell cash out selling dump', t:'Selling shares', a:'Open a stock you own (from Portfolio or the Market), switch to Sell, choose how many shares and confirm. Some leagues make you hold shares a few hours before selling.', go:()=>'#stock-'+tourStock(), step:'sell' },
+  { k:'grade mark file filing test quiz exam assignment report card', t:'Filing a grade', a:'Go to File, pick the assignment (or add it), type your mark and file it. Beating your usual moves your price up; missing it moves it down.', go:'#file', step:'file' },
+  { k:'study timer focus session', t:'Studying', a:'Open Study, pick a length and start the timer. Finished sessions pay a little P$ and show up for your league.', go:'#study', step:'study' },
+  { k:'portfolio holdings own owned dividends net worth', t:'Your portfolio', a:'Portfolio shows everything you own, what it\'s worth and your dividends.', go:'#portfolio', step:'portfolio' },
+  { k:'settings theme dark light text size font bigger privacy password', t:'Settings', a:'Settings has theme, text size, privacy, your password and pop-ups. On a phone, tap your ticker at the top, then Settings.', go:'#settings', step:'settings' },
+  { k:'join league invite code friend', t:'Joining a league', a:'Open All leagues and type the 6-character invite code, or join a public league from the list (biggest first). Some leagues need a password from their owner.', go:'#leagues', step:'leagues' },
+  { k:'create start new league make own', t:'Starting a league', a:'Open All leagues and use Start a league. To start one for your school, open Leagues at my school and press N or the Start button.', go:'#leagues' },
+  { k:'school board district change school classmates', t:'Your school', a:'Open Find my school (also in Settings → Help and school). Search a board or go straight to your school\'s name, then join its leagues.', go:'#school' },
+  { k:'league standings rank leaderboard rules invite', t:'Your league', a:'League shows standings, the trading floor, house rules and the invite code. Owners and co-owners find League settings there.', go:'#league', step:'league' },
+  { k:'owner commissioner league settings password limit players max rules chaos', t:'League settings', a:'Owners open League → League settings for house rules, a join password, the player limit, school link and more. Co-owners can change the player limit.', go:'#lset' },
+  { k:'bear short bet fall drop', t:'Bear positions', a:'If your league allows them, open someone else\'s stock and pick the Bear tab. You profit if it falls and can never lose more than your stake.', go:()=>'#stock-'+tourStock() },
+  { k:'index fund leveraged etf whole league', t:'Index and leveraged funds', a:'The index fund follows the whole league. Find it, and any leveraged funds, on the Market page.', go:'#fund' },
+  { k:'how price works move surprise streak momentum rules prospectus', t:'How prices work', a:'Your price reacts to surprises: marks above your usual push it up, misses push it down, and streaks compound. The full rules are under How it works.', go:'#rules' },
+  { k:'bubble floating ticker pill top', t:'The Floating Bubble', a:'The bubble is your live ticker. Tap it to open, hold it (or right-click) to customize. You can hide it in Settings → Appearance.', go:'#settings' },
+  { k:'help question ask assistant bug report review feature idea suggest feedback', t:'This help', a:'Ask me where anything is. The tabs above let you report a bug, leave a review or suggest a feature; the team reads every one.' },
+  { k:'tutorial tour walkthrough guide', t:'The tutorial', a:'Replay the tour from Settings → Help and school → Replay tutorial.', act:()=>{ location.hash='#market'; setTimeout(()=>tour.replay(), 350); } },
+  { k:'delete account remove close account', t:'Deleting your account', a:'Settings → Delete account. You type your username to confirm, and it can\'t be undone.', go:'#settings' },
+  { k:'logout log out sign out', t:'Logging out', a:'Settings → Sessions → Log out. On a computer there\'s also Log out at the top right.', go:'#settings' },
+  { k:'subjects classes courses', t:'Your subjects', a:'Tap your ticker at the top, then My subjects. You can only file grades in your subjects.', act:()=>setTimeout(()=>subjectsDialog(), 60) },
+  { k:'profile name colour color icon motto ticker', t:'Your profile', a:'Tap your ticker at the top right to change your name, colour, icon and motto for this league.', step:'profile' },
+];
+const helpTopics = () => {
+  const list=[...HELP], have=new Set(list.map(h=>h.step).filter(Boolean));
+  for(const s of tourSteps()) if(s.id!=='welcome' && !have.has(s.id)) list.push({ k:`${s.title} ${s.id}`, t:s.title, a:s.text, step:s.id, go: typeof s.go==='function' ? s.go : s.go });
+  return list; };
+function helpAnswer(q){
+  const words=sNorm(q).split(' ').filter(w=>w.length>1 && !/^(how|do|i|the|a|to|can|where|is|my|what|in|on|of|it|for|you|me|and|does|get|find)$/.test(w));
+  if(!words.length) return null;
+  let best=null, bestScore=0;
+  for(const h of helpTopics()){ const hay=sNorm(`${h.k} ${h.t} ${h.a}`).split(' ');
+    let sc=0; for(const w of words){ if(sNorm(h.k).split(' ').some(x=>x.startsWith(w) || (w.length>3 && w.startsWith(x)))) sc+=3; else if(hay.some(x=>x.startsWith(w))) sc+=1; }
+    if(sc>bestScore){ bestScore=sc; best=h; } }
+  return bestScore>=2 ? best : null; }
+
+const help = (()=>{
+  const prefKey='helpHide';
+  const oldEnough = () => { const c=S.session?.user?.created_at; return !!c && Date.now()-new Date(c) >= 7*864e5; };
+  const hidden = () => !!prefs()[prefKey] && oldEnough();
+  let btn=null, box=null, tab='ask', chat=[], hold=null, held=false;
+  function mount(){
+    btn=document.createElement('button'); btn.type='button'; btn.id='helpBtn'; btn.setAttribute('aria-label','Help: ask about PeerShares, report a bug, review or suggest a feature'); btn.title='Help · hold or right-click for options';
+    btn.innerHTML='<span aria-hidden="true">?</span>'; document.body.append(btn);
+    btn.addEventListener('pointerdown', e=>{ if(e.button>0) return; held=false; clearTimeout(hold); hold=setTimeout(()=>{ held=true; navigator.vibrate&&navigator.vibrate(12); menu(); }, 450); });
+    for(const ev of ['pointerup','pointerleave','pointercancel']) btn.addEventListener(ev, ()=>clearTimeout(hold));
+    btn.addEventListener('click', e=>{ if(held){ held=false; e.preventDefault(); return; } toggle(); });
+    btn.addEventListener('contextmenu', e=>{ e.preventDefault(); clearTimeout(hold); menu(); });
+    document.addEventListener('pointerdown', e=>{ if(box && !box.contains(e.target) && !btn.contains(e.target) && !e.target.closest('.help-menu')) close(); document.querySelectorAll('.help-menu').forEach(m=>{ if(!m.contains(e.target) && !btn.contains(e.target)) m.remove(); }); });
+    document.addEventListener('keydown', e=>{ if(e.key==='Escape' && box){ close(); btn.focus(); } });
+    setInterval(sync, 800); sync(); }
+  function sync(){ if(!btn) return; const show=!!S.uid && (!$('#app').hidden || !$('#host').hidden) && !hidden();
+    btn.hidden=!show; if(!show && box) close(); document.body.classList.toggle('help-on', show); }
+  function menu(){ document.querySelectorAll('.help-menu').forEach(m=>m.remove()); const m=document.createElement('div'); m.className='help-menu'; m.setAttribute('role','menu');
+    m.innerHTML = oldEnough() ? '<button type="button" role="menuitem" data-h="hide">Hide the help button</button><p>Bring it back in Settings → Appearance.</p>'
+      : `<p>You can hide the help button once your account is a week old (${Math.max(1, 7-Math.floor((Date.now()-new Date(S.session?.user?.created_at||Date.now()))/864e5))} more day${'s'}).</p>`;
+    document.body.append(m); m.querySelector('[data-h=hide]')?.addEventListener('click', ()=>{ setPref(prefKey, true); m.remove(); sync(); toast('Help button hidden. Turn it back on in Settings → Appearance.', false, {title:'Help', scrawl:'got it.'}); }); }
+  function toggle(){ box ? close() : open(); }
+  function close(){ box?.remove(); box=null; btn?.setAttribute('aria-expanded','false'); }
+  function open(t){ if(t) tab=t; close(); box=document.createElement('div'); box.className='help-box'; box.setAttribute('role','dialog'); box.setAttribute('aria-label','Help');
+    document.body.append(box); btn.setAttribute('aria-expanded','true'); render(); }
+  const TABS=[['ask','Ask'],['bug','Report a bug'],['review','Review'],['feature','Suggest a feature']];
+  function render(){ if(!box) return;
+    const tabs=[...TABS, ...(S.isAdmin?[['inbox','Inbox']]:[])];
+    box.innerHTML=`<div class="help-hd"><b>Help</b><button type="button" class="help-x" aria-label="Close help">✕</button></div>
+      <div class="help-tabs" role="tablist">${tabs.map(([k,l])=>`<button type="button" role="tab" data-t="${k}" aria-selected="${tab===k}">${l}</button>`).join('')}</div>
+      <div class="help-body">${tab==='ask'?askHTML():tab==='inbox'?'<p class="hint">Loading…</p>':formHTML(tab)}</div>`;
+    box.querySelector('.help-x').onclick=close;
+    for(const b of box.querySelectorAll('[data-t]')) b.onclick=()=>{ tab=b.dataset.t; render(); };
+    if(tab==='ask') bindAsk(); else if(tab==='inbox') inbox(); else bindForm(tab); }
+  const SUGG=['How do I buy shares?','Where do I sell?','How do I file a grade?','Where are settings?','How do I join a league?','How do prices work?'];
+  function askHTML(){
+    return `<div class="help-chat" id="helpChat">${chat.length?chat.map(m=>m.me?`<div class="hm me">${esc(m.text)}</div>`:`<div class="hm">${m.html}</div>`).join(''):`<div class="hm">Hi! Ask me where anything is, like "how do I sell?" or "where's my school?"</div>`}</div>
+      <div class="help-sugg">${SUGG.map(q=>`<button type="button" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+      <form class="help-in" id="helpAsk"><input type="text" id="helpQ" maxlength="200" placeholder="Ask about finding your way around…" autocomplete="off"><button class="btn small primary">Ask</button></form>
+      <p class="hint help-note">Answers come from PeerShares' own help. Something wrong? Use Report a bug.</p>`; }
+  function ask(q){ q=q.trim(); if(!q) return; chat.push({me:true, text:q}); const h=helpAnswer(q);
+    if(h){ const i=chat.length; chat.push({ html:`<b>${esc(h.t)}</b><br>${esc(h.a)}<div class="help-acts">${h.go||h.act?`<button type="button" class="btn small" data-go="${i}">Take me there</button>`:''}${h.step && S.me && tour.has(h.step)?`<button type="button" class="btn small ghost" data-show="${i}">Show me</button>`:''}</div>`, h }); }
+    else chat.push({ html:`I'm not sure about that one. Try words like buy, sell, file, study, league, school or settings. If something's broken, <button type="button" class="linkbtn" data-t2="bug">report a bug</button>; if it's an idea, <button type="button" class="linkbtn" data-t2="feature">suggest it</button>.` });
+    chat=chat.slice(-20); render(); }
+  function bindAsk(){ const c=$('#helpChat'); c.scrollTop=c.scrollHeight;
+    $('#helpAsk').onsubmit=e=>{ e.preventDefault(); ask($('#helpQ').value); setTimeout(()=>$('#helpQ')?.focus(), 20); };
+    for(const b of box.querySelectorAll('[data-q]')) b.onclick=()=>ask(b.dataset.q);
+    for(const b of box.querySelectorAll('[data-t2]')) b.onclick=()=>{ tab=b.dataset.t2; render(); };
+    for(const b of box.querySelectorAll('[data-go]')) b.onclick=()=>{ const h=chat[Number(b.dataset.go)]?.h; if(!h) return; close(); if(h.act) return h.act(); location.hash = typeof h.go==='function' ? h.go() : h.go; };
+    for(const b of box.querySelectorAll('[data-show]')) b.onclick=()=>{ const h=chat[Number(b.dataset.show)]?.h; if(!h) return; close(); tour.one(h.step); };
+    setTimeout(()=>$('#helpQ')?.focus(), 30); }
+  const FORM={ bug:['What went wrong?','What did you do, what did you expect, and what happened instead? The page you\'re on is attached automatically.'],
+    review:['How\'s PeerShares?','What do you like, and what would make it better?'], feature:['What should we add?','Describe the feature and why it would help.'] };
+  function formHTML(k){ const [title,ph]=FORM[k];
+    return `<form id="helpForm" novalidate><h3 class="help-h">${title}</h3>${k==='review'?`<div class="help-stars" role="radiogroup" aria-label="Rating">${[1,2,3,4,5].map(n=>`<label><input type="radio" name="hstar" value="${n}"><span aria-label="${n} star${n>1?'s':''}">★</span></label>`).join('')}</div>`:''}
+      <textarea id="helpMsg" maxlength="2000" rows="5" placeholder="${esc(ph)}"></textarea>
+      <p class="err" id="helpErr" role="alert"></p><button class="btn primary" style="width:100%">Send</button>
+      <p class="hint">Sent to the PeerShares team with your username${k==='bug'?' and the page you\'re on':''}.</p></form>`; }
+  function bindForm(k){ const f=$('#helpForm'); setTimeout(()=>$('#helpMsg')?.focus(), 30);
+    f.onsubmit=async e=>{ e.preventDefault(); const msg=$('#helpMsg').value.trim(), star=Number(box.querySelector('input[name=hstar]:checked')?.value)||null;
+      if(k==='review' && !star) return $('#helpErr').textContent='Pick 1 to 5 stars.';
+      if(msg.length<3) return $('#helpErr').textContent='Write a little more first.';
+      const { error } = await busy(f.querySelector('button.primary'), 'Sending…', ()=>sb.rpc('submit_feedback',{ p_kind:k, p_rating:star, p_message:msg, p_page:location.hash||'#market', p_ua:navigator.userAgent, p_league:S.active||null }));
+      if(error) return $('#helpErr').textContent=msgOf(error);
+      toast(k==='bug'?'Bug report sent. Thanks for helping fix it.':k==='review'?'Review sent. Thank you!':'Idea sent. Thanks!', false, {title:'Help', scrawl:'noted.'}); close(); }; }
+  async function inbox(){ const { data, error } = await sb.rpc('admin_feedback'); const b=box?.querySelector('.help-body'); if(!b) return;
+    if(error) return b.innerHTML=`<p class="err">${esc(msgOf(error))}</p>`;
+    const L={bug:'Bug',review:'Review',feature:'Idea'};
+    b.innerHTML = (data||[]).length ? `<ul class="help-inbox">${data.map(f=>`<li class="${f.status==='new'?'new':''}"><div><span class="tag">${L[f.kind]}</span>${f.rating?` <span class="help-st">${'★'.repeat(f.rating)}</span>`:''} <b>${esc(f.username||'deleted account')}</b> <span class="muted">· ${ago(f.created_at)}${f.page?` · ${esc(f.page)}`:''}</span></div><p>${esc(f.message)}</p>
+        <div class="help-acts">${f.status!=='done'?`<button type="button" class="btn small ghost" data-fs="${f.id}" data-v="done">Mark done</button>`:'<span class="tag ok">Done</span>'}${f.status==='new'?`<button type="button" class="btn small ghost" data-fs="${f.id}" data-v="read">Mark read</button>`:''}</div></li>`).join('')}</ul>`
+      : '<p class="hint">No feedback yet.</p>';
+    for(const x of b.querySelectorAll('[data-fs]')) x.onclick=async()=>{ const { error } = await sb.rpc('admin_feedback_status',{ p_id:Number(x.dataset.fs), p_status:x.dataset.v }); if(error) return toast(msgOf(error), true); inbox(); }; }
+  // Settings → Appearance switch (only accounts older than 7 days can turn it off)
+  function settingsRow(){ const ap=document.getElementById('stAppear'); if(!ap || document.getElementById('stHelp')) return;
+    const can=oldEnough(), row=document.createElement('div');
+    row.innerHTML=`<label class="sw" for="stHelp"><span class="t">Help button<small>${can?'The ? in the bottom-right corner: ask where things are, report bugs, review or suggest features.':'The ? in the bottom-right corner. You can hide it once your account is a week old.'}</small></span><input type="checkbox" id="stHelp" ${hidden()?'':'checked'} ${can?'':'disabled'}></label>`;
+    const reset=ap.querySelector('#stReset')?.closest('.set-row'); reset ? ap.insertBefore(row.firstChild, reset) : ap.append(row.firstChild);
+    $('#stHelp').onchange=e=>{ setPref(prefKey, e.target.checked?null:true); sync(); }; }
+  new MutationObserver(()=>{ if(document.getElementById('stAppear') && !document.getElementById('stHelp')) settingsRow(); }).observe(document.body,{childList:true, subtree:true});
+  // after the tutorial (finished or skipped): a small note pointing at the ?
+  function nudge(){ if(!btn || btn.hidden || document.querySelector('.help-nudge')) return;
+    const n=document.createElement('div'); n.className='help-nudge'; n.setAttribute('role','status');
+    n.innerHTML='<button type="button" class="help-nudge-go">Any questions? Just click me.<small>Ask where things are, report a bug or suggest an idea.</small></button><button type="button" class="help-nudge-x" aria-label="Dismiss">✕</button>';
+    document.body.append(n); const done=()=>n.remove();
+    n.querySelector('.help-nudge-go').onclick=()=>{ done(); open('ask'); }; n.querySelector('.help-nudge-x').onclick=done;
+    btn.addEventListener('click', done, {once:true}); setTimeout(done, 12000); }
+  setTimeout(mount, 0);
+  return { open, close, nudge };
 })();
 
 /* ---------- start ---------- */
