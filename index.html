@@ -4234,8 +4234,8 @@ function panel(){ const p=P(), b=(k,v,t)=>`<button data-k="${k}" data-v="${v}" c
   q.querySelector('.fb-hide').onclick=ev=>{ ev.stopPropagation(); warn(); }; }
 const tintTxt=t=>{ t=Number(t)||0; return Math.abs(t)<.03?'None':`${Math.round(Math.abs(t)*100)}% ${t<0?'black':'white'}`; };
 const size=()=>{ const q=el.querySelector('.fb-p'), t=el.classList.contains('bottom')?20:el.getBoundingClientRect().top+10; el.style.setProperty('--fb-h',Math.min(innerHeight-t-10,q.scrollHeight)+'px'); };
-function open(){ if(el.classList.contains('open')) return; panel(); el.classList.add('open'); size(); }
-function close(){ el.classList.remove('open'); draw(); }
+function open(){ if(el.classList.contains('open')) return; panel(); el.classList.add('open'); el.scrollTop=0; size(); }
+function close(){ el.classList.remove('open'); el.scrollTop=0; draw(); requestAnimationFrame(()=>{ el.scrollTop=0; }); }
 function warn(){ const w=document.createElement('div'); w.className='fb-warn';
   w.innerHTML='<div role="alertdialog" aria-labelledby="diw"><h4 id="diw">Hide the Floating Bubble?</h4><p>It won\'t show on any page on this device. You can turn it back on any time in <b>Settings</b> → <b>Floating Bubble</b>.</p><div class="b"><button class="c">Cancel</button><button class="h">Hide</button></div></div>';
   w.querySelector('.c').onclick=()=>w.remove(); w.onclick=ev=>{ if(ev.target===w) w.remove(); };
