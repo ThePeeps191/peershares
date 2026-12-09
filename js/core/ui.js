@@ -64,6 +64,7 @@ function dialog({ title, body = '', ok = 'OK', okClass = 'primary', cancel = 'Ca
   $('#dlgBody').innerHTML = body;
   $('#dlgBody').oninput = null;
   $('#dlgBody').onchange = null;
+  d.oncancel = null; // a dialog that blocked Esc (usernameDialog) must not keep blocking it for the next one
   $('#dlgErr').textContent = '';
   const okb = $('#dlgOk');
   okb.textContent = ok;

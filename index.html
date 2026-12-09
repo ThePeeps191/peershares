@@ -118,7 +118,7 @@ try{ const P=JSON.parse(localStorage.getItem('ps_prefs'))||{}, d=document.docume
 </div>
 
 <!-- ===== DIALOG + NOTIFICATIONS ===== -->
-<dialog id="dlg"><form method="dialog" id="dlgForm"><h2 id="dlgTitle"></h2><div id="dlgBody"></div><p class="err" id="dlgErr" role="alert"></p><div class="dlg-actions"><button class="btn ghost" value="cancel" id="dlgCancel">Cancel</button><button class="btn primary" value="ok" id="dlgOk">OK</button></div></form></dialog>
+<dialog id="dlg"><form method="dialog" id="dlgForm"><h2 id="dlgTitle"></h2><div id="dlgBody"></div><p class="err" id="dlgErr" role="alert"></p><div class="dlg-actions"><button type="button" class="btn ghost" id="dlgCancel" data-close>Cancel</button><button class="btn primary" value="ok" id="dlgOk">OK</button></div></form></dialog>
 <div class="toasts" id="toasts" aria-live="polite" popover="manual"></div>
 <p class="boot" id="boot">Opening the market…</p>
 
