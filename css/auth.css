@@ -1,0 +1,21 @@
+.auth{min-height:100vh;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(24px,5vw,64px);align-items:center;padding:32px max(4vw,16px);max-width:1180px;margin:0 auto}
+.wordmark{display:flex;align-items:center;gap:12px;font-family:var(--cond);font-size:clamp(48px,7vw,76px);font-weight:800;letter-spacing:0;line-height:1}
+.wordmark img{width:1em;height:1em;border-radius:22%;background:#fff}
+.auth .lede{font-size:1.1875rem;max-width:32ch;margin:16px 0 0;color:var(--mute)}
+.wall{position:relative;margin-top:28px;padding:22px 22px 44px;border-radius:22px;background:#0b0b0c;color:#fff;overflow:hidden;box-shadow:0 24px 50px -24px #000a}
+.wall .clock .up{color:#00f08a}
+.slips{position:relative;display:grid;gap:10px;margin:-26px 18px 0;z-index:1}.toast.demo{animation:none;box-shadow:0 10px 24px -14px #000c}.slips .toast.demo:nth-child(2){transform:rotate(-1.2deg) translateX(10px)}
+.wall .clock{font-family:var(--cond);font-size:clamp(52px,8vw,84px);font-weight:800;letter-spacing:0;line-height:.95;font-variant-numeric:tabular-nums}
+.wall .sub{font-weight:600;opacity:.85;margin:6px 0 18px}
+.wall .cap{position:absolute;top:14px;right:18px;font-size:0.75rem;font-weight:600;opacity:.75}
+.tagline{font-size:clamp(20px,2.4vw,26px);margin:10px 0 0;min-height:1.2em}
+.wall .cap{position:absolute;top:16px;right:20px;display:flex;align-items:center;gap:6px;font-size:1.125rem;color:#f7da45;transform:rotate(-4deg)}
+.wall .cap svg{width:34px;height:22px;transform:translateY(8px)}
+.pump{font:inherit;color:#45e08f;background:none;border:0;padding:0;cursor:pointer;letter-spacing:inherit;transition:transform .25s var(--ease)}
+.pump:hover{transform:translateY(-2px)}.pump.go{animation:pump .5s var(--ease)}
+@keyframes pump{40%{transform:translateY(-10px) scale(1.04)}}
+.fine{font-size:0.8125rem;color:var(--mute);margin:18px 0 0;text-align:center}
+.hp{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
+.authcard{background:var(--card);border-radius:28px;padding:26px clamp(18px,3vw,30px) 28px;box-shadow:var(--lift)}
+@media(max-width:820px){.auth-l{display:contents}.auth .wordmark{order:1}.auth .tagline{order:2;margin:-14px 0 0}.authcard{order:3}.auth .lede{order:4;margin:6px 0 0}.auth .wall{order:5;margin-top:0}.auth .slips{order:6}
+ .auth{grid-template-columns:minmax(0,1fr);min-height:0;padding-top:28px;gap:20px}.wall{margin-top:20px}.wall

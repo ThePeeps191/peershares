@@ -1,0 +1,25 @@
+.live{position:sticky;top:10px;z-index:25;margin:14px auto 0;max-width:560px}
+.lv{display:block;width:100%;color:var(--ink);background:var(--card);border-radius:28px;padding:10px 14px 10px 10px;box-shadow:0 1px 2px #0000000d,0 12px 30px -14px light-dark(#14161b55,#000);transition:border-radius .45s var(--ease),padding .45s var(--ease)}
+.lv:focus-visible{outline-offset:3px}
+.lv-row{display:flex;align-items:center;gap:12px;width:100%;background:none;border:0;padding:0;margin:0;color:inherit;font:inherit;text-align:left;cursor:pointer;border-radius:20px}
+.lv-row .tk{font-size:15px;padding:5px 10px;border-radius:999px;flex:none}
+.tk .ic{flex:none}
+.lv-p,.lv-c{flex:none}
+.lv-p{font-family:var(--cond);font-size:24px;font-weight:800;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.lv-c{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.lv-wk{font-size:13px;font-weight:600;color:var(--mute);margin-left:4px}
+.lv-s{margin-left:auto;width:140px;height:30px;flex:0 1 140px;min-width:36px}
+.lv-x{display:grid;grid-template-rows:0fr;transition:grid-template-rows .45s var(--ease),opacity .3s;opacity:0}
+.lv-x>div{overflow:hidden}
+.lv .fig{min-height:130px;margin:0 -4px;background:transparent;border-radius:0;box-shadow:none}
+.lv[data-open=true]{border-radius:var(--r);padding:16px}
+.lv[data-open=true] .lv-x{grid-template-rows:1fr;opacity:1}
+.lv-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding-top:14px}
+.lv-grid div{font-size:13px;color:var(--mute);font-weight:600}
+.lv-grid b{display:block;font-size:19px;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.lv-act{display:flex;gap:8px;flex-wrap:wrap;padding-top:14px}
+.lv.study{background:var(--ink);color:var(--bg)}
+.lv.study .muted{color:color-mix(in srgb,var(--bg) 65%,var(--ink))}
+.lv-bar{height:6px;border-radius:9px;background:color-mix(in srgb,var(--bg) 22%,transparent);overflow:hidden;margin-top:8px}
+.lv-bar i{display:block;height:100%;background:var(--upf);border-radius:9px;transition:width .3s linear}
+@media(max-width:600px){.lv-p{font-size:18px}.lv-name{display:none}.lv-grid b{font-size:16px}.lv-row{gap:9px}.lv-row .tk{font-size:14px;padding:4px 9px}}

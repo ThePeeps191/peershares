@@ -1,0 +1,26 @@
+dialog{border:0;border-radius:28px;padding:24px;width:min(480px,94vw);max-height:90vh;background:var(--card);color:var(--ink);box-shadow:0 30px 80px -20px #0008}
+dialog[open]{animation:rise .4s var(--ease)}
+dialog::backdrop{background:#0008}
+dialog h2{margin-bottom:8px}
+.dlg-actions{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:18px;position:sticky;bottom:-24px;background:var(--card);padding:12px 0 24px;margin-bottom:-24px}
+@keyframes rise{from{transform:translateY(24px);opacity:0}}
+@media(max-width:600px){dialog{width:100%;max-width:100%;margin:auto 0 0;border-radius:28px 28px 0 0;max-height:88vh;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+ dialog[open]{animation:sheet .45s var(--ease)}.dlg-actions .btn{flex:1}}
+@keyframes sheet{from{transform:translateY(100%)}}
+.toasts{position:fixed;inset:12px auto auto 50%;margin:0;border:0;padding:0;background:none;overflow:visible;z-index:60;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;width:min(420px,calc(100vw - 24px));pointer-events:none}
+.toast{position:relative;display:flex;gap:12px;align-items:flex-start;padding:14px 16px 14px;border-radius:6px;background:var(--slip);color:var(--slipink);font-size:0.875rem;line-height:1.35;
+ box-shadow:0 18px 40px -16px #000a;border-top:2px dashed #1d1a0c40;animation:drop .5s var(--ease);pointer-events:auto}
+.toast b{display:block;font-family:var(--cond);font-size:1.1875rem;font-weight:800;letter-spacing:.02em}.toast .msg{display:block;font-weight:600}
+.toast .scr{display:block;font-family:var(--marker);font-size:1.0625rem;color:#b3241b;margin-top:4px;transform:rotate(-2deg)}
+.toast .t{margin-left:auto;flex:none;font-family:var(--cond);font-weight:800;font-size:0.9375rem;color:#b3241b;border:2px solid #b3241b;border-radius:4px;padding:0 6px;transform:rotate(-7deg);opacity:.85}
+.toast.bad{background:#fbe1de}
+.oslip{display:flex;gap:12px;align-items:flex-start;margin-top:6px;padding:8px 12px 9px;border-radius:6px;background:var(--slip);color:var(--slipink);border-top:2px dashed #1d1a0c40;box-shadow:0 6px 14px -10px #0008;max-width:420px}
+.oslip b{display:block;font-family:var(--cond);font-size:1.125rem;font-weight:800;letter-spacing:.03em}.oslip .msg{display:block;font-size:0.875rem;font-weight:600}
+.oslip .scr{display:block;font-family:var(--marker);font-size:0.9375rem;color:#b3241b;transform:rotate(-2deg);margin-top:1px}
+.oslip .t{margin-left:auto;flex:none;font-family:var(--cond);font-weight:800;font-size:0.875rem;color:#b3241b;border:2px solid #b3241b;border-radius:4px;padding:0 5px;transform:rotate(-7deg);opacity:.85;white-space:nowrap}
+.list li.trade{flex-wrap:nowrap;align-items:flex-start}
+@media(min-width:721px){.toasts{inset:14px 16px auto auto;transform:none;width:min(380px,calc(100vw - 32px))}}
+.btn .ic{width:18px;height:18px;flex:none}
+.oslip b{white-space:nowrap}@media(max-width:600px){.oslip b{white-space:normal}.oslip .t{align-self:flex-start}}.oslip>div{min-width:0}.list li.trade>.tk{flex:none;width:86px;justify-content:center}.list li.trade .grow{min-width:0}.toast.bad .t{color:#8f1d16;border-color:#8f1d16}
+@keyframes drop{from{transform:translateY(-120%);opacity:0}}
+.boot{padding:80px 20px;color:var(--mute);font-size:1.1875rem;text-align:center}
