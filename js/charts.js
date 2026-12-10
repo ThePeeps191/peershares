@@ -299,10 +299,19 @@ const pcIv = () => {
   const v = S.ui.pcIv || store.get('ps-pciv');
   return PC_IV[v] ? v : '4H';
 };
-const bucketStart = (t, iv) =>
-  iv === '1D' ? new Date(new Date(t).setHours(0, 0, 0, 0)).getTime() : Math.floor(t / PC_IV[iv]) * PC_IV[iv];
+// 4H candles line up with the local clock (00:00, 04:00, 08:00 ...), like the 1D candles already did. They used to
+// line up with UTC, so in Alberta no 4H candle started at midnight and the axis never showed a date.
+// (1H stays on absolute hours: the same thing in whole-hour time zones, and safe on the repeated DST hour.)
+const bucketStart = (t, iv) => {
+  const d = new Date(t);
+  if (iv === '1D') return d.setHours(0, 0, 0, 0);
+  if (iv !== '4H') return Math.floor(t / PC_IV[iv]) * PC_IV[iv];
+  d.setMinutes(0, 0, 0);
+  return d.setHours(d.getHours() - (d.getHours() % 4));
+};
 const bucketNext = (b, iv) => {
-  if (iv !== '1D') return b + PC_IV[iv];
+  if (iv === '1H') return b + PC_IV[iv];
+  if (iv === '4H') return bucketStart(b + PC_IV[iv] * 1.5, iv); // 6 h on, then round down: right across DST changes
   const d = new Date(b);
   d.setDate(d.getDate() + 1);
   return d.getTime();
