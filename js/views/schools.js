@@ -294,6 +294,7 @@ function bindPicker(id, onPick) {
         const x = (st.boardSchools || [])[Number(b.dataset.bs)];
         if (!x) return;
         st.seq++;
+        st.busyB = false;
         st.noBoard = true;
         st.board = null;
         bl.innerHTML = '';
@@ -387,7 +388,8 @@ function bindPicker(id, onPick) {
     onPick?.(null);
   };
   const chooseBoard = async (k) => {
-    st.seq++; // drop board searches still in flight
+    st.seq++; // drop board searches still in flight (they only clear busyB for the latest search, so clear it here)
+    st.busyB = false;
     if (k === 'none') {
       st.noBoard = true;
       st.board = null;
@@ -539,6 +541,7 @@ function bindPicker(id, onPick) {
   const chooseSchool = async (s) => {
     if (!s) return;
     st.sseq++; // drop school searches still in flight
+    st.busyS = false;
     sl.innerHTML = '<li class="sp-wait">Checking that school…</li>';
     try {
       const { school } = await schoolFn('pick_school', {
