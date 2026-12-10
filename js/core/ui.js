@@ -102,6 +102,41 @@ const lockTag = (p) => {
     ? ` <span class="tag" title="${esc(p.display_name)} has ${esc(andJoin(h))} hidden">${LOCK}${h.length > 1 ? 'Private' : esc(h[0][0].toUpperCase() + h[0].slice(1)) + ' hidden'}</span>`
     : '';
 };
+const RISK_HEAD = '<p><b>⚠️ This can let players make huge, unfair gains or break the league.</b></p>';
+const riskConfirm = (title, lines, ok = 'Yes, change it') =>
+  new Promise((res) => {
+    const d = $('#dlg');
+    let done = false;
+    const h = () => {
+      d.removeEventListener('close', h);
+      if (!done) res(false);
+    };
+    d.addEventListener('close', h);
+    dialog({
+      title,
+      ok,
+      body:
+        RISK_HEAD +
+        `<ul>${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul><p class="hint">Everyone in the league sees the change.</p>`,
+      onOk: () => {
+        done = true;
+        res(true);
+      },
+    });
+  });
+// two-press warning for actions already inside a dialog: first press shows it, second press goes ahead
+const riskGate = (key, lines) => {
+  if (riskGate._k === key) {
+    riskGate._k = null;
+    return;
+  }
+  riskGate._k = key;
+  throw new Error(
+    '⚠️ This can let players make huge, unfair gains or break the league. ' +
+      lines.join(' ') +
+      ' Press the button again to confirm.',
+  );
+};
 const msgOf = (e) => (e && (e.message || e.error_description || e.msg)) || 'Something went wrong. Try again.';
 const swatchHTML = (name, cur) =>
   `<div class="swatches">${HUES.map((h) => `<label aria-label="Colour ${h}"><input type="radio" name="${name}" value="${h}" ${h === cur ? 'checked' : ''}><span style="--h:${h}"></span></label>`).join('')}</div>`;

@@ -720,6 +720,10 @@ function createSchoolLeague(school) {
       if (name.length < 2) throw new Error('Give your league a name.');
       if (!(cash >= 1000 && cash <= 1000000) || cash !== Math.round(cash))
         throw new Error('Starting cash must be a whole number from P$1,000 to P$1,000,000.');
+      if (pre === 'chaos')
+        riskGate('newchaos:' + name, [
+          'Chaos allows leveraged funds up to 999999× (including ETFs on player stocks), unlimited bear positions, and no caps on filings, price moves or position size.',
+        ]);
       const L = {
         p_name: name,
         p_description: $('#csD').value.trim() || null,

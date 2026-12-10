@@ -5,7 +5,9 @@ try {
   $('#boot').textContent = 'Could not load PeerShares. Check your internet connection and refresh.';
 }
 
-/* Admin view sandbox: reads are live, writes never leave the page */
+/* Admin view sandbox: reads are live. Admin and moderation controls really run (the database checks who may use each one).
+   Player gameplay (trading, filing, voting, joining, your own profile) stays blocked here: in admin view it would act as YOUR
+   account, not the player you're viewing, so it never leaves the page. */
 const ADMIN_READS = new Set([
   'host_snapshot',
   'am_i_admin',
@@ -13,16 +15,65 @@ const ADMIN_READS = new Set([
   'league_flags',
   'league_staff_list',
   'my_flags',
+  'can_inspect',
+  'short_interest',
+  'admin_overview',
+  'admin_feedback',
+  'admin_find_league',
+  'admin_league_view',
+  'list_public_leagues',
+  'school_leagues',
+  'my_subjects',
+]);
+const ADMIN_WRITES = new Set([
+  // cheat judging and corrections
+  'mark_cheat',
+  'clear_cheat',
+  'admin_reverse_trade',
+  'admin_void_filing',
+  'admin_set_player',
+  // site-wide admin
+  'admin_set_lockdown',
+  'admin_delete_league',
+  'admin_delete_account',
+  'admin_feedback_status',
+  // league moderation
+  'kick_player',
+  'unban_player',
+  'answer_request',
+  'set_lev_open',
+  // league settings (only work if you're the admin or that league's commissioner)
+  'set_league_rules',
+  'set_market_rules',
+  'set_trade_rules',
+  'set_regulations',
+  'set_bears',
+  'set_player_funds',
+  'set_index_fund',
+  'set_staff_inspect',
+  'set_chart_features',
+  'set_google_only',
+  'set_league_password',
+  'set_max_players',
+  'set_league_school',
+  'update_league',
+  'new_invite_code',
+  'create_lev_fund',
 ]);
 const ADMIN_BLOCK = {
   data: null,
-  error: { message: 'Admin view: nothing was posted. This sandbox is read-only, so the game is unchanged.' },
+  error: {
+    message:
+      "Admin view: player actions like trading, filing and voting are off here, because they would act as your own account, not the player you're viewing. Nothing was posted.",
+  },
 };
 if (sb) {
   const _rpc = sb.rpc.bind(sb),
     _from = sb.from.bind(sb);
   sb.rpc = (fn, args, opts) =>
-    typeof H !== 'undefined' && H.on && !ADMIN_READS.has(fn) ? Promise.resolve(ADMIN_BLOCK) : _rpc(fn, args, opts);
+    typeof H !== 'undefined' && H.on && !ADMIN_READS.has(fn) && !ADMIN_WRITES.has(fn)
+      ? Promise.resolve(ADMIN_BLOCK)
+      : _rpc(fn, args, opts);
   sb.from = (t) => {
     const q = _from(t);
     if (typeof H !== 'undefined' && H.on)

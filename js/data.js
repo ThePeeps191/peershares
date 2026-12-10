@@ -234,7 +234,7 @@ const regOn = (L, k) => {
 };
 const levCap = () => Math.max(10, Math.floor(rulesOf(S.league).position_cap / 4));
 const maxLev = (L) => ({ chaos: 999999, strict: 3 })[regPreset(L)] ?? 5;
-const playersMayCreate = (L) => regPreset(L) === 'chaos' && L?.allow_player_funds !== false;
+const playersMayCreate = (L) => regPreset(L) === 'chaos' && L?.allow_player_funds === true;
 const canCreateLev = (L) => !!S.me && regPreset(L) === 'chaos' && (playersMayCreate(L) || isCommish());
 const fmtMult = (m) => {
   const n = Number(m);

@@ -129,6 +129,7 @@ function levTableHTML(host) {
     <p class="hint">Leveraged funds move a multiple of what they follow, both ways. They can drop fast. Prices never go below P$5.</p></section>`;
 }
 function createLevDialog() {
+  riskGate._k = null;
   const L = S.league,
     chaos = regPreset(L) === 'chaos',
     max = maxLev(L);
@@ -154,7 +155,18 @@ function createLevDialog() {
     },
     onOk: async () => {
       const k = $('#lvKind').value,
-        st = k !== 'index';
+        st = k !== 'index',
+        mv = Number($('#lvMult').value);
+      {
+        const w = [];
+        if (mv > 5)
+          w.push(
+            `${fmtMult(mv)}× is far beyond Fair play's 5× cap; a single grade filing can move this fund's price enormously.`,
+          );
+        if (st)
+          w.push('An ETF on a player stock lets that player (or their friends) profit from moving their own grades.');
+        if (w.length) riskGate('lev:' + k + ':' + mv, w);
+      }
       const { data, error } = await sb.rpc('create_lev_fund', {
         p_league: L.id,
         p_kind: st ? 'stock' : 'index',
@@ -250,6 +262,19 @@ function bindLevFund(id) {
   const tg = $('#lvToggle');
   if (tg)
     tg.onclick = async () => {
+      if (
+        !f.open &&
+        Number(f.mult) > maxLev(S.league) &&
+        !(await riskConfirm(
+          'Reopen a fund above the cap?',
+          [
+            `${f.name} is ${fmtMult(f.mult)}×, above this league\'s ${fmtMult(maxLev(S.league))}× cap.`,
+            'Players could buy into it again and make or lose huge amounts.',
+          ],
+          'Reopen it',
+        ))
+      )
+        return;
       const { error } = await busy(tg, 'Saving…', () => sb.rpc('set_lev_open', { p_fund: id, p_open: !f.open }));
       if (error) {
         toast(msgOf(error), true);
