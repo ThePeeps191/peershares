@@ -1,9 +1,43 @@
 /* ---------- boot ---------- */
+const noSnap = () => null;
+let bootStarted = false, // boot() has run at least once
+  shownSaved = null; // the account whose saved copy is on screen (instant start), until live data replaces it
+// Draws a saved copy of a player's data (instant start). False if it doesn't fit; the live load still comes.
+function drawSaved(snap) {
+  const uid0 = S.uid;
+  try {
+    S.uid = snap.uid; // drawing reads S.uid (commissioner checks, onboarding)
+    if (!applySnapshot(snap)) {
+      S.uid = uid0;
+      return false;
+    }
+    setStale(true);
+    show('app');
+    study.restore();
+    render();
+    shownSaved = snap.uid;
+    perfMark('cached');
+    return true;
+  } catch (e) {
+    S.uid = uid0;
+    setStale(false);
+    return false;
+  }
+}
 async function boot(session) {
+  bootStarted = true;
   S.session = session;
   S.uid = session?.user.id ?? null;
+  if (shownSaved && shownSaved !== S.uid) {
+    // the saved copy on screen isn't this account's (signed out meanwhile, or another account): take it down
+    shownSaved = null;
+    setStale(false);
+    $('#app').hidden = true;
+    $('#boot').hidden = false;
+  }
   S.staffOf = {}; // co-owner status is per account: don't carry it over to the next one on this device
   if (!session) {
+    snapClear(); // logged out: the saved copy of this player's data goes too
     if (S.chan) {
       sb.removeChannel(S.chan);
       S.chan = null;
@@ -22,17 +56,39 @@ async function boot(session) {
   await enterApp();
 }
 async function enterApp() {
+  perfMark('boot');
+  const live = loadAll(); // the live load starts now; the saved copy (instant start) only fills the wait
+  live.catch(() => {}); // handled below
+  let early = shownSaved === S.uid; // already drawn from the saved copy while sign-in was being checked (main.js)
+  if (!early && !H.on) {
+    const snap = await Promise.race([snapRead(S.uid), live.then(noSnap, noSnap)]);
+    if (snap) early = drawSaved(snap);
+  }
   try {
-    await loadAll();
+    await live;
   } catch (e) {
+    shownSaved = null;
+    setStale(false);
     show('app');
     $('#view').innerHTML = `<div class="head"><h1>The market is closed for a moment</h1><p>${esc(msgOf(e))}</p></div>`;
     return;
   }
+  perfMark('data');
+  shownSaved = null;
+  setStale(false);
   show('app');
   subscribe();
-  study.restore();
-  render();
+  if (early) {
+    // swap the saved copy for live data without pulling the page out from under someone typing (like queueReload)
+    renderChrome();
+    const a = document.activeElement;
+    if (a && $('#view').contains(a) && /INPUT|SELECT|TEXTAREA/.test(a.tagName)) pendingView = true;
+    else renderView();
+  } else {
+    study.restore();
+    render();
+  }
+  perfMark('live');
   if (S_oauthErr) {
     toast(
       /already|exists|linked/i.test(S_oauthErr)

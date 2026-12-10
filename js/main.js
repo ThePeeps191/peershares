@@ -1,5 +1,18 @@
 /* ---------- start ---------- */
 let bootedFor; // the account the app last booted for (null: signed out)
+// Instant start without waiting for sign-in: supabase-js keeps the session in localStorage, but before it reports it
+// may first refresh it (a network round trip, about once an hour). So the saved copy for the account stored there
+// is drawn at once. If that sign-in turns out to be gone, boot(null) shows the login page and deletes the copy.
+if (sb && !isHostRoute()) {
+  let uid = null;
+  try {
+    uid = JSON.parse(localStorage.getItem(`sb-${new URL(SB_URL).hostname.split('.')[0]}-auth-token`))?.user?.id;
+  } catch {}
+  if (uid)
+    snapRead(uid).then((snap) => {
+      if (snap && !bootStarted) drawSaved(snap);
+    });
+}
 if (sb) {
   if (isHostRoute()) hostStart();
   else

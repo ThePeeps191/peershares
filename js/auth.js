@@ -123,6 +123,7 @@ document.addEventListener('click', (e) => {
   if (e.target.closest('[data-logout]')) {
     if ($('#dlg').open) $('#dlg').close();
     study.halt();
+    snapClear(); // the saved copy of this player's data (instant start) goes now, not only once sign-out is confirmed
     sb.auth.signOut();
   }
 });

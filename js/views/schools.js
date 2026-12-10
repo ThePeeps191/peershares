@@ -17,6 +17,8 @@ async function schoolFn(action, body = {}) {
   // the admin view is a read-only sandbox: searches run, anything that saves doesn't (this bypasses the sb wrapper)
   if (typeof H !== 'undefined' && H.on && action !== 'boards' && action !== 'schools')
     throw new Error(ADMIN_BLOCK.error.message);
+  // saved data on screen (instant start): anything that saves waits for the live data
+  if (freshGate && action !== 'boards' && action !== 'schools') await freshGate;
   const tok = S.session?.access_token;
   const r = await fetch(SB_URL + '/functions/v1/schools', {
     method: 'POST',

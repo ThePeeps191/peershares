@@ -9,6 +9,7 @@
 <meta name="description" content="A stock market where the stocks are your grades. Play with friends.">
 <meta name="theme-color" content="#F3F4F5" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="preconnect" href="https://wyvzumzirhbltwpaelcm.supabase.co" crossorigin><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Figtree:wght@400..800&family=Permanent+Marker&display=swap" rel="stylesheet">
 <script>/* settings: apply saved appearance before first paint */
@@ -125,9 +126,11 @@ try{ const P=JSON.parse(localStorage.getItem('ps_prefs'))||{}, d=document.docume
 
 <!-- ===== SCRIPTS: classic scripts sharing one global scope; order matters (see README) ===== -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js" integrity="sha384-rwykjmWNwVxboyFmvK9OXN0wj9hnMHA2aAHtits54DuACyCq0M2PrSNxhRb+hvXT" crossorigin="anonymous"></script>
+<script src="js/core/perf.js"></script>
 <script src="js/core/config.js"></script>
 <script src="js/core/format.js"></script>
 <script src="js/core/client.js"></script>
+<script src="js/core/cache.js"></script>
 <script src="js/core/ui.js"></script>
 <script src="js/auth.js"></script>
 <script src="js/data.js"></script>
