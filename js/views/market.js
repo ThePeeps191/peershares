@@ -213,6 +213,7 @@ function viewLevFund(id) {
   const f = S.levById?.[id];
   if (!f)
     return `<div class="head"><h1>That leveraged fund isn't in this league</h1><p><a href="#market">Back to the market</a></p></div>`;
+  fundSide(f.open);
   const pid = 'LEV:' + id,
     mayToggle = isCommish() || f.created_by === S.uid;
   const L = S.league,
@@ -369,7 +370,7 @@ function bindLevFund(id) {
       upd();
       return;
     }
-    toast(`${S.ui.side === 'buy' ? 'Bought' : 'Sold'} ${n} ${esc(f.name)} at ${money(data.price)}`, false, {
+    toast(`${S.ui.side === 'buy' ? 'Bought' : 'Sold'} ${n} ${f.name} at ${money(data.price)}`, false, {
       title: 'Order filled',
       scrawl: S.ui.side === 'buy' ? 'triple or nothing.' : 'cashed out!',
     });

@@ -170,7 +170,7 @@ function bindStock(ticker) {
       const v = b.dataset.q;
       q.value =
         v === 'max'
-          ? (S.ui.side === 'buy' ? maxBuy() : own()) || 1
+          ? (S.ui.side === 'buy' ? maxBuy() : sellable()) || 1
           : Math.max(1, (Math.floor(Number(q.value)) || 0) + Number(v));
       upd();
     };
@@ -201,7 +201,14 @@ function bindStock(ticker) {
 }
 
 /* ---------- INDEX FUND ---------- */
+// Funds only have Buy and Sell: a Bear tab picked on a stock page must not carry over, and a fund
+// closed to new buys opens on Sell (decided before drawing, so the selected tab matches the panel).
+function fundSide(canBuy) {
+  if (S.ui.side !== 'buy' && S.ui.side !== 'sell') S.ui.side = 'buy';
+  if (!canBuy && S.ui.side === 'buy') S.ui.side = 'sell';
+}
 function viewFund() {
+  fundSide(fundOn());
   const L = S.league,
     c = fundChange7(),
     all = (S.idxLevel / 100 - 1) * 100,

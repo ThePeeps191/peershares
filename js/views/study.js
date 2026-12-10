@@ -63,8 +63,10 @@ const study = {
     if (!this.s) return null;
     const id = this.s.id,
       sec = Math.floor(this.s.elapsed / 1000);
+    const { data, error } = await sb.rpc('cancel_study', { p_session: id, p_elapsed_sec: sec });
+    // keep the local timer (and its saved progress) unless the server really ended the session
+    if (error) throw error;
     this.stopLocal();
-    const { data } = await sb.rpc('cancel_study', { p_session: id, p_elapsed_sec: sec });
     await loadAll();
     render();
     return data;

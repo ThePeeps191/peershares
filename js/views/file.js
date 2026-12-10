@@ -601,7 +601,7 @@ function homeDialog() {
       const use = rows.filter((r) => r.on && r.subject);
       if (use.length < 3) throw new Error('Keep at least 3 classes.');
       if (use.length > 10) throw new Error('Keep it to 10 classes or fewer.');
-      if (use.some((r) => !(r.avg >= 0 && r.avg <= 100)))
+      if (use.some((r) => !(r.avg != null && r.avg >= 0 && r.avg <= 100)))
         throw new Error('Every class needs its current average (0 to 100).');
       const key = (x) =>
         x
@@ -947,7 +947,8 @@ function bindPanel() {
   const ui = S.ui.board;
   for (const b of document.querySelectorAll('#filePanel [data-asg]'))
     b.onclick = () => selectAsg(Number(b.dataset.asg));
-  if (ui.mode === 'new') {
+  // with no subjects yet the panel shows 'First, your classes' instead of the form
+  if (ui.mode === 'new' && $('#nA')) {
     $('#nA').addEventListener('input', (e) => {
       ui.newName = e.target.value;
       $('#nSims').innerHTML = simsHTML(similar(ui.newName));
@@ -1018,7 +1019,9 @@ function bindPanel() {
       okClass: 'sell',
       body: '<p>The vote closes and nothing changes. You can start a new one later.</p>',
       onOk: async () => {
-        const { error } = await sb.rpc('withdraw_petition', { p_petition: openPet(a).id });
+        const pet = openPet(a);
+        if (!pet) throw new Error('This vote has already closed.');
+        const { error } = await sb.rpc('withdraw_petition', { p_petition: pet.id });
         if (error) throw error;
         toast('Motion withdrawn');
         await loadPersonal();
@@ -1072,6 +1075,7 @@ function bindPanel() {
     const pv = previewFiling(a.subject, a.kind, ui.got, ui.out ?? a.out_of),
       err = $('#fErr');
     err.textContent = '';
+    if (ui.out === '') return (err.textContent = 'Enter what the assignment is out of.');
     if (!pv) return (err.textContent = 'Enter your score.');
     if (pv.bad) return (err.textContent = pv.bad);
     const n = S.mine.length;
@@ -1156,7 +1160,7 @@ function bindFile() {
     if (!ui.newName && ui.q) ui.newName = ui.q;
     renderPanel();
     bindPanel();
-    $('#nA').focus();
+    $('#nA')?.focus();
     if (window.innerWidth < 860) $('#filePanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
   bindBoard();

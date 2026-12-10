@@ -1,6 +1,7 @@
 /* ---------- PORTFOLIO ---------- */
 const PAYOUT = {
-  dividend: (x) => `Dividend from ${tk(S.byId[x.stock_id])}`,
+  dividend: (x) =>
+    S.byId[x.stock_id] ? `Dividend from ${tk(S.byId[x.stock_id])}` : 'Dividend from a player who has left',
   honesty: () => 'Honesty bonus',
   study: () => 'Study bonus',
   buyout: () => 'Buyout: a player left and paid out their shareholders',
