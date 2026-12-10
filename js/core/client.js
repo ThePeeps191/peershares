@@ -1,3 +1,16 @@
+// Coming back from Google with an error (for example, sign-ups locked): keep the message and clean the URL
+// before createClient. supabase-js reads the URL when it initialises (asynchronously); in the old single script
+// this cleanup always ran first, and it has to stay first now that the code is split into files.
+let S_oauthErr = '';
+{
+  const q = new URLSearchParams(location.search),
+    h = new URLSearchParams((location.hash || '').replace(/^#/, ''));
+  const msg = q.get('error_description') || h.get('error_description');
+  if (msg) {
+    S_oauthErr = msg.replace(/\+/g, ' ');
+    history.replaceState(null, '', location.pathname);
+  }
+}
 let sb = null;
 try {
   sb = window.supabase.createClient(SB_URL, SB_KEY, { auth: { flowType: 'pkce' } });

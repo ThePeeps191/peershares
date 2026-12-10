@@ -48,8 +48,7 @@ const TAGLINES = [
 }
 
 /* ---------- auth ---------- */
-let mode = 'login',
-  S_oauthErr = '';
+let mode = 'login'; // S_oauthErr (a Google sign-in error to show) is set in core/client.js
 function setMode(m) {
   mode = m;
   $('#tabLogin').setAttribute('aria-selected', m === 'login');
@@ -117,16 +116,6 @@ $('#aGoogle').onclick = async () => {
   );
   if (error) $('#aGErr').textContent = msgOf(error);
 };
-// coming back from Google with an error (for example, sign-ups locked)
-{
-  const q = new URLSearchParams(location.search),
-    h = new URLSearchParams((location.hash || '').replace(/^#/, ''));
-  const msg = q.get('error_description') || h.get('error_description');
-  if (msg) {
-    S_oauthErr = msg.replace(/\+/g, ' ');
-    history.replaceState(null, '', location.pathname);
-  }
-}
 document.addEventListener('click', (e) => {
   if (e.target.closest('[data-close]') && $('#dlg').open) $('#dlg').close();
   if (e.target.closest('[data-subjects]')) setTimeout(() => subjectsDialog(), 60);
