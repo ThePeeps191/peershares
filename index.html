@@ -94,7 +94,7 @@ try{ const P=JSON.parse(localStorage.getItem('ps_prefs'))||{}, d=document.docume
    <button class="btn small ghost" data-logout>Log out</button>
   </div>
   <nav class="nav" aria-label="Sections"></nav>
-  <div class="tape" aria-label="Ticker tape: live prices and 7-day change"><div id="tape"></div></div>
+  <div class="tape" role="group" tabindex="0" aria-label="Ticker tape: live prices and 7-day change. Drag, swipe, scroll or use the arrow keys to move it."><div id="tape"></div></div>
  </header>
  <main class="wrap" id="main">
   <div id="live" class="live"></div>
@@ -113,7 +113,7 @@ try{ const P=JSON.parse(localStorage.getItem('ps_prefs'))||{}, d=document.docume
    <button class="btn small ghost" id="hExit">Front office</button>
   </div>
   <nav class="nav" id="hNav" aria-label="Host sections" hidden></nav>
-  <div class="tape" id="hTapeWrap" aria-label="Ticker tape: prices and 7-day change" hidden><div id="hTape"></div></div>
+  <div class="tape" id="hTapeWrap" role="group" tabindex="0" aria-label="Ticker tape: prices and 7-day change. Drag, swipe, scroll or use the arrow keys to move it." hidden><div id="hTape"></div></div>
  </header>
  <main class="wrap"><div id="hView" tabindex="-1"></div></main>
 </div>
@@ -153,6 +153,7 @@ try{ const P=JSON.parse(localStorage.getItem('ps_prefs'))||{}, d=document.docume
 <script src="js/features/widgets.js"></script>
 <script src="js/features/bubble.js"></script>
 <script src="js/features/widget-fit.js"></script>
+<script src="js/features/tape.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

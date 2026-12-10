@@ -216,7 +216,7 @@ function renderHostChrome(lid) {
       .map((e) => {
         const p = S.byId[e.player_id];
         return p
-          ? `<span class="news">On the tape: <b>${esc(p.ticker)}</b>${esc(e.assignment || e.subject)} <span class="${cls(e.move_pct)}">${pct(e.move_pct)}</span></span>`
+          ? `<a class="news" href="${esc(hostHref(L.id, 'stock', p.ticker))}" tabindex="-1">On the tape: <b>${esc(p.ticker)}</b>${esc(e.assignment || e.subject)} <span class="${cls(e.move_pct)}">${pct(e.move_pct)}</span></a>`
           : '';
       })
       .join('');
@@ -226,7 +226,7 @@ function renderHostChrome(lid) {
         .sort((a, b) => a.ticker.localeCompare(b.ticker))
         .map((p) => {
           const m = change7(p);
-          return `<span><b>${esc(p.ticker)}</b>${money(p.price)} <span class="${cls(m)}">${pct(m)}</span></span>`;
+          return `<a href="${esc(hostHref(L.id, 'stock', p.ticker))}" tabindex="-1"><b>${esc(p.ticker)}</b>${money(p.price)} <span class="${cls(m)}">${pct(m)}</span></a>`;
         })
         .join('');
     $('#hTape').innerHTML = its.repeat(Math.max(2, Math.ceil(12 / Math.max(1, S.players.length))) * 2);
