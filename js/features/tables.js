@@ -19,9 +19,13 @@ function sortVal(td) {
     if (d > Date.now()) d.setFullYear(d.getFullYear() - 1);
     return { n: d.getTime() };
   }
-  m = tx.match(/^(up |down )?([−+-])?(?:P\$)?([\d,]+(?:\.\d+)?)(%| sh|st|nd|rd|th)?(?: of \d+)?$/i);
+  m = tx.match(
+    /^(up |down )?([−+-])?(?:P\$)?([\d,]+(?:\.\d+)?)(M|B|T|Qa|Qi|Sx|Sp|Oc|No|Dc)?(%| sh|st|nd|rd|th)?(?: of \d+)?$/i,
+  );
   if (m) {
-    const v = Number(m[3].replace(/,/g, ''));
+    // big numbers are shown abbreviated (P$1.23M, see abbr()): scale them back so they sort above P$999,999
+    const big = m[4] ? ABBR.find(([, s]) => s.toLowerCase() === m[4].toLowerCase())[0] : 1;
+    const v = Number(m[3].replace(/,/g, '')) * big;
     return { n: m[1] === 'down ' || m[2] === '−' || m[2] === '-' ? -v : v };
   }
   return { t: tx.toLowerCase() };
@@ -86,6 +90,7 @@ function enhanceTables(root) {
         }
         sortTable(t, i, TSORT[key].dir);
         enhanceTables(t.parentNode);
+        t.tHead.rows[0].cells[i].querySelector('.ths')?.focus(); // the header was rebuilt: keep keyboard focus on it
       };
     });
     if (st) sortTable(t, st.col, st.dir);

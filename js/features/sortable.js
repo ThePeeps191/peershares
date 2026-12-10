@@ -38,6 +38,9 @@
       const table = th.closest('table'),
         tb = table.tBodies[0];
       if (!tb) return;
+      // tables with their own sorting (features/tables.js, the admin table): a click beside the header's
+      // button must not re-sort behind their back and leave their arrows and saved order wrong
+      if (table.dataset.sortable != null || table.querySelector('[data-asort]')) return;
       const row = th.parentElement,
         col = [...row.children].reduce((a, c, i) => (c === th ? i : a), -1);
       if (col < 0) return;

@@ -3,7 +3,7 @@ table thead th:not(.nosort) {
   user-select: none;
 }
 table thead th:not(.nosort):hover {
-  color: #fff;
+  color: var(--ink); /* was #fff: invisible on white cards in the light theme */
 }
 table thead th[aria-sort]::after {
   content: '';
@@ -19,4 +19,8 @@ table thead th[aria-sort='ascending']::after {
 table thead th[aria-sort='descending']::after {
   border-top: 6px solid currentColor;
   border-bottom: 0;
+}
+/* headers sorted by features/tables.js show their own text arrow */
+table thead th:has(> .ths)::after {
+  display: none;
 }
