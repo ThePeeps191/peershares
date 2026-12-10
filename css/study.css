@@ -1,0 +1,57 @@
+.timer {
+  font-family: var(--cond);
+  font-size: clamp(76px, 15vw, 150px);
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  line-height: 0.9;
+  font-variant-numeric: tabular-nums;
+}
+.trail {
+  display: block;
+  width: 100%;
+  height: 14px;
+  margin: 18px 0 8px;
+  border-radius: 9px;
+  background: var(--card2);
+  overflow: hidden;
+}
+.trail i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--upf);
+  border-radius: 9px;
+  transition: width 0.3s linear;
+}
+.slen {
+  font-family: var(--cond);
+  font-size: 2.75rem;
+  font-weight: 800;
+  line-height: 1;
+  margin: 2px 0 6px;
+}
+.slen output {
+  font-variant-numeric: tabular-nums;
+}
+.slider {
+  width: 100%;
+  height: 36px;
+  accent-color: var(--accent);
+  cursor: pointer;
+  margin: 0;
+}
+.sticks {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  color: var(--mute);
+  margin: -4px 2px 4px;
+}
+.paused {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  font-weight: 700;
+  color: var(--ink);
+}

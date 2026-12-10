@@ -1,0 +1,25 @@
+.hbadge {
+  flex: none;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: #ffffff26;
+  color: #fff;
+  white-space: nowrap;
+}
+.hfilter {
+  max-width: 340px;
+  margin: 0 0 12px;
+}
+code {
+  font-size: 0.9em;
+  background: var(--card2);
+  padding: 1px 6px;
+  border-radius: 6px;
+}
+@media (max-width: 720px) {
+  .hbadge {
+    display: none;
+  }
+}

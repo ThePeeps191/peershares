@@ -1,0 +1,48 @@
+/* the box around a widget grid is what we measure, so a narrow column on a wide screen still gets a narrow layout */
+:has(> .widgets) {
+  container-type: inline-size;
+}
+.widgets > .w {
+  min-width: 0;
+  container-type: inline-size;
+}
+/* desktop-width grids: 4 columns. Medium: 2 columns, wide cards take the full row. Phone-narrow: 1 column. */
+@container (max-width:720px) {
+  .widgets {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .widgets > .w.wide,
+  .widgets > .w.span3,
+  .widgets > .w[data-size='m'],
+  .widgets > .w[data-size='l'],
+  .widgets > .w[data-size='xl'] {
+    grid-column: 1/-1;
+  }
+}
+@container (max-width:320px) {
+  .widgets {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .widgets > .w {
+    grid-column: 1/-1 !important;
+  }
+}
+/* big numbers start sized to their card and are shrunk further by the fitter below if they still don't fit */
+.widgets > .w .v {
+  font-size: clamp(20px, 22cqi, 38px);
+  white-space: nowrap !important;
+  overflow-wrap: normal !important;
+  max-width: 100%;
+}
+.widgets > .w .v.fit-wrap {
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+}
+.widgets > .w .s,
+.widgets > .w h3 {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.widgets > .w .pill {
+  white-space: nowrap;
+}

@@ -1,0 +1,253 @@
+const SB_URL = 'https://wyvzumzirhbltwpaelcm.supabase.co';
+const SB_KEY = 'sb_publishable_CKLBZqGs1n05gPZ4wv_dDA_RzYXxqw7';
+const EMAIL_DOMAIN = 'players.peershares.local';
+const WEIGHTS = { quiz: 0.5, assignment: 0.75, test: 1.25, exam: 2 };
+const MARKET_KEYS = ['baseline_n', 'noise_pct', 'noise_hours'];
+const TRADE_KEYS = ['cooldown', 'fee'];
+const RULE_KEYS = [
+  'grade_scale',
+  'filings_day',
+  'move_cap',
+  'daily_cap',
+  'hold_hours',
+  'position_cap',
+  'dividend',
+  'max_players',
+  ...MARKET_KEYS,
+  ...TRADE_KEYS,
+];
+const PRESET_KEYS = RULE_KEYS.filter((k) => k !== 'max_players' && !MARKET_KEYS.includes(k) && !TRADE_KEYS.includes(k));
+const NOISE_EVERY = [0, 1, 2, 4, 6];
+const PRESETS = {
+  fair: {
+    name: 'Fair play',
+    blurb:
+      'The standard rules. Big swings, honest marks, hard to game. Any league within these limits counts as Fair play.',
+    grade_scale: 1,
+    filings_day: 8,
+    move_cap: 200,
+    daily_cap: 1000,
+    hold_hours: 6,
+    position_cap: 500,
+    dividend: 50,
+  },
+  strict: {
+    name: 'Strict',
+    blurb: 'For serious study pacts. Calmer prices, no flipping.',
+    grade_scale: 1,
+    filings_day: 4,
+    move_cap: 50,
+    daily_cap: 100,
+    hold_hours: 24,
+    position_cap: 300,
+    dividend: 50,
+  },
+  chaos: {
+    name: 'Chaos',
+    blurb: 'Anything goes. No limits on filings, price moves or position size. Owners can set their own.',
+    grade_scale: 1,
+    filings_day: 1000000,
+    move_cap: 1000000,
+    daily_cap: 1000000,
+    hold_hours: 0,
+    position_cap: 1000000000,
+    dividend: 80,
+  },
+};
+/* ---------- growth model (same numbers as private.grade_move in the database) ----------
+   surprise z = (score − usual) ÷ your usual swing (σ, at least 5 points)
+   move (log) = weight × 0.12 × sign(z)·|z|^1.5   (misses ×1.15, repeated real beats up to ×1.6)
+              + 0.0012 × weight × points above 80 (unless you missed by more than one swing)
+              + streak bonus: weight × 2% × 1.25^(n−1), capped at weight × 15%, for 95%+ on a 90%+ usual
+   then × grade scaling, soft-capped so one filing can at most multiply by (1 + cap) or divide by it. */
+const GM = { K: 0.12, P: 1.5, MISS: 1.15, SFLOOR: 5, DRIFT: 0.0012, MOM: 0.15, OVER: 0.25 };
+function gradeMove(score, ref, sigma, momf, w, streak) {
+  let z = 0,
+    core = 0,
+    drift = 0,
+    bonus = 0;
+  if (ref != null) {
+    z = (score - ref) / Math.max(sigma ?? 6, GM.SFLOOR);
+    core = w * GM.K * Math.sign(z) * Math.abs(z) ** GM.P;
+    if (z < 0) core *= GM.MISS;
+    else if (z > 0) core *= momf || 1;
+  }
+  if (z > -1) drift = GM.DRIFT * w * Math.max(0, score - 80);
+  if (streak > 0) bonus = Math.min(w * 0.02 * 1.25 ** (streak - 1), w * 0.15);
+  return { z, core, drift, bonus, raw: core + drift + bonus };
+}
+const cappedMove = (raw, scale, cap) => {
+  const c = Math.log(1 + cap / 100);
+  return c * Math.tanh((raw * scale) / c);
+};
+const lpct = (r) => (Math.exp(r) - 1) * 100;
+const mult = (r) => {
+  const m = Math.exp(r);
+  return m >= 1 ? '×' + m.toFixed(2) : '÷' + (1 / m).toFixed(2);
+};
+const RULE_DEFAULTS = {
+  ...PRESETS.fair,
+  max_players: 1000000,
+  baseline_n: 10,
+  noise_pct: 1,
+  noise_hours: 1,
+  cooldown: 30,
+  fee: 1,
+};
+const RULE_INFO = {
+  grade_scale: { label: 'Grade scaling', min: 0.5, max: 10, step: 0.05, unit: '×' },
+  filings_day: { label: 'Filings that move prices, per day', min: 1, max: 1000000, step: 1, unit: '' },
+  move_cap: { label: 'Biggest rise from one filing', min: 15, max: 1000000, step: 5, unit: '%' },
+  daily_cap: { label: 'Biggest rise from grades, per day', min: 100, max: 1000000, step: 10, unit: '%' },
+  hold_hours: { label: 'Hold time before selling', min: 0, max: 48, step: 1, unit: ' h' },
+  position_cap: { label: 'Most shares of one player', min: 50, max: 1000000000, step: 50, unit: '' },
+  dividend: { label: 'Dividend payout (of earnings)', min: 0, max: 100, step: 5, unit: '%' },
+  max_players: { label: 'Max players', min: 1, max: 1000000, step: 1, unit: '' },
+  baseline_n: { label: 'Usual = average of last … marks', min: 5, max: 50, step: 1, unit: '' },
+  noise_pct: { label: 'Market noise, biggest nudge', min: 0, max: 10, step: 0.5, unit: '%' },
+  noise_hours: { label: 'Market noise runs', min: 0, max: 6, step: 1, unit: '' },
+  cooldown: { label: 'Time between trades', min: 0, max: 600, step: 5, unit: ' s' },
+  fee: { label: 'Trading fee', min: 0, max: 5, step: 0.1, unit: '%' },
+};
+const rulesOf = (L) =>
+  L
+    ? 'rules' in L && L.rules
+      ? Object.fromEntries(RULE_KEYS.map((k) => [k, Number(L.rules[k] ?? RULE_DEFAULTS[k])]))
+      : Object.fromEntries(RULE_KEYS.map((k) => [k, Number(L['rule_' + k] ?? RULE_DEFAULTS[k])]))
+    : { ...RULE_DEFAULTS };
+// presets are limits: Strict if every rule is within Strict's limits, else Fair play if within Fair's, else Chaos (same as private.preset_rank)
+const presetOf = (r) => {
+  const n = (k) => Number(r[k]),
+    within = (P) =>
+      n('grade_scale') <= P.grade_scale &&
+      n('filings_day') <= P.filings_day &&
+      n('move_cap') <= P.move_cap &&
+      n('daily_cap') <= P.daily_cap &&
+      n('hold_hours') >= P.hold_hours &&
+      n('position_cap') <= P.position_cap &&
+      n('dividend') <= P.dividend;
+  return within(PRESETS.strict) ? 'strict' : within(PRESETS.fair) ? 'fair' : 'chaos';
+};
+const scaleText = (v) => `${+Number(v).toFixed(2)}×`;
+const rulesBadge = (r) => {
+  const k = presetOf(r);
+  return `<span class="tag ${k === 'chaos' ? 'vote' : ''}">${k ? PRESETS[k].name : 'Custom rules'}</span>`;
+};
+const ruleText = (k, v) =>
+  /^(filings_day|move_cap|daily_cap|position_cap)$/.test(k) && Number(v) >= 1e6
+    ? 'no limit'
+    : k === 'cooldown'
+      ? v
+        ? `one trade every ${v} s`
+        : 'none'
+      : k === 'fee'
+        ? v
+          ? `${v}% of every trade`
+          : 'none'
+        : k === 'baseline_n'
+          ? `average of last ${v} marks`
+          : k === 'noise_pct'
+            ? v
+              ? `up to ±${v}%`
+              : 'off'
+            : k === 'noise_hours'
+              ? v
+                ? `every ${v === 1 ? 'hour' : v + ' hours'}, 7 AM–10 PM`
+                : 'off'
+              : k === 'grade_scale'
+                ? v === 1
+                  ? '1× (standard)'
+                  : `${scaleText(v)} ${v < 1 ? '(steadier stocks)' : '(wilder stocks)'}`
+                : k === 'max_players'
+                  ? Number(v) >= 1e6
+                    ? 'no limit'
+                    : `${v} player${v === 1 ? '' : 's'}`
+                  : k === 'hold_hours'
+                    ? v
+                      ? `${v} hour${v === 1 ? '' : 's'}`
+                      : 'none'
+                    : k === 'position_cap'
+                      ? `${num(v)} shares`
+                      : k === 'filings_day'
+                        ? `${v} a day`
+                        : k === 'move_cap'
+                          ? `+${v}% (×${+(1 + v / 100).toFixed(2)}, or ÷${+(1 + v / 100).toFixed(2)} down)`
+                          : k === 'daily_cap'
+                            ? `+${v}% (×${+(1 + v / 100).toFixed(2)})`
+                            : k === 'dividend'
+                              ? `${v}% of earnings, weekly`
+                              : `${v}%`;
+const COMMON_SUBJECTS = [
+  'Math',
+  'English',
+  'Science',
+  'Social Studies',
+  'Physics',
+  'Chemistry',
+  'Biology',
+  'French',
+  'Spanish',
+  'Phys Ed',
+  'Health',
+  'Computer Science',
+  'Art',
+  'Music',
+  'Drama',
+  'CTS',
+];
+const mySubjects = () => S.subj?.subjects || [];
+const takes = (subject) => mySubjects().includes(initcap(subject));
+const KIND = { quiz: 'Quiz', assignment: 'Assignment', test: 'Test', exam: 'Exam' };
+const HUES = [0, 24, 45, 95, 150, 180, 205, 230, 265, 300, 330];
+const STUDY_RATE = 4,
+  STUDY_CAP = 120,
+  STUDY_MIN = 15,
+  STUDY_MAX = 120;
+const ICONS = {
+  star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+  bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+  leaf: '<path d="M5 20c0-9 6-15 15-15 0 9-6 15-14 15"/><path d="M5 20l8-8"/>',
+  rocket:
+    '<path d="M9 15c1-6 5-10 11-11-1 6-5 10-11 11z"/><path d="M9 15l-4-1 3-4h3M9 15l1 4 4-3v-3"/><path d="M4 20l3-3"/>',
+  book: '<path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z"/><path d="M5 18a2 2 0 0 1 2-2h12M9 8h6"/>',
+  atom: '<circle cx="12" cy="12" r="1.5"/><ellipse cx="12" cy="12" rx="9.5" ry="3.8"/><ellipse cx="12" cy="12" rx="9.5" ry="3.8" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="9.5" ry="3.8" transform="rotate(120 12 12)"/>',
+  note: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+  crown: '<path d="M4 17 3 7l5 4 4-7 4 7 5-4-1 10z"/><path d="M4 20h16"/>',
+  flame: '<path d="M12 22c4 0 7-3 7-7 0-5-5-7-5-12-3 2-4 5-4 8-1-1-2-2-2-4-2 2-3 5-3 8 0 4 3 7 7 7z"/>',
+  paw: '<circle cx="6.5" cy="10" r="1.8"/><circle cx="10" cy="5.8" r="1.8"/><circle cx="14" cy="5.8" r="1.8"/><circle cx="17.5" cy="10" r="1.8"/><path d="M12 11c-3 0-6 4-6 6.5 0 1.6 1.6 2.6 3.2 2l2.8-1 2.8 1c1.6.6 3.2-.4 3.2-2C18 15 15 11 12 11z"/>',
+  planet:
+    '<circle cx="12" cy="12" r="5.5"/><path d="M5.2 14.5C2.7 16.4 1.8 18 2.4 18.9c1.1 1.6 7-.2 13-4.1s9.8-8.4 8.7-10c-.6-.9-2.4-.7-5.1.4"/>',
+  pencil: '<path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/>',
+};
+const NAV = [
+  ['market', 'Market', '<path d="M4 19V10M10 19V5M16 19v-7M22 19H2"/>'],
+  ['portfolio', 'Portfolio', '<path d="M3 7h18v13H3z"/><path d="M8 7V4h8v3M3 12h18"/>'],
+  ['file', 'File', '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M12 11v6M9 14h6"/>'],
+  ['study', 'Study', '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>'],
+  [
+    'league',
+    'League',
+    '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
+  ],
+  [
+    'leagues',
+    'All leagues',
+    '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
+    1,
+  ],
+  ['rules', 'How it works', '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>', 1],
+  [
+    'settings',
+    'Settings',
+    '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+    1,
+  ],
+  [
+    'more',
+    'More',
+    '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
+    2,
+  ],
+];
+const icon = (k, c = 'ic') =>
+  `<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k] || ICONS.star}</svg>`;
