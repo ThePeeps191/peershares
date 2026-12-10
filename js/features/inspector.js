@@ -610,6 +610,7 @@
           render();
         }
       } catch (e) {}
+      sh.remove(); // openPI only scrolls an already-open sheet for the same player, so close it to rebuild with fresh data
       openPI(pid);
     };
     sh.querySelectorAll('[data-mark]').forEach(

@@ -197,6 +197,7 @@ const help = (() => {
     box = null,
     tab = 'ask',
     chat = [],
+    chatSeq = 0, // answers get a stable id: their buttons must still find them after old messages are trimmed
     hold = null,
     held = false;
   function mount() {
@@ -333,8 +334,9 @@ const help = (() => {
     chat.push({ me: true, text: q });
     const h = helpAnswer(q);
     if (h) {
-      const i = chat.length;
+      const i = ++chatSeq;
       chat.push({
+        id: i,
         html: `<b>${esc(h.t)}</b><br>${esc(h.a)}<div class="help-acts">${h.go || h.act ? `<button type="button" class="btn small" data-go="${i}">Take me there</button>` : ''}${h.step && S.me && tour.has(h.step) ? `<button type="button" class="btn small ghost" data-show="${i}">Show me</button>` : ''}</div>`,
         h,
       });
@@ -361,7 +363,7 @@ const help = (() => {
       };
     for (const b of box.querySelectorAll('[data-go]'))
       b.onclick = () => {
-        const h = chat[Number(b.dataset.go)]?.h;
+        const h = chat.find((m) => m.id === Number(b.dataset.go))?.h;
         if (!h) return;
         close();
         if (h.act) return h.act();
@@ -369,7 +371,7 @@ const help = (() => {
       };
     for (const b of box.querySelectorAll('[data-show]'))
       b.onclick = () => {
-        const h = chat[Number(b.dataset.show)]?.h;
+        const h = chat.find((m) => m.id === Number(b.dataset.show))?.h;
         if (!h) return;
         close();
         tour.one(h.step);
@@ -426,7 +428,7 @@ const help = (() => {
   async function inbox() {
     const { data, error } = await sb.rpc('admin_feedback');
     const b = box?.querySelector('.help-body');
-    if (!b) return;
+    if (!b || tab !== 'inbox') return; // the admin switched tabs while this loaded
     if (error) return (b.innerHTML = `<p class="err">${esc(msgOf(error))}</p>`);
     const L = { bug: 'Bug', review: 'Review', feature: 'Idea' };
     b.innerHTML = (data || []).length
