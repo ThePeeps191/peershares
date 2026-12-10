@@ -49,8 +49,9 @@ other file. Two rules follow from that:
 1. **Order matters.** `index.html` loads them in a fixed order and `main.js` loads last, so
    by the time the app boots every function exists. Code that runs immediately when a file
    loads may only use things declared in that file or an earlier one.
-2. **Top-level names must be unique across all files.** `npm run lint` catches clashes and
-   undefined names.
+2. **Top-level names must be unique across all files** (and can't reuse browser globals such as
+   `top` or `location`): a clash is a syntax error that stops the second file from loading.
+   `npm run lint` fails on clashes and on undefined names.
 
 To add a file, create it under `js/` and add a `<script src="...">` line in `index.html`
 before `js/main.js`. To add a stylesheet, add a `<link>` in `<head>`; later files win ties in
