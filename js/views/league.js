@@ -453,7 +453,7 @@ function bindLeagueSettings() {
         !(await riskConfirm(
           'Reopen a fund above the cap?',
           [
-            `${f.name} is ${fmtMult(f.mult)}×, above this league\'s ${fmtMult(maxLev(L))}× cap.`,
+            `${f.name} is ${fmtMult(f.mult)}×, above this league's ${fmtMult(maxLev(L))}× cap.`,
             'Players could buy into it again and make or lose huge amounts.',
           ],
           'Reopen it',
