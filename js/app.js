@@ -85,7 +85,7 @@ async function switchLeague(id) {
   S.ui.board.mode = 'view';
   await loadAll();
   subscribe();
-  if (/^(stock-|leagues)/.test(route())) location.hash = '#market';
+  if (/^(stock-|lev-|leagues)/.test(route())) location.hash = '#market'; // those pages belong to the old league
   render();
   window.scrollTo(0, 0);
 }

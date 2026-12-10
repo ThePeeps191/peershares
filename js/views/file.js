@@ -726,6 +726,8 @@ function viewFile() {
     today = S.grades.filter((g) => Date.now() - new Date(g.created_at) < 864e5).length,
     n = S.mine.length;
   const subjects = [...new Set(S.assignments.filter(here).map((a) => a.subject))].sort();
+  // a subject picked in another league (or one whose assignments are gone) would filter the board to nothing
+  if (f.subject && !subjects.includes(f.subject)) f.subject = '';
   return `<div class="head"><h1>File an earnings report</h1><p>Find the assignment your mark is for, or create it if nobody in ${esc(S.league?.name || 'this league')} has yet. Classmates file under the same one, and each assignment stays open for 5 days. Each league has its own list.${n > 1 ? ` Filing once moves your stock in all ${n} of your leagues.` : ''}</p></div>
   <div class="grid2">
    <section>

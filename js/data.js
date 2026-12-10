@@ -530,7 +530,15 @@ async function loadPersonal() {
     if (a) v.assignment_name = asgTitle(v.assignment_name, a.subject);
   }
 }
-async function loadAll() {
+// Loads run one at a time: a realtime reload still in flight when the player switches league
+// (or two quick reloads) could otherwise finish last and leave the old league's data on screen.
+let loadQueue = Promise.resolve();
+function loadAll() {
+  const run = loadQueue.then(loadAllNow, loadAllNow);
+  loadQueue = run.catch(() => {});
+  return run;
+}
+async function loadAllNow() {
   await loadMine();
   await loadPersonal();
   if (S.active) {
