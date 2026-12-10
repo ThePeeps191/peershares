@@ -152,8 +152,11 @@ input {
 .tri.dn {
   transform: rotate(180deg);
 }
+/* left: 0 keeps these hidden labels inside the page. Without it, a label inside a sideways-scrolling table
+   sits where the table's hidden columns are, and phones widen the whole page to fit it. */
 .sr {
   position: absolute;
+  left: 0;
   width: 1px;
   height: 1px;
   overflow: hidden;

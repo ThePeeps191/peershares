@@ -695,9 +695,40 @@ dl.rules dd {
   .hide-s {
     display: none;
   }
+  /* phones: a player's name drops under their ticker instead of making the table wider than the screen */
+  td .who {
+    flex-wrap: wrap;
+    gap: 2px 8px;
+    padding-block: 6px;
+  }
+  td .who .nm {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: 0.8125rem;
+    line-height: 1.25;
+  }
+  td.n {
+    white-space: nowrap;
+  }
   .spark {
     width: 64px;
   }
+}
+@media (max-width: 400px) {
+  .scroll {
+    padding: 4px;
+  }
+  table {
+    font-size: 0.8125rem;
+  }
+  td {
+    padding: 0 4px;
+  }
+  th {
+    padding: 10px 4px 8px;
+  }
+}
+@media (max-width: 600px) {
   .board-tools {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }

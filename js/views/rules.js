@@ -14,7 +14,7 @@ function viewRules() {
    <p><b>Mistakes happen.</b> Typed your mark wrong? You get one fix within an hour of filing. Wrong “out of”, a typo in the name, or a joke assignment? Anyone in the league can propose a fix. It's open for 48 hours and passes with 3 yes votes (or a majority in leagues under 6 people), as long as yes beats no. When it passes, every filing on that assignment is re-scored and the stocks get a correction on the tape. Deleting an assignment reverses the price moves its filings caused.</p>
    <p>Your first mark in a subject sets your usual for it, and only the drift counts that time. Under the standard “Fair play” rules, one filing can at most triple your price or cut it to a third, grades can lift it at most +${num(PRESETS.fair.daily_cap)}% (×${num(1 + PRESETS.fair.daily_cap / 100)}) in any 24 hours, and no price falls below P$5. Your usual never drops below 50%, so tanking marks on purpose can't set up an easy jump. And only marks that move your price in at least one of your leagues update your usual: filings past a league's daily limit are still recorded, but they don't change it.</p>
    <h2 style="margin-top:26px">Bigger tests move more</h2>
-   <table class="nosort" style="max-width:620px"><thead><tr><th>Type</th><th class="n">Weight</th><th class="n">100% on a 75% usual</th><th class="n">90% on an 88% usual</th><th class="n">82% on a 98% usual</th><th class="n">5th 100% in a row</th></tr></thead><tbody>
+   <div class="scroll" style="max-width:640px"><table class="nosort"><thead><tr><th>Type</th><th class="n">Weight</th><th class="n">100% on a 75% usual</th><th class="n">90% on an 88% usual</th><th class="n">82% on a 98% usual</th><th class="n">5th 100% in a row</th></tr></thead><tbody>
     ${Object.keys(KIND)
       .map((k) => {
         const w = WEIGHTS[k],
@@ -25,7 +25,7 @@ function viewRules() {
         return `<tr><td>${KIND[k]}</td><td class="n">×${w}</td>${cell(gradeMove(100, 75, 8, 1, w, 0))}${cell(gradeMove(90, 88, 5, 1, w, 0))}${cell(gradeMove(82, 98, 5, 1, w, 0))}${cell(gradeMove(100, 99.7, 5, 1, w, 5))}</tr>`;
       })
       .join('')}
-   </tbody></table>
+   </tbody></table></div>
    <p class="hint">Fair-play rules, before the bounce. “Usual swing” here is 8 points for the 75% student and 5 for the others.</p>
    <h2 style="margin-top:26px">House rules</h2>
    <p>Each league's commissioner sets its house rules: grade scaling (from 0.5×, where every mark is worth half as much and stocks stay steady, up to ${RULE_INFO.grade_scale.max}×, where every mark counts ${RULE_INFO.grade_scale.max} times as much and stocks swing hard), how many filings a day move prices, the biggest rise from one filing (from +${RULE_INFO.move_cap.min}%, and drops are limited the same way: ×3 up means ÷3 down), the biggest rise from grades in a day, how long you hold before selling, the most shares of one player, how much of a student's earnings are paid out as dividends, and how many players the league holds (or no limit). Presets make it quick: <b>Fair play</b> (the standard numbers on this page), <b>Strict</b> for serious study pacts, and <b>Chaos</b> for anything-goes leagues. Every league shows its rules on its League page and in the public list, and every change is posted to its members. One limit is the same everywhere: 30 filings per person per day.</p>

@@ -26,6 +26,7 @@
     top 0.4s,
     bottom 0.4s;
   width: var(--fb-w, 220px);
+  max-width: calc(100vw - 16px); /* large text can make it wider than a small phone */
   height: 38px;
 }
 #fb.bottom {

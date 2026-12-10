@@ -79,6 +79,22 @@
   .qb.wide {
     grid-column: 1/-1;
   }
+  /* phones: two stats per row instead of one, so the list is half as long */
+  .qgrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .qb {
+    padding: 8px 10px 10px;
+  }
+  .qv {
+    font-size: 15px;
+    overflow-wrap: anywhere;
+  }
+  .qd,
+  .qe {
+    width: 24px;
+    height: 24px;
+  }
 }
 .qb.dragging {
   opacity: 0.55;
@@ -673,6 +689,7 @@ th .ar {
     flex: 1 1 0;
     width: 0;
     max-width: none;
+    font-size: 1rem; /* under 16px, iPhones zoom the whole page in when the menu is tapped */
   }
 }
 :root[data-text='large'] {
