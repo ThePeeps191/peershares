@@ -14,6 +14,9 @@ const schoolPlace = (s) =>
 const schoolLine = (s) =>
   s ? `${esc(s.name)}${schoolPlace(s) ? ` <span class="muted">· ${esc(schoolPlace(s))}</span>` : ''}` : '';
 async function schoolFn(action, body = {}) {
+  // the admin view is a read-only sandbox: searches run, anything that saves doesn't (this bypasses the sb wrapper)
+  if (typeof H !== 'undefined' && H.on && action !== 'boards' && action !== 'schools')
+    throw new Error(ADMIN_BLOCK.error.message);
   const tok = S.session?.access_token;
   const r = await fetch(SB_URL + '/functions/v1/schools', {
     method: 'POST',
@@ -196,7 +199,11 @@ async function importBoardSchools(board) {
     `[out:json][timeout:25];(nwr["amenity"~"^(school|college|university)$"]["operator"~"^${nm}$",i](around:90000,${board.lat},${board.lon});${wd});out tags center 3000;`,
     25000,
   );
-  if (!els?.length) return 0;
+  if (els == null) {
+    store.del(k); // the lookup failed (timeout, outage): try again next time instead of in 30 days
+    return 0;
+  }
+  if (!els.length) return 0;
   const items = els
     .filter((e) => e.tags?.name)
     .map((e) => ({
@@ -254,6 +261,7 @@ function bindPicker(id, onPick) {
     `<li><button type="button" class="sp-opt" data-b="${i}"><b>${esc(b.name)}</b><span class="muted">${esc([b.place, b.country].filter(Boolean).join(', ') || b.about || '')}</span>${b.schools ? `<span class="tag">${b.schools} schools on the map</span>` : ''}${b.source === 'user' ? '<span class="tag">Added by a player</span>' : ''}</button></li>`;
   const noBoardItem = `<li><button type="button" class="sp-opt sp-alt" data-b="none"><b>My school isn't part of a board</b><span class="muted">Independent, private, charter, college or university</span></button></li>`;
   const renderBoards = () => {
+    if (st.board || st.noBoard) return; // a board is chosen: late search results must not reappear under it
     const q = st.bq.trim();
     if (q.length < 2) {
       bl.innerHTML = noBoardItem;
@@ -285,6 +293,7 @@ function bindPicker(id, onPick) {
       b.onclick = () => {
         const x = (st.boardSchools || [])[Number(b.dataset.bs)];
         if (!x) return;
+        st.seq++;
         st.noBoard = true;
         st.board = null;
         bl.innerHTML = '';
@@ -378,26 +387,31 @@ function bindPicker(id, onPick) {
     onPick?.(null);
   };
   const chooseBoard = async (k) => {
+    st.seq++; // drop board searches still in flight
     if (k === 'none') {
       st.noBoard = true;
       st.board = null;
     } else {
       const b = st.all[Number(k)];
       if (!b) return;
-      try {
-        bl.innerHTML = '<li class="sp-wait">Checking that board…</li>';
-        st.board = b.key.startsWith('osmop:')
-          ? (await schoolFn('add_board', { name: b.name, place: b.place, country: b.country })).board
-          : (await schoolFn('pick_board', { key: b.key })).board;
-        if (st.board && st.board.lat == null && b.lat != null) {
-          st.board.lat = b.lat;
-          st.board.lon = b.lon;
+      if (!b.key) {
+        st.board = b; // already saved (just added with 'Add a new board'): nothing to look up
+      } else {
+        try {
+          bl.innerHTML = '<li class="sp-wait">Checking that board…</li>';
+          st.board = b.key.startsWith('osmop:')
+            ? (await schoolFn('add_board', { name: b.name, place: b.place, country: b.country })).board
+            : (await schoolFn('pick_board', { key: b.key })).board;
+          if (st.board && st.board.lat == null && b.lat != null) {
+            st.board.lat = b.lat;
+            st.board.lon = b.lon;
+          }
+          if (st.board && !st.board.country_code && b.country_code) st.board.country_code = b.country_code;
+        } catch (e) {
+          toast(msgOf(e), true, { title: 'School board' });
+          renderBoards();
+          return;
         }
-        if (st.board && !st.board.country_code && b.country_code) st.board.country_code = b.country_code;
-      } catch (e) {
-        toast(msgOf(e), true, { title: 'School board' });
-        renderBoards();
-        return;
       }
     }
     bl.innerHTML = '';
@@ -425,6 +439,7 @@ function bindPicker(id, onPick) {
       ${st.board ? (s.confirmed ? `<span class="tag ok">✓ ${esc(st.board.name)}</span>` : `<span class="tag">Not ${esc(st.board.name)}</span>`) : ''}${lc ? `<span class="tag">${lc} league${lc === 1 ? '' : 's'}</span>` : ''}${s.source === 'user' ? '<span class="tag">Added by a player</span>' : ''}</button></li>`;
   };
   const renderSchools = () => {
+    if (st.school) return; // same for a chosen school
     const q = st.sq.trim();
     const known = new Set(st.schools.map((s) => s.source + ':' + s.source_key));
     const list = [
@@ -523,6 +538,7 @@ function bindPicker(id, onPick) {
   };
   const chooseSchool = async (s) => {
     if (!s) return;
+    st.sseq++; // drop school searches still in flight
     sl.innerHTML = '<li class="sp-wait">Checking that school…</li>';
     try {
       const { school } = await schoolFn('pick_school', {

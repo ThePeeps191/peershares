@@ -15,12 +15,17 @@ function applyPrefs(P = prefs()) {
   if (P.compact) d.dataset.density = 'compact';
   else delete d.dataset.density;
   const dark = th === 'dark' || (th !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
-  for (const m of document.querySelectorAll('meta[name=theme-color]')) {
+  // index.html has two theme-color tags: light first, then dark
+  document.querySelectorAll('meta[name=theme-color]').forEach((m, i) => {
     if (th === 'light' || th === 'dark') {
       m.removeAttribute('media');
       m.content = dark ? '#000000' : '#F3F4F5';
+    } else {
+      // back to System: follow the device again (before, the last forced colour stuck until a reload)
+      m.media = i ? '(prefers-color-scheme: dark)' : '(prefers-color-scheme: light)';
+      m.content = i ? '#000000' : '#F3F4F5';
     }
-  }
+  });
 }
 function setPref(k, v) {
   const P = prefs();

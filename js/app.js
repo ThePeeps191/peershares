@@ -2,6 +2,7 @@
 async function boot(session) {
   S.session = session;
   S.uid = session?.user.id ?? null;
+  S.staffOf = {}; // co-owner status is per account: don't carry it over to the next one on this device
   if (!session) {
     if (S.chan) {
       sb.removeChannel(S.chan);

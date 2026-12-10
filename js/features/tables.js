@@ -96,7 +96,8 @@ function bindView(r) {
   for (const tr of document.querySelectorAll('[data-go]')) {
     tr.onclick = () => (location.hash = tr.dataset.go);
     tr.onkeydown = (e) => {
-      if (e.key === 'Enter') location.hash = tr.dataset.go;
+      // only when the row itself has focus: Enter on a button inside it (e.g. Remove) is that button's
+      if (e.key === 'Enter' && e.target === tr) location.hash = tr.dataset.go;
     };
   }
   if (r.startsWith('stock-')) bindStock(r.slice(6));

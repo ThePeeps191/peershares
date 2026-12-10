@@ -97,9 +97,11 @@ async function bindAdmin() {
         )}${m.length > 8 ? ` and ${m.length - 8} more` : ''}.</p><p>Each one's leagues are deleted and its stocks are delisted everywhere, with shareholders paid out. This can't be undone.</p>`,
       onOk: async () => {
         let n = 0;
-        for (const a of m) {
-          const { error } = await sb.rpc('admin_delete_account', { p_user: a.user_id });
-          if (error) throw new Error(`Stopped after ${n}: ${msgOf(error)}`);
+        // deleted accounts leave the list as they go, so pressing the button again after an error resumes
+        while (m.length) {
+          const { error } = await sb.rpc('admin_delete_account', { p_user: m[0].user_id });
+          if (error) throw new Error(`Stopped after ${n}, ${m.length} left: ${msgOf(error)}`);
+          m.shift();
           n++;
         }
         toast(`Deleted ${n} accounts`, false, { title: 'Cleared out', scrawl: 'good riddance.' });

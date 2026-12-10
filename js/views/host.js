@@ -51,6 +51,7 @@ async function hostLoad(lid) {
 }
 // who the sandbox shows the league as: a spectator (default) or a chosen player
 async function hostApplyViewAs() {
+  S.staffOf = {}; // co-owner status depends on who the admin is viewing as
   const D = H.data,
     lid = D.league,
     as = (store.get('ps-admin-as') || {})[lid];
@@ -144,6 +145,9 @@ async function hostRefresh(lid = hostParts().lid) {
       b.textContent = 'Refresh';
     }
   }
+  // the admin opened another league while this load (e.g. the 30 s auto-refresh) was running: load that one now
+  const want = hostParts().lid;
+  if (H.key && want && !sameId(want, lid || H.league)) return hostRefresh(want);
   hostRender();
 }
 function hostSync() {
@@ -249,7 +253,7 @@ function hostOverview() {
     top = [...ap].sort((a, b) => b.price - a.price)[0];
   const accounts = new Set(ap.map((p) => p.user_id)).size,
     pub = ls.filter((l) => l.is_public).length;
-  return `<div class="head"><h1>Every league, every stock</h1><p>Read only. Prices as of ${new Date(D.generated_at || Date.now()).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}; this page refreshes itself every minute.</p></div>
+  return `<div class="head"><h1>Every league, every stock</h1><p>Read only. Prices as of ${new Date(D.generated_at || Date.now()).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}; this page refreshes itself every 30 seconds.</p></div>
   <div class="widgets" data-wl="host-overview">
    <div class="w"><h3>Leagues</h3><div class="v">${ls.length}</div><div class="s muted">${pub} public · ${ls.length - pub} private</div></div>
    <div class="w"><h3>Stocks listed</h3><div class="v">${ap.length}</div><div class="s muted">from ${accounts} player${accounts === 1 ? '' : 's'}</div></div>

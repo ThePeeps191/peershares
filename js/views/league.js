@@ -19,7 +19,7 @@ function viewLeague() {
     commish = S.players.find((p) => p.user_id === L.created_by);
   return `<div class="head"><h1 style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span class="lg" style="--h:${Number(L.hue) || 0};font-size:inherit"><i style="width:.45em;height:.45em;border-radius:.12em"></i>${esc(L.name)}</span></h1>
     ${L.description ? `<p class="motto">${esc(L.description)}</p>` : ''}
-    <p>You're ${ord(myRank)} of ${rows.length} by net worth. Everyone started at ${money(startNW(L))}. <span class="tag">${L.is_public ? 'Public' : 'Private'}</span> ${L.google_only ? '<span class="tag">Google only</span> ' : ''}${L.require_screenshot ? '<span class="tag">Screenshots (beta)</span> ' : ''}${L.school_id ? '<span class="tag" id="lgSchool">School league</span> ' : ''}${L.password_on ? '<span class="tag">Password to join</span> ' : ''}${commish ? `<span class="tag">Run by ${esc(commish.display_name)}</span>` : ''}</p></div>
+    <p>${myRank ? `You're ${ord(myRank)} of ${rows.length} by net worth. ` : ''}Everyone started at ${money(startNW(L))}. <span class="tag">${L.is_public ? 'Public' : 'Private'}</span> ${L.google_only ? '<span class="tag">Google only</span> ' : ''}${L.require_screenshot ? '<span class="tag">Screenshots (beta)</span> ' : ''}${L.school_id ? '<span class="tag" id="lgSchool">School league</span> ' : ''}${L.password_on ? '<span class="tag">Password to join</span> ' : ''}${commish ? `<span class="tag">Run by ${esc(commish.display_name)}</span>` : ''}</p></div>
   <div class="grid2">
    <section><div class="scroll"><table><thead><tr><th class="n">Rank</th><th>Player</th><th class="n">Net worth</th><th class="n">Return</th>${manage ? '<th></th>' : ''}</tr></thead><tbody>
     ${rows
@@ -321,7 +321,9 @@ function bindRulesFields() {
   for (const i of document.querySelectorAll('[data-rule]')) i.oninput = sync;
 }
 function readRules() {
-  return Object.fromEntries(RULE_KEYS.map((k) => [k, Number($('#r-' + k).value)]));
+  // a cleared field is invalid (NaN), not 0: Number('') would quietly save e.g. a 0 h hold time
+  const val = (k) => ($('#r-' + k).value.trim() === '' ? NaN : Number($('#r-' + k).value));
+  return Object.fromEntries(RULE_KEYS.map((k) => [k, val(k)]));
 }
 function checkRules(r) {
   for (const k of RULE_KEYS) {
@@ -643,7 +645,7 @@ function rulesDialog(L) {
           }
         }
         $('#rBlurb').textContent =
-          'Screenshot leagues always use Strict rules. You can still change max players, market settings, trading and the index fund.';
+          'Screenshot leagues always use Strict rules. You can still change the market and trading settings here, and max players and the index fund in League settings.';
       }
     },
     onOk: async () => {
@@ -961,14 +963,16 @@ async function bindHub() {
       p_start_cash: cash,
       p_require_screenshot: $('#nShot').checked,
     };
+    // read the rest of the form now: a realtime reload can redraw this page (back to defaults) while the next dialogs are open
+    const pre = L.p_require_screenshot ? 'strict' : $('#nRules')?.value || 'fair',
+      goog = !!$('#nGoog')?.checked;
     if (L.p_require_screenshot && !S.subj?.home_verified_at) {
       $('#nErr').textContent = 'Screenshot leagues need your PowerSchool homepage scanned first.';
       return homeDialog();
     }
     (async () => {
       if (
-        !L.p_require_screenshot &&
-        $('#nRules')?.value === 'chaos' &&
+        pre === 'chaos' &&
         !(await riskConfirm(
           'Start a Chaos league?',
           [
@@ -984,8 +988,6 @@ async function bindHub() {
         'Your stock in ' + name,
         `You'll run ${esc(name)} as its commissioner and start with ${money(L.p_start_cash)} cash.`,
         async (a) => {
-          const pre = L.p_require_screenshot ? 'strict' : $('#nRules')?.value || 'fair',
-            goog = $('#nGoog')?.checked;
           const r = await sb.rpc('create_league', {
             ...L,
             p_display_name: a.p_display_name,
