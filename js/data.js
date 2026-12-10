@@ -532,9 +532,11 @@ async function loadPersonal() {
 }
 // Loads run one at a time: a realtime reload still in flight when the player switches league
 // (or two quick reloads) could otherwise finish last and leave the old league's data on screen.
+// A load that never settles (a hung request) only holds the next one up for 15 s.
 let loadQueue = Promise.resolve();
 function loadAll() {
-  const run = loadQueue.then(loadAllNow, loadAllNow);
+  const prev = Promise.race([loadQueue, new Promise((r) => setTimeout(r, 15000))]);
+  const run = prev.then(loadAllNow);
   loadQueue = run.catch(() => {});
   return run;
 }
