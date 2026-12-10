@@ -224,11 +224,13 @@ const tour = (() => {
     if (dest && location.hash !== dest) {
       location.hash = dest;
       await new Promise((r) => setTimeout(r, 380));
+      if (!el) return; // skipped or closed while waiting
     }
     let t = target(s);
     if (t) {
       t.scrollIntoView({ block: 'center', behavior: 'instant' });
       await new Promise((r) => setTimeout(r, 60));
+      if (!el) return;
     }
     el.querySelector('.tr-k').textContent =
       mode === 'one' ? 'Here it is' : `${mode === 'new' ? 'New · ' : ''}${i + 1} of ${steps.length}`;

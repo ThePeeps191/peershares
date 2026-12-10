@@ -856,6 +856,9 @@ const WX = (() => {
         },
         end = () => {
           clearTimeout(lp);
+          // the long press's own click (if the browser sends one) comes right after pointerup; on touch there is
+          // often none, and the flag would then swallow the player's next tap anywhere
+          if (suppress) setTimeout(() => (suppress = false), 350);
           removeEventListener('pointermove', cancel);
           removeEventListener('pointerup', end);
           removeEventListener('pointercancel', end);
