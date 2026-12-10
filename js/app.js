@@ -398,6 +398,12 @@ $('#hProfile').onclick = () => {
 function route() {
   if (typeof H !== 'undefined' && H.on) {
     const { sub, arg } = hostParts();
+    // the admin view's own links (hostHref) use stock/T, lev/N, index, standings, activity; inside a league the
+    // player app draws the page, so translate them to its routes (they all used to fall through to the market)
+    if (sub === 'stock' && arg) return 'stock-' + arg;
+    if (sub === 'lev' && arg) return 'lev-' + arg;
+    if (sub === 'index') return 'fund';
+    if (sub === 'standings' || sub === 'activity') return 'league';
     return sub ? sub + (arg ? '/' + arg : '') : 'market';
   }
   const h = (location.hash || '').slice(1);

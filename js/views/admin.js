@@ -240,6 +240,8 @@ async function bindAdminLeague(id) {
   const rr = () => (H.on ? hostRender() : renderView());
   const again = async () => {
     if (!(await loadAdminLeague(id))) return;
+    // nothing came back (e.g. the league was deleted): stop here, or render -> bind -> again() loops and freezes the tab
+    if (!S.ui.admL?.league) return toast("That league wasn't found.", true);
     if (H.on) {
       try {
         await hostLoad(id);
@@ -248,7 +250,7 @@ async function bindAdminLeague(id) {
       if (hp.sub === 'tools' && sameId(hp.lid, id)) hostRender();
     } else if (route() === 'adm-' + id) renderView();
   };
-  if (!S.ui.admL || S.ui.admL.league.id !== id) return again();
+  if (!S.ui.admL?.league || !sameId(S.ui.admL.league.id, id)) return again();
   const D = S.ui.admL;
   $('#admReload').onclick = again;
   for (const b of document.querySelectorAll('[data-asort]'))
