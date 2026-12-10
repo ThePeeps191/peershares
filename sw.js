@@ -30,12 +30,11 @@ self.addEventListener('fetch', (e) => {
   // the page: only the site's start page (any ?query, e.g. coming back from Google sign-in); other pages: network
   if (page && url.pathname !== ROOT && url.pathname !== ROOT + 'index.html') return;
   if (!page && (url.search || req.headers.has('range'))) return;
+  if (page) e.waitUntil(refresh()); // fetch the newest files for next time
   e.respondWith(
     (async () => {
       const set = await currentSet();
-      const hit = set && (await set.match(page ? INDEX : url.pathname));
-      if (page) e.waitUntil(refresh()); // fetch the newest files for next time
-      return hit || fetch(req);
+      return (set && (await set.match(page ? INDEX : url.pathname))) || fetch(req);
     })().catch(() => fetch(req)),
   );
 });
@@ -51,21 +50,25 @@ async function saveSet() {
   const index = await get(INDEX);
   if (!index.ok || index.redirected) return; // a redirected response can't be used to open the page
   const html = await index.clone().text();
-  const files = [...new Set([...html.matchAll(/(?:src|href)="([^"#?:]+)"/g)].map((m) => m[1]))]
+  let files = [...new Set([...html.matchAll(/(?:src|href)="([^"#?:]+)"/g)].map((m) => m[1]))]
     .filter((f) => !f.startsWith('/'))
     .map((f) => ROOT + f);
-  const resps = await Promise.all(files.map(get));
-  if (resps.some((r) => !r.ok)) return; // a file is missing (deploy still going out?): keep the old set
+  // A linked file that doesn't load (a typo, or a deploy still going out) is left out of the set: the page then gets
+  // it from the network, as it would without this worker, and the rest of the new set still goes in.
+  const all = await Promise.all(files.map((f) => get(f).catch(() => null)));
+  const ok = all.map((r, i) => (r?.ok && !r.redirected ? i : -1)).filter((i) => i >= 0);
+  files = ok.map((i) => files[i]);
+  const resps = ok.map((i) => all[i]);
   // only save when something changed: compare a hash of every file with the current set's
   const sum = async (rs) => {
     const bufs = await Promise.all(rs.map((r) => r.clone().arrayBuffer()));
-    const all = new Uint8Array(bufs.reduce((n, b) => n + b.byteLength + 1, 0));
+    const joined = new Uint8Array(bufs.reduce((n, b) => n + b.byteLength + 1, 0));
     let at = 0;
     for (const b of bufs) {
-      all.set(new Uint8Array(b), at);
+      joined.set(new Uint8Array(b), at);
       at += b.byteLength + 1;
     }
-    return [...new Uint8Array(await crypto.subtle.digest('SHA-256', all))]
+    return [...new Uint8Array(await crypto.subtle.digest('SHA-256', joined))]
       .map((x) => x.toString(16).padStart(2, '0'))
       .join('');
   };
@@ -79,9 +82,10 @@ async function saveSet() {
   const c = await caches.open(name);
   await c.put(INDEX, index);
   await Promise.all(files.map((f, i) => c.put(f, resps[i])));
-  const prev = (await (await caches.open(META)).match(POINTER))?.text();
+  const prev = await (await (await caches.open(META)).match(POINTER))?.text();
   await (await caches.open(META)).put(POINTER, new Response(name)); // switch only now that the set is complete
   // keep the previous set too (a page that started loading from it can finish); drop anything older
-  const keep = [name, await prev];
-  for (const k of await caches.keys()) if (k.startsWith(PREFIX) && !keep.includes(k)) await caches.delete(k);
+  for (const k of await caches.keys()) if (k.startsWith(PREFIX) && k !== name && k !== prev) await caches.delete(k);
+  // a newer version replaced the one open pages are running: tell them (main.js reloads or says so)
+  if (prev) for (const c of await self.clients.matchAll({ type: 'window' })) c.postMessage('ps-new-version');
 }

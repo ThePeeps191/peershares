@@ -80,7 +80,8 @@ the cascade.
     await self.registration.unregister();
   })()));
   ```
-  (Deleting `sw.js` is not enough: browsers keep running the one they have.)
+  and remove the `navigator.serviceWorker.register(...)` block at the end of `js/main.js`. (Deleting `sw.js` is not
+  enough: browsers keep running the one they have.)
 - **Measuring it.** On the real site, open the browser console and run `psTiming()`. It prints when the page files
   loaded, when the saved copy and the live data were on screen, and how many database requests were made.
 

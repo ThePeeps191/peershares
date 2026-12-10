@@ -52,15 +52,22 @@ function snapClear() {
 
 let freshGate = null, // a promise while saved data is on screen; it resolves once live data has replaced it
   freshDone = null;
+// on: saved data is on screen (bar shown, game-changing calls wait). off: live data is in (they go ahead). The bar
+// itself stays until the view has been redrawn with live data (renderView calls staleBarOff), because the view is
+// left alone while someone is typing in it.
 function setStale(on) {
-  document.documentElement.toggleAttribute('data-stale', on);
-  if (on) $('#main')?.setAttribute('aria-busy', 'true');
-  else $('#main')?.removeAttribute('aria-busy');
-  if (on && !freshGate) freshGate = new Promise((r) => (freshDone = r));
-  if (!on && freshGate) {
+  if (on) {
+    document.documentElement.setAttribute('data-stale', '');
+    $('#main')?.setAttribute('aria-busy', 'true');
+    if (!freshGate) freshGate = new Promise((r) => (freshDone = r));
+  } else if (freshGate) {
     freshDone();
     freshGate = null;
   }
+}
+function staleBarOff() {
+  document.documentElement.removeAttribute('data-stale');
+  $('#main')?.removeAttribute('aria-busy');
 }
 // the RPCs the start-up load itself uses must not wait for it
 const LOAD_RPCS = new Set(['am_i_admin', 'my_account', 'my_subjects', 'short_interest']);

@@ -38,4 +38,26 @@ if ('serviceWorker' in navigator) {
     if (localStorage.getItem('ps-sw') === '1') local = false;
   } catch {}
   if (!local) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  // A deploy came out while this page was opening from the old saved files: if the player hasn't done anything yet
+  // (first seconds), quietly reload into the new version (at most once a minute); otherwise say so.
+  let touched = false;
+  for (const ev of ['pointerdown', 'keydown'])
+    addEventListener(ev, () => (touched = true), { capture: true, once: true });
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    if (e.data !== 'ps-new-version') return;
+    let last = 0;
+    try {
+      last = Number(sessionStorage.getItem('ps-sw-reload')) || 0;
+    } catch {}
+    if (!touched && performance.now() < 8000 && Date.now() - last > 60000) {
+      try {
+        sessionStorage.setItem('ps-sw-reload', String(Date.now()));
+      } catch {}
+      location.reload();
+    } else
+      toast('A new version of PeerShares is ready. Reload the page to get it.', false, {
+        title: 'Update',
+        scrawl: 'fresh!',
+      });
+  });
 }

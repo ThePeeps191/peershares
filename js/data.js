@@ -67,7 +67,8 @@ async function pageAll(make, cap, key, newestFirst) {
     const ids = new Set();
     out = out.filter((r) => !ids.has(r.id) && ids.add(r.id));
   }
-  if (known !== out.length) store.set('ps-rows', { ...seen, [key]: out.length });
+  // re-read before writing: the league's four histories finish at about the same time
+  if (known !== out.length) store.set('ps-rows', { ...(store.get('ps-rows') || {}), [key]: out.length });
   return { data: out, error: null };
 }
 // who: { meId, commish } for this player in league L, or a promise of it (null: not in the league). Payouts and
@@ -608,8 +609,9 @@ async function loadAllNow() {
   // One round instead of three: the player's leagues, their personal data and the league they had open last time all
   // load together. (The league's payouts and commissioner-only lists still wait for the player list, which says
   // who the player is there.) If the open league turns out to be a different one, its queries start then.
+  // this tab's league first: another tab on another league rewrites the saved ps-active
   const uid = S.uid,
-    guess = store.get('ps-active');
+    guess = S.active ?? store.get('ps-active');
   const mineP = Promise.all(mineQueries(uid)),
     personalP = Promise.all(personalQueries(uid));
   const whoIn = (qm, L) => {

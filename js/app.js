@@ -17,10 +17,19 @@ function drawSaved(snap) {
     render();
     shownSaved = snap.uid;
     perfMark('cached');
+    // if live data takes long (bad connection, or sign-in never answers), say what's on screen
+    setTimeout(() => {
+      if (shownSaved && freshGate)
+        toast('Still getting live prices. What you see is from your last visit.', false, {
+          title: 'Hold on',
+          scrawl: 'loading…',
+        });
+    }, 10000);
     return true;
   } catch (e) {
     S.uid = uid0;
     setStale(false);
+    staleBarOff();
     return false;
   }
 }
@@ -32,6 +41,7 @@ async function boot(session) {
     // the saved copy on screen isn't this account's (signed out meanwhile, or another account): take it down
     shownSaved = null;
     setStale(false);
+    staleBarOff();
     $('#app').hidden = true;
     $('#boot').hidden = false;
   }
@@ -69,6 +79,7 @@ async function enterApp() {
   } catch (e) {
     shownSaved = null;
     setStale(false);
+    staleBarOff();
     show('app');
     $('#view').innerHTML = `<div class="head"><h1>The market is closed for a moment</h1><p>${esc(msgOf(e))}</p></div>`;
     return;
@@ -531,4 +542,5 @@ function renderView() {
   mountCharts();
   bindView(r);
   enhanceTables(v);
+  if (!freshGate) staleBarOff(); // live data is on screen now (see setStale)
 }
