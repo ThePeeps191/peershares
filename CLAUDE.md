@@ -32,6 +32,9 @@ for the layout, [PRODUCT.md](PRODUCT.md) for what the game is and must stay, and
     earlier one. Code inside functions can use anything.
   - New file: create it under `js/core`, `js/views` or `js/features`, then add a
     `<script src="...">` line to `index.html` **before** `js/main.js`.
+- `sw.js` (service worker) saves index.html plus every file it links (`src=`/`href=` relative paths) as one set.
+  A file the page loads some other way (built in JS) is not in the set; link new files from `index.html`. Keep
+  `sw.js` at the site root, and never delete it to turn it off (see README).
 - `css/`: one stylesheet per area, linked in `<head>`. Order is cascade order: later files win ties.
   New stylesheet: add a `<link>` in `<head>`.
 - No frameworks, bundlers, ES modules or new CDN libraries unless the person asks for them.
@@ -48,6 +51,11 @@ for the layout, [PRODUCT.md](PRODUCT.md) for what the game is and must stay, and
   `rulesOf`, `presetOf`.
 - Numbers shown to players (presets, rule limits) come from `PRESETS` / `RULE_INFO` in
   `js/core/config.js`. Don't hard-code them in text.
+- Start-up data: each load in `js/data.js` is split into `...Queries` (the requests) and `apply...` (turning results
+  into `S`). A copy of the last load is saved on the device and replayed on the next visit (`js/core/cache.js`).
+  **If you add, remove or reorder a query in `mineQueries`, `personalQueries` or `leagueQueries`, bump `SNAP_V`**
+  so old saved copies are ignored. Game-changing actions must go through `sb.rpc` (it holds them until live data
+  is in); don't write to tables with `.insert`/`.update` directly.
 - The price maths in `gradeMove` / `cappedMove` mirrors functions in the database. Don't change one
   side without the other.
 - Admin view (`#host`): writes are blocked by the wrapper in `js/core/client.js` (`ADMIN_READS` /

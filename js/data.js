@@ -1,13 +1,15 @@
-/* ---------- data ---------- */
-async function loadMine() {
-  const q = await Promise.all([
-    sb.from('players').select('*').eq('user_id', S.uid),
-    sb.from('leagues').select('*'),
-    sb.from('league_standings').select('*'),
-    sb.from('join_requests').select('*').eq('user_id', S.uid),
-    sb.rpc('am_i_admin'),
-    sb.rpc('my_account'),
-  ]);
+/* ---------- data ----------
+   Each load is split into its queries (...Queries) and the code that turns their results into S (apply...), so the
+   queries of a load can all start together, and a saved copy of the results can be replayed (instant start). */
+const mineQueries = (uid) => [
+  sb.from('players').select('*').eq('user_id', uid),
+  sb.from('leagues').select('*'),
+  sb.from('league_standings').select('*'),
+  sb.from('join_requests').select('*').eq('user_id', uid),
+  sb.rpc('am_i_admin'),
+  sb.rpc('my_account'),
+];
+function applyMine(q) {
   const bad = q.slice(0, 3).find((r) => r.error);
   if (bad) throw bad.error;
   S.myRequests = q[3].data || [];
@@ -30,98 +32,138 @@ async function loadMine() {
   if (!S.mine.some((p) => p.league_id === S.active))
     S.active = S.mine.some((p) => p.league_id === saved) ? saved : (S.mine[0]?.league_id ?? null);
 }
-async function loadLeague() {
-  const L = S.active;
-  S.league = S.leagues[L];
-  S.me = S.mine.find((p) => p.league_id === L) || (H.on ? spectatorMe(L) : undefined);
-  // The API returns at most 1000 rows per request no matter what .limit() says, so long histories are fetched in pages.
-  // (Without this the index fund and 3x fund froze once a league passed 1000 recorded moves.)
-  const pageAll = async (make, cap) => {
-    let out = [];
-    for (let from = 0; from < cap; from += 1000) {
-      const r = await make().range(from, Math.min(from + 999, cap - 1));
-      if (r.error) return r;
+async function loadMine() {
+  applyMine(await Promise.all(mineQueries(S.uid)));
+}
+// The API returns at most 1000 rows per request no matter what .limit() says, so long histories are fetched in pages.
+// (Without this the index fund and 3x fund froze once a league passed 1000 recorded moves.)
+// The pages are requested together: as many as this history needed last time (remembered per league, key), at most
+// 6 at once, then more while the last page comes back full. newestFirst: rows added while the pages load push the
+// later pages down by a row or two, so a row can arrive twice; it is kept once.
+async function pageAll(make, cap, key, newestFirst) {
+  const seen = store.get('ps-rows') || {},
+    known = seen[key];
+  let n = Math.min(6, known == null ? 2 : Math.ceil((known + 1) / 1000)),
+    out = [],
+    from = 0,
+    more = true;
+  while (more && from < cap) {
+    const batch = [];
+    for (let k = 0; k < n && from < cap; k++, from += 1000)
+      batch.push(make().range(from, Math.min(from + 999, cap - 1)));
+    const rs = await Promise.all(batch);
+    const bad = rs.find((r) => r.error);
+    if (bad) return bad;
+    for (const r of rs) {
       out = out.concat(r.data || []);
-      if ((r.data || []).length < 1000) break;
+      if ((r.data || []).length < 1000) {
+        more = false;
+        break;
+      }
     }
-    return { data: out, error: null };
-  };
-  const q = H.on
-    ? hostLeagueQ()
-    : await Promise.all([
-        sb.from('players').select('*').eq('league_id', L),
-        sb.from('league_standings').select('*').eq('league_id', L),
-        sb.from('holdings').select('*'),
-        pageAll(
-          () =>
-            sb
-              .from('price_events')
-              .select('*')
-              .eq('league_id', L)
-              .not('event', 'in', '(tick,noise,trade)')
-              .order('created_at', { ascending: false })
-              .order('id', { ascending: false }),
-          3000,
-        ),
-        sb.from('trades').select('*').eq('league_id', L).order('created_at', { ascending: false }).limit(300),
-        sb.from('payouts').select('*').eq('player_id', S.me.id).order('created_at', { ascending: false }).limit(150),
-        S.league?.created_by === S.uid
-          ? sb.from('join_requests').select('*').eq('league_id', L).order('created_at')
-          : Promise.resolve({ data: [] }),
-        S.league?.created_by === S.uid
-          ? sb.from('league_bans').select('*').eq('league_id', L).order('created_at', { ascending: false })
-          : Promise.resolve({ data: [] }),
-        sb.from('league_log').select('*').eq('league_id', L).order('created_at', { ascending: false }).limit(10),
-        pageAll(
-          () =>
-            sb
-              .from('index_events')
-              .select('factor,created_at,player_id')
-              .eq('league_id', L)
-              .order('created_at')
-              .order('id'),
-          20000,
-        ),
-        sb.from('index_holdings').select('*'),
-        sb.from('index_trades').select('*').eq('league_id', L).order('created_at', { ascending: false }).limit(300),
-        // the after-filing bounce: lots of small moves, so only the last 8 days, loaded apart from the real history
-        pageAll(
-          () =>
-            sb
-              .from('price_events')
-              .select('id,player_id,league_id,event,old_price,new_price,move_pct,created_at,counted')
-              .eq('league_id', L)
-              .in('event', ['tick', 'noise', 'trade'])
-              .gte('created_at', new Date(Date.now() - 8 * 864e5).toISOString())
-              .order('created_at', { ascending: false })
-              .order('id', { ascending: false }),
-          6000,
-        ),
-        sb.from('lev_positions').select('*'),
+    n = 2;
+  }
+  if (newestFirst) {
+    const ids = new Set();
+    out = out.filter((r) => !ids.has(r.id) && ids.add(r.id));
+  }
+  // re-read before writing: the league's four histories finish at about the same time
+  if (known !== out.length) store.set('ps-rows', { ...(store.get('ps-rows') || {}), [key]: out.length });
+  return { data: out, error: null };
+}
+// who: { meId, commish } for this player in league L, or a promise of it (null: not in the league). Payouts and
+// the commissioner-only lists wait for it; every other query starts at once.
+const leagueQueries = (L, who) => {
+  const w = Promise.resolve(who);
+  return [
+    sb.from('players').select('*').eq('league_id', L),
+    sb.from('league_standings').select('*').eq('league_id', L),
+    sb.from('holdings').select('*'),
+    pageAll(
+      () =>
         sb
-          .from('lev_trades')
+          .from('price_events')
           .select('*')
           .eq('league_id', L)
-          .not('fund_id', 'is', null)
+          .not('event', 'in', '(tick,noise,trade)')
           .order('created_at', { ascending: false })
-          .limit(300),
-        sb.from('lev_funds').select('*').eq('league_id', L).order('created_at'),
-        pageAll(
-          () =>
-            sb
-              .from('lev_events')
-              .select('fund_id,old_price,new_price,created_at')
-              .eq('league_id', L)
-              .order('created_at')
-              .order('id'),
-          20000,
-        ),
-        sb.from('bear_positions').select('*').eq('league_id', L).order('opened_at', { ascending: false }).limit(200),
-        sb.rpc('short_interest', { p_league: L }),
-      ]);
+          .order('id', { ascending: false }),
+      3000,
+      L + ':events',
+      true,
+    ),
+    sb.from('trades').select('*').eq('league_id', L).order('created_at', { ascending: false }).limit(300),
+    w.then((x) =>
+      x
+        ? sb.from('payouts').select('*').eq('player_id', x.meId).order('created_at', { ascending: false }).limit(150)
+        : { data: [] },
+    ),
+    w.then((x) =>
+      x?.commish ? sb.from('join_requests').select('*').eq('league_id', L).order('created_at') : { data: [] },
+    ),
+    w.then((x) =>
+      x?.commish
+        ? sb.from('league_bans').select('*').eq('league_id', L).order('created_at', { ascending: false })
+        : { data: [] },
+    ),
+    sb.from('league_log').select('*').eq('league_id', L).order('created_at', { ascending: false }).limit(10),
+    pageAll(
+      () =>
+        sb
+          .from('index_events')
+          .select('factor,created_at,player_id')
+          .eq('league_id', L)
+          .order('created_at')
+          .order('id'),
+      20000,
+      L + ':index',
+    ),
+    sb.from('index_holdings').select('*'),
+    sb.from('index_trades').select('*').eq('league_id', L).order('created_at', { ascending: false }).limit(300),
+    // the after-filing bounce: lots of small moves, so only the last 8 days, loaded apart from the real history
+    pageAll(
+      () =>
+        sb
+          .from('price_events')
+          .select('id,player_id,league_id,event,old_price,new_price,move_pct,created_at,counted')
+          .eq('league_id', L)
+          .in('event', ['tick', 'noise', 'trade'])
+          .gte('created_at', new Date(Date.now() - 8 * 864e5).toISOString())
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: false }),
+      6000,
+      L + ':ticks',
+      true,
+    ),
+    sb.from('lev_positions').select('*'),
+    sb
+      .from('lev_trades')
+      .select('*')
+      .eq('league_id', L)
+      .not('fund_id', 'is', null)
+      .order('created_at', { ascending: false })
+      .limit(300),
+    sb.from('lev_funds').select('*').eq('league_id', L).order('created_at'),
+    pageAll(
+      () =>
+        sb
+          .from('lev_events')
+          .select('fund_id,old_price,new_price,created_at')
+          .eq('league_id', L)
+          .order('created_at')
+          .order('id'),
+      20000,
+      L + ':lev',
+    ),
+    sb.from('bear_positions').select('*').eq('league_id', L).order('opened_at', { ascending: false }).limit(200),
+    sb.rpc('short_interest', { p_league: L }),
+  ];
+};
+function applyLeague(q) {
   const bad = q.find((r) => r.error);
   if (bad) throw bad.error;
-  q[3].data = [...(q[3].data || []), ...(q[12].data || [])].sort(
+  // real moves + the last 8 days of bounce, newest first (merged here: q itself is kept as it came, for instant start)
+  const events = [...(q[3].data || []), ...(q[12].data || [])].sort(
     (a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id,
   );
   S.players = q[0].data || [];
@@ -143,7 +185,7 @@ async function loadLeague() {
       bear: Number(s.bear_value || 0),
     };
   S.holdings = (q[2].data || []).filter((h) => S.byId[h.owner_id]).map((h) => ({ ...h, cost: Number(h.cost) }));
-  S.events = (q[3].data || []).reverse().map((e) => ({
+  S.events = events.reverse().map((e) => ({
     ...e,
     assignment: asgTitle(e.assignment, e.subject),
     old_price: Number(e.old_price),
@@ -177,6 +219,15 @@ async function loadLeague() {
   // 3x fund: every index move since it was switched on, tripled (a single step can lose at most 95%), never below P$5 (same rule as the database)
   loadLev(q[15].data, q[16].data, q[13].data, q[14].data);
   loadBears(q[17]?.data, q[18]?.data);
+}
+async function loadLeague() {
+  const L = S.active;
+  S.league = S.leagues[L];
+  S.me = S.mine.find((p) => p.league_id === L) || (H.on ? spectatorMe(L) : undefined);
+  const q = H.on
+    ? hostLeagueQ()
+    : await Promise.all(leagueQueries(L, { meId: S.me.id, commish: S.league?.created_by === S.uid }));
+  applyLeague(q);
 }
 function loadLev(funds, events, pos, trades) {
   S.levFunds = (funds || []).map((f) => ({
@@ -488,19 +539,20 @@ function fundPts() {
     };
   });
 }
+const personalQueries = (uid) => [
+  sb.from('grade_entries').select('*').order('created_at', { ascending: false }).limit(300),
+  sb.from('subject_baselines').select('*').order('subject'),
+  sb.from('study_sessions').select('*').order('started_at', { ascending: false }).limit(40),
+  sb.from('assignments').select('*').order('created_at', { ascending: false }).limit(400),
+  sb.from('assignment_petitions').select('*').order('created_at', { ascending: false }).limit(200),
+  sb.from('petition_votes').select('petition_id,yes').eq('user_id', uid),
+  sb.rpc('my_subjects'),
+  sb.from('account_subjects').select('user_id,subject'),
+];
 async function loadPersonal() {
-  const q = H.on
-    ? hostPersonalQ()
-    : await Promise.all([
-        sb.from('grade_entries').select('*').order('created_at', { ascending: false }).limit(300),
-        sb.from('subject_baselines').select('*').order('subject'),
-        sb.from('study_sessions').select('*').order('started_at', { ascending: false }).limit(40),
-        sb.from('assignments').select('*').order('created_at', { ascending: false }).limit(400),
-        sb.from('assignment_petitions').select('*').order('created_at', { ascending: false }).limit(200),
-        sb.from('petition_votes').select('petition_id,yes').eq('user_id', S.uid),
-        sb.rpc('my_subjects'),
-        sb.from('account_subjects').select('user_id,subject'),
-      ]);
+  applyPersonal(H.on ? hostPersonalQ() : await Promise.all(personalQueries(S.uid)));
+}
+function applyPersonal(q) {
   const bad = q.find((r) => r.error);
   if (bad) throw bad.error;
   S.subj = q[6].data || { subjects: [], suggested: [] };
@@ -541,15 +593,76 @@ function loadAll() {
   return run;
 }
 async function loadAllNow() {
-  await loadMine();
-  await loadPersonal();
+  if (H.on) {
+    // the admin view feeds personal and league data from its own snapshot: keep the step-by-step order
+    await loadMine();
+    await loadPersonal();
+    if (S.active) {
+      store.set('ps-active', S.active);
+      await loadLeague();
+    } else {
+      S.me = null;
+      S.league = null;
+    }
+    return;
+  }
+  // One round instead of three: the player's leagues, their personal data and the league they had open last time all
+  // load together. (The league's payouts and commissioner-only lists still wait for the player list, which says
+  // who the player is there.) If the open league turns out to be a different one, its queries start then.
+  // this tab's league first: another tab on another league rewrites the saved ps-active
+  const uid = S.uid,
+    guess = S.active ?? store.get('ps-active');
+  const mineP = Promise.all(mineQueries(uid)),
+    personalP = Promise.all(personalQueries(uid));
+  const whoIn = (qm, L) => {
+    const me = (qm[0].data || []).find((p) => p.league_id === L);
+    return me ? { meId: me.id, commish: (qm[1].data || []).find((l) => l.id === L)?.created_by === uid } : null;
+  };
+  const early = guess
+    ? Promise.all(
+        leagueQueries(
+          guess,
+          mineP.then((qm) => whoIn(qm, guess)),
+        ),
+      )
+    : null;
+  const [qm, qp] = await Promise.all([mineP, personalP]);
+  applyMine(qm);
+  applyPersonal(qp);
+  let ql = null;
   if (S.active) {
     store.set('ps-active', S.active);
-    await loadLeague();
+    S.league = S.leagues[S.active];
+    S.me = S.mine.find((p) => p.league_id === S.active);
+    ql = await (S.active === guess
+      ? early
+      : Promise.all(leagueQueries(S.active, { meId: S.me.id, commish: S.league?.created_by === uid })));
+  }
+  if (ql) applyLeague(ql);
+  else {
+    S.me = null;
+    S.league = null;
+  }
+  // only a load that fully worked is saved (applying it again is safe: it only turns number strings into numbers)
+  snapSave({ uid, qm, qp, L: S.active, ql });
+}
+// Replays a saved load (instant start). False if it no longer fits (a different league would open now).
+function applySnapshot(s) {
+  applyMine(s.qm);
+  if ((S.active ?? null) !== (s.L ?? null)) {
+    S.active = null;
+    return false;
+  }
+  applyPersonal(s.qp);
+  if (S.active) {
+    S.league = S.leagues[S.active];
+    S.me = S.mine.find((p) => p.league_id === S.active);
+    applyLeague(s.ql);
   } else {
     S.me = null;
     S.league = null;
   }
+  return true;
 }
 const evs = () => S.events.filter((e) => e.event !== 'study');
 const seriesOf = (pid) => evs().filter((e) => e.player_id === pid);

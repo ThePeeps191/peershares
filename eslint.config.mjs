@@ -78,4 +78,9 @@ export default [
       'no-empty': ['warn', { allowEmptyCatch: true }],
     },
   },
+  {
+    files: ['sw.js'],
+    languageOptions: { ecmaVersion: 'latest', sourceType: 'script', globals: globals.serviceworker },
+    rules: { 'no-empty': ['warn', { allowEmptyCatch: true }] },
+  },
 ];

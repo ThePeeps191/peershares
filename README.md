@@ -25,9 +25,11 @@ account, and don't test sign-ups, trades or filings against other people's leagu
 ```
 index.html            markup only, plus a tiny inline script that applies the saved theme before first paint
 PeerShares.jpg        logo / favicon
+sw.js                 service worker: opens the site from a saved set of its own files (see below)
 css/                  one stylesheet per area, linked from <head> in cascade order
 js/
-  core/               config + constants, formatting helpers, Supabase client + app state (S), small UI helpers
+  core/               load timing (psTiming), config + constants, formatting helpers, Supabase client + app
+                      state (S), instant start (saved copy of the last load), small UI helpers
   auth.js             log in / sign up
   data.js             loading league + personal data from Supabase
   app.js              boot, header/nav, live price bubble, routing (location.hash -> view)
@@ -56,6 +58,32 @@ other file. Two rules follow from that:
 To add a file, create it under `js/` and add a `<script src="...">` line in `index.html`
 before `js/main.js`. To add a stylesheet, add a `<link>` in `<head>`; later files win ties in
 the cascade.
+
+## How start-up stays fast
+
+- **One round of requests.** `loadAll()` (js/data.js) starts the player's leagues, their personal data and the
+  league they had open last time all at once, and fetches long histories' pages in parallel.
+- **Instant start.** The last successful load is saved on the device (IndexedDB, `js/core/cache.js`). The next visit
+  draws it straight away, before sign-in is even confirmed, with a thin moving bar at the top, then swaps in live
+  data. Until then, anything that changes the game (every `sb.rpc` call except the loader's own) waits for the live
+  data. The saved copy is deleted on log out.
+- **Service worker (`sw.js`).** GitHub Pages lets browsers reuse files for only 10 minutes; after that each visit
+  re-checks ~50 files before anything runs. `sw.js` opens the site from a saved, complete set of its own files
+  (index.html and everything it links), re-downloads the set in the background after each visit and swaps it in
+  whole. Old and new files are never mixed, and **a deploy reaches each player on their next visit**. It only
+  touches the site's own files and is off on `localhost` (set `localStorage['ps-sw'] = '1'` to try it there).
+  A hard reload (Shift+Reload) always bypasses it. To switch it off for everyone, replace `sw.js` with:
+  ```js
+  self.addEventListener('install', () => self.skipWaiting());
+  self.addEventListener('activate', (e) => e.waitUntil((async () => {
+    for (const k of await caches.keys()) await caches.delete(k);
+    await self.registration.unregister();
+  })()));
+  ```
+  and remove the `navigator.serviceWorker.register(...)` block at the end of `js/main.js`. (Deleting `sw.js` is not
+  enough: browsers keep running the one they have.)
+- **Measuring it.** On the real site, open the browser console and run `psTiming()`. It prints when the page files
+  loaded, when the saved copy and the live data were on screen, and how many database requests were made.
 
 ## Tooling (optional)
 
