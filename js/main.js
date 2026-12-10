@@ -30,3 +30,12 @@ if (sb) {
       } else if (session) S.session = session;
     });
 }
+// sw.js opens the site from a saved, complete set of its own files (see the comment there). Not on a local dev server,
+// so edits show on reload; set localStorage 'ps-sw' to '1' to try it there.
+if ('serviceWorker' in navigator) {
+  let local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  try {
+    if (localStorage.getItem('ps-sw') === '1') local = false;
+  } catch {}
+  if (!local) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
